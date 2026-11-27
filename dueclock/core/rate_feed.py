@@ -37,6 +37,12 @@ class Observation:
     note: str = ""
 
 
+def _ist_today() -> date:
+    """The Indian calendar date (the server's own date is UTC on most hosts, a day behind in India for 5.5 hours each evening)."""
+    from datetime import datetime, timedelta, timezone
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+
+
 def parse_rbi_home(html: str) -> Observation:
     text = _WS.sub(" ", _TAG.sub(" ", html))
     b, r = _BANK.search(text), _REPO.search(text)
@@ -83,7 +89,7 @@ def confirm(table: RateTable, effective: date, rate: float, source: str, source_
         raise ValueError("confirming a rate needs a source (document or URL) and the name of the person confirming")
     if not 0 < rate < 30:
         raise ValueError("bank rate must be between 0 and 30 percent")
-    today = today or date.today()
+    today = today or _ist_today()
     if effective > today:
         raise ValueError("effective date is in the future")
     label = f"{source.strip()} | confirmed by {by.strip()} on {today.isoformat()}".strip(" |")
@@ -97,7 +103,7 @@ def mark_verified(table: RateTable, through: date, by: str) -> RateTable:
     """Record that a person checked RBI up to ``through`` and found no newer change (clears the stale warning)."""
     if not by.strip():
         raise ValueError("name of the person verifying is required")
-    if through > date.today():
+    if through > _ist_today():
         raise ValueError("verified-through date is in the future")
     return RateTable(table.entries, through)
 
