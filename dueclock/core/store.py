@@ -774,6 +774,10 @@ def who(actor: str) -> str:
     return (SIGNED_IN_ACTOR.get() or actor) if actor in ("seller", "owner screen") else actor
 
 
+class _Undo(Exception):
+    pass
+
+
 class TenantStore:
     """Every method filters on ``tenant_id``; there is no unscoped query."""
 
@@ -1169,7 +1173,8 @@ class TenantStore:
             return False
         if approve and row["requested_by"] == actor:
             raise PermissionError("the person who requested this cannot approve it")
-        self.db.execute("UPDATE approvals SET status = ?, decided_by = ?, decided_at = ? WHERE tenant_id = ? AND id = ?", ("approved" if approve else "rejected", actor, now_iso(), self.tid, approval_id))
+        if not self.db.execute("UPDATE approvals SET status = ?, decided_by = ?, decided_at = ? WHERE tenant_id = ? AND id = ? AND status = 'pending'", ("approved" if approve else "rejected", actor, now_iso(), self.tid, approval_id)):
+            return False                                                  # someone else decided it a moment ago
         self.audit(actor, "approval.approve" if approve else "approval.reject", f"{row['kind']} {row['subject_id']}")
         return True
 
@@ -1372,15 +1377,19 @@ class TenantStore:
         x = self.get_extraction(extraction_id)
         if x is None or x["status"] != "review":
             return None
-        status = "dismissed"
+        status = "applied" if apply else "dismissed"
         if apply and not x["proposal"]:
             return None
-        if apply:
-            inv = self.get_invoice(x["invoice_id"])
-            if inv is None or not self.set_buyer_agreement(inv["buyer_id"], True, actor, x["proposal"]["days"]):
-                return None
-            status = "applied"
-        self.db.execute("UPDATE extractions SET status = ?, decided_by = ?, decided_at = ? WHERE tenant_id = ? AND id = ?", (status, who(actor), now_iso(), self.tid, extraction_id))
+        try:
+            with self.db.transaction():
+                if not self.db.execute("UPDATE extractions SET status = ?, decided_by = ?, decided_at = ? WHERE tenant_id = ? AND id = ? AND status = 'review'", (status, who(actor), now_iso(), self.tid, extraction_id)):
+                    return None                                           # decided a moment ago by someone else: the buyer's terms are applied once
+                if apply:
+                    inv = self.get_invoice(x["invoice_id"])
+                    if inv is None or not self.set_buyer_agreement(inv["buyer_id"], True, actor, x["proposal"]["days"]):
+                        raise _Undo()                                     # could not apply: leave it in review
+        except _Undo:
+            return None
         self.audit(actor, f"document.{status}", extraction_id)
         return status
 
@@ -1538,6 +1547,11 @@ class TenantStore:
 
     def matches_for_credit(self, credit_id: str) -> List[Dict[str, Any]]:
         return [self._match(r) for r in self.db.query("SELECT * FROM matches WHERE credit_id = ? AND tenant_id = ? ORDER BY score DESC, created_at", (credit_id, self.tid))]
+
+    def claim_match(self, match_id: str, from_status: str, **f: Any) -> bool:
+        """Move a match out of ``from_status`` in one conditional UPDATE: of any number of simultaneous callers (threads, servers) exactly one gets True."""
+        cols = ", ".join(f"{k} = ?" for k in f)
+        return bool(self.db.execute(f"UPDATE matches SET {cols} WHERE id = ? AND tenant_id = ? AND status = ?", (*f.values(), match_id, self.tid, from_status)))
 
     def update_match(self, match_id: str, **f: Any) -> None:
         cols = ", ".join(f"{k} = ?" for k in f)

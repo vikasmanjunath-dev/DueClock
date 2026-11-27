@@ -93,11 +93,13 @@ def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = N
         raise ReconError("match not found", 404)
     if m["status"] != "suggested":
         raise ReconError(f"match is already {m['status']}")
-    credit = store.get_credit(m["credit_id"])
     with store.db.transaction():
-        _check_allocations(store, credit, m["allocations"], credit["matched_paise"])
+        # claim the match first, in one conditional update: of two simultaneous confirmations (two people, two servers) only one goes on to record the payment
+        if not store.claim_match(match_id, "suggested", status="confirmed", confirmed_by=who(actor), confirmed_at=at or now_iso()):
+            raise ReconError(f"match is already {(store.get_match(match_id) or m)['status']}")
+        credit = store.get_credit(m["credit_id"])                      # read after the claim, under the lock
+        _check_allocations(store, credit, m["allocations"], credit["matched_paise"])        # a ReconError here rolls the claim back with the transaction
         _apply(store, m["allocations"], +1)
-        store.update_match(match_id, status="confirmed", confirmed_by=who(actor), confirmed_at=at or now_iso())
         _record(store, f"match:{match_id}", credit, m["allocations"])
         store.emit("payment.matched", {"credit_id": credit["id"], "date": credit["txn_date"], "allocations": [{"invoice_id": a["invoice_id"], "rupees": a["paise"] / 100} for a in m["allocations"]]})
         for other in store.matches_for_credit(credit["id"]):
@@ -122,7 +124,8 @@ def reject(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
         raise ReconError("match not found", 404)
     if m["status"] != "suggested":
         raise ReconError(f"match is already {m['status']}")
-    store.update_match(match_id, status="rejected")
+    if not store.claim_match(match_id, "suggested", status="rejected"):
+        raise ReconError(f"match is already {(store.get_match(match_id) or m)['status']}")
     _refresh_credit(store, m["credit_id"])
     store.audit(actor, "match.reject", match_id)
     return store.get_match(match_id)
@@ -135,9 +138,10 @@ def unconfirm(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
     if m["status"] != "confirmed":
         raise ReconError("only a confirmed match can be undone")
     with store.db.transaction():
+        if not store.claim_match(match_id, "confirmed", status="reversed"):
+            raise ReconError("only a confirmed match can be undone")     # undone a moment ago by someone else
         _apply(store, m["allocations"], -1)
         store.delete_adjustments_by_ref(f"match:{match_id}:")
-        store.update_match(match_id, status="reversed")
         _refresh_credit(store, m["credit_id"])
         store.audit(actor, "match.unconfirm", match_id)
     return store.get_match(match_id)
