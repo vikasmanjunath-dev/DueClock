@@ -23,7 +23,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import Any, Dict, Iterable, Iterator, List, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 
 MAX_RECORDS = 5000
 REQUIRED = ("invoice_number", "invoice_date", "buyer_name", "amount", "pending_amount")
@@ -172,6 +172,70 @@ class CsvMapper(Connector):
             yield rec
 
 
+# ---- column detection: a second way into the contract for exports from other accounting tools (header names below are typical, not verified against each tool)
+SYNONYMS: Dict[str, Tuple[str, ...]] = {
+    "pending_amount": ("pending amount", "outstanding amount", "outstanding", "balance due", "bal due", "balance", "pending", "amount due", "due amount", "closing balance"),
+    "delivery_date": ("delivery date", "dispatch date", "date of supply"),
+    "invoice_number": ("invoice no", "invoice number", "invoice", "bill no", "bill number", "voucher no", "vch no", "vch no.", "doc no", "inv no", "ref no", "reference no"),
+    "invoice_date": ("invoice date", "bill date", "voucher date", "vch date", "doc date", "inv date", "date"),
+    "buyer_gstin": ("gstin", "gst no", "gstin uin", "customer gstin", "party gstin", "gst number", "gst identification number"),
+    "buyer_mobile": ("mobile", "mobile no", "phone", "phone no", "contact no", "contact number"),
+    "buyer_email": ("email", "e mail", "email id", "email address"),
+    "agreed_credit_days": ("credit days", "credit period", "payment terms", "due days", "terms"),
+    "buyer_name": ("party name", "customer name", "customer", "party", "buyer name", "buyer", "account name", "ledger name", "client", "name"),
+    "amount": ("invoice amount", "bill amount", "invoice total", "grand total", "gross amount", "net amount", "amount", "total", "debit"),
+}
+PAID_SYNONYMS = ("amount received", "received", "paid amount", "paid", "settled", "receipt")
+_GENERIC = {"date", "name", "total", "amount", "party", "balance", "pending", "terms", "invoice", "customer", "client", "buyer", "debit", "received", "paid", "receipt", "settled", "phone", "mobile", "email"}
+
+
+def _norm_header(h: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", (h or "").lower()).split())
+
+
+def detect_columns(headers: Iterable[str]) -> Dict[str, Any]:
+    """{'mapping': {field: header}, 'paid_column': header|None, 'unmatched': [headers], 'missing_required': [fields]}. Exact header wording wins, then a header that starts or ends with
+    the wording; generic words (date, name, amount) must match exactly. Each header is used once. Nothing is guessed beyond these rules: what cannot be matched is listed."""
+    heads = [h for h in headers if h and h.strip()]
+    norm = {h: _norm_header(h) for h in heads}
+    used: set = set()
+    mapping: Dict[str, str] = {}
+
+    def best(words: Tuple[str, ...]) -> Optional[str]:
+        cands = []
+        for h, n in norm.items():
+            if h in used:
+                continue
+            for rank, w in enumerate(words):
+                if n == w:
+                    cands.append((0, rank, h))
+                elif w not in _GENERIC and (n.startswith(w + " ") or n.endswith(" " + w)):
+                    cands.append((1, rank, h))
+        return min(cands)[2] if cands else None
+
+    for field, words in SYNONYMS.items():
+        h = best(words)
+        if h:
+            mapping[field] = h
+            used.add(h)
+    paid = best(PAID_SYNONYMS) if "pending_amount" not in mapping else None
+    if paid:
+        used.add(paid)
+    return {"mapping": mapping, "paid_column": paid, "unmatched": [h for h in heads if h not in used],
+            "missing_required": [f for f in REQUIRED if f not in mapping and not (f == "pending_amount" and paid)]}
+
+
+def auto_mapper(text: str, date_formats: Iterable[str] = ("%d/%m/%Y", "%d-%m-%Y", "%d-%b-%Y", "%Y-%m-%d")) -> "CsvMapper":
+    """A CsvMapper with columns detected from the first row's headers. Raises ValueError naming the fields it could not find and the headers it saw."""
+    first = next(csv.reader(io.StringIO(text)), [])
+    d = detect_columns(first)
+    if d["missing_required"]:
+        raise ValueError(f"could not find column(s) for {', '.join(d['missing_required'])}; headers seen: {', '.join(h for h in first if h.strip())}")
+    m = CsvMapper(text, d["mapping"], date_formats, pending_from_paid=d["paid_column"])
+    m.detected = d
+    return m
+
+
 # ---- conformance
 @dataclass
 class Check:
@@ -241,10 +305,18 @@ def sync(http: Any, base_url: str, api_key: str, conn: Connector) -> Dict[str, A
 
 
 def main(argv: List[str]) -> int:
-    if len(argv) != 4 or argv[1] != "check":
-        print("usage: python dueclock_connector.py check export.csv mapping.json", file=sys.stderr)
+    if argv[1:2] != ["check"] or len(argv) not in (3, 4):
+        print("usage: python dueclock_connector.py check export.csv [mapping.json]   (without a mapping file the columns are detected from the headers)", file=sys.stderr)
         return 2
-    conn = CsvMapper(open(argv[2], encoding="utf-8-sig").read(), json.load(open(argv[3], encoding="utf-8")))
+    text = open(argv[2], encoding="utf-8-sig").read()
+    try:
+        conn = CsvMapper(text, json.load(open(argv[3], encoding="utf-8"))) if len(argv) == 4 else auto_mapper(text)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    if len(argv) == 3:
+        d = conn.detected
+        print("detected:", ", ".join(f"{f} <- {h}" for f, h in d["mapping"].items()) + (f", pending = amount - {d['paid_column']}" if d["paid_column"] else ""), "| not used:", ", ".join(d["unmatched"]) or "none")
     rep = conformance(conn)
     print(rep.text())
     for rj in conn.rejected[:20]:

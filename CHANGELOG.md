@@ -70,3 +70,9 @@ Windows packaging, bank-rate history and stale warning, reviewer pack, shared Po
 - **E-way bill (F-012):** printed or PDF e-way bills and .txt copies are read by their labels and run through the same delivery-date checks as the JSON file.
 - **Industry presets (F-063):** seven more (engineering, packaging and printing, chemicals and plastics, electrical and electronics, furniture and wood, leather and footwear, agro processing).
 - Tests: SQLite 842 passed, 20 skipped; PostgreSQL 869, 854, 854 passed.
+
+## 2026-11-28
+- **Safety:** request bodies are capped on public and owner routes (3 MB and 12 MB; undeclared sizes refused).
+- **Connector SDK (F-040):** `detect_columns` and `auto_mapper` find the columns of other tools' CSV exports; CLI works without a mapping file.
+- **Accessibility (F-056):** automated keyboard checks (submit button on every form, nothing removed from focus).
+- **Disputes (F-025):** the worklist says when the buyer added files.

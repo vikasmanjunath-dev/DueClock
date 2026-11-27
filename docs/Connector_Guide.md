@@ -31,3 +31,5 @@ Fixtures: `tests/fixtures/tally/real_prime-7.2.xml`, `real_prime-7.2-credit.xml`
 | `BILLS_REQUEST_FAILED` / `PARSER_SHAPE_UNKNOWN` | send the capture folder; a new variant or a custom request file (`tally_bills_template_path`) is needed |
 | 401 from the server | key revoked or expired; uploads stop without losing data |
 | Run `held` | many bills vanished; check Tally, then `--confirm-vanished` |
+
+**Detecting columns:** `python sdk/python/dueclock_connector.py check export.csv` (no mapping file) matches the headers of an export from another accounting tool to the contract (invoice number, date, party, amount, balance or amount received) and prints what it used and what it left. It never guesses beyond the wording rules; a missing required column is named with the headers it saw. The header wording is typical and unverified against each tool.

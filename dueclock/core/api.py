@@ -657,6 +657,7 @@ def create_core_app(
                           "days_remaining": res.days_remaining, "daily_interest": (res.outstanding * res.annual_interest_rate_pct / 100 / 365) if res.covered and res.is_overdue else 0.0,
                           "covered": res.covered, "status": r["status"], "promised_date": promised, "opted_in": opted, "today": today, "year_end_risk": res.covered and fye.is_overdue and not res.is_overdue,
                           "dispute_days": DP.age_days(store.events_for_invoice(r["id"]), now_fn()) if r["status"] == "DISPUTED" else None,
+                          "dispute_files": sum(1 for x in store.list_evidence(r["id"]) if x["kind"] == "BUYER") if r["status"] == "DISPUTED" else 0,
                           "decision": {"action": dec.action, "step": dec.step, "reason": dec.reason},
                           "pattern": f"usually pays about {pr.expected_late_days} days after the due date (from {pr.buyer_obs} past invoices)" if pr.buyer_obs >= 3 and pr.expected_late_days >= 10 else "",
                           "promise_note": (f"kept {ps[r['buyer_id']]['kept']} of {ps[r['buyer_id']]['kept'] + ps[r['buyer_id']]['broken']} past promises" if r["buyer_id"] in ps and ps[r["buyer_id"]]["kept"] + ps[r["buyer_id"]]["broken"] >= 2 else "")})

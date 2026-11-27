@@ -28,7 +28,9 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     dec = it.get("decision") or {}
     if it["status"] == "DISPUTED":
         dd = it.get("dispute_days")
-        action, mult = (f"Resolve the dispute (open {dd} days): reminders are on hold" if dd is not None and dd >= 7 else "Resolve the dispute: reminders are on hold"), (1.0 if (dd or 0) >= 21 else 0.8 if (dd or 0) >= 7 else 0.6)
+        nf = it.get("dispute_files") or 0
+        files = f"; the buyer added {nf} file(s): read them" if nf else ""
+        action, mult = (f"Resolve the dispute (open {dd} days): reminders are on hold{files}" if dd is not None and dd >= 7 else f"Resolve the dispute: reminders are on hold{files}"), (1.0 if (dd or 0) >= 21 else 0.8 if (dd or 0) >= 7 else 0.6)
     elif promised and promised < today:
         action, mult = f"Promise for {promised.isoformat()} was not kept: call the buyer", 1.5
     elif promised and promised >= today:

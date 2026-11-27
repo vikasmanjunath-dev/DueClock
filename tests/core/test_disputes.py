@@ -145,3 +145,12 @@ def test_oversized_and_undeclared_bodies_are_refused_before_reading(tmp_path):
     assert e.c.post(f"/p/{tok}/promise", content=iter([b"date=2027-01-20"]), headers=FORM).status_code == 411
     assert e.c.post(f"/p/{tok}/promise", content=b"date=2027-01-20", headers=FORM).status_code == 303                       # ordinary forms are untouched
     assert e.c.post("/app/login", content=b"key=" + b"x" * (13 * 1024 * 1024), headers=FORM).status_code == 413
+
+
+def test_worklist_says_when_the_buyer_added_files_to_a_dispute(tmp_path):
+    e, iid = disputed(tmp_path)
+    tok = e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
+    assert "added" not in str(e.c.get("/v1/worklist", headers=e.h).json()["items"])
+    e.c.post(f"/p/{tok}/dispute/file", files={"file": ("p.png", PNG, "image/png")})
+    e.c.post(f"/p/{tok}/dispute/file", files={"file": ("q.png", PNG + b"1", "image/png")})
+    assert "the buyer added 2 file(s): read them" in str(e.c.get("/v1/worklist", headers=e.h).json()["items"])

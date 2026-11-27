@@ -45,7 +45,7 @@ Generated 2026-11-28 by scripts/export_tracker_md.py from scripts/make_roadmap_t
 | F-037 | P2 | P3 | IN_PROGRESS | Natural-language questions | Not built: free-form questions beyond the intent list, follow-ups that combine filters, Hindi or Kannada phrasing, voice. |
 | F-038 | P2 | P2 | IN_PROGRESS | Plain-language explanation of every calculation | Not built: review of the wording by an accountant (acceptance asks for 15 reviewed lines); translations. |
 | F-039 | P3 | P2 | TODO | More accounting connectors | 3 connectors pass the conformance suite. |
-| F-040 | P3 | P2 | IN_PROGRESS | Connector SDK and conformance suite | Not built: a second real connector (only the CSV mapper exists); a connector marketplace; the stated one-day goal is untested with an outside developer. |
+| F-040 | P3 | P2 | IN_PROGRESS | Connector SDK and conformance suite | Not built: a second real connector verified against a real export; a connector marketplace; the stated one-day goal is untested with an outside developer. |
 | F-041 | P3 | P2 | IN_PROGRESS | GST portal checks | Not built: GST portal status lookups (active, cancelled, registration date), PAN check against the buyer. |
 | F-042 | P3 | P3 | IN_PROGRESS | Opt-in Tally write-back | Built 2026-11-23, API only and off unless DUECLOCK_TALLY_EXPORT=1: dry-run list of interest vouchers (new interest only, never repeated), a batch recorded and a |
 | F-043 | P3 | P3 | IN_PROGRESS | TReDS invoice package | Built 2026-11-22: eligibility check for open invoices (undisputed, not due within 7 days, tenor within 120 days, valid buyer and own GSTIN, Udyam number, proof  |
@@ -61,7 +61,7 @@ Generated 2026-11-28 by scripts/export_tracker_md.py from scripts/make_roadmap_t
 | F-053 | P4 | P2 | IN_PROGRESS | Owner PWA | Not built: offline read (could be opt-in), push notifications, voice note to promise or dispute; installability and 3G behaviour not measured on a real phone or with Lighthouse. |
 | F-054 | P4 | P3 | IN_PROGRESS | WhatsApp owner bot | Not built: voice notes in Hindi or Kannada; tested against live WhatsApp (no live account); WhatsApp's own message templates for owner-initiated alerts outside the 24-hour window; marking an invoice paid beyond a recorded payment. |
 | F-055 | P4 | P3 | TODO | More languages | Each language reviewed and snapshot-tested. |
-| F-056 | P4 | P3 | IN_PROGRESS | Accessibility and low bandwidth | Not built: a human audit with a screen reader; voice readout; keyboard walk-through of every form; larger text on buyer pages. |
+| F-056 | P4 | P3 | IN_PROGRESS | Accessibility and low bandwidth | Not built: a human audit with a screen reader; voice readout; a manual keyboard walk-through; larger text on buyer pages is built (F-055). |
 | F-057 | P4 | P3 | DONE | Interest clock visual and board report | Built 2026-11-19: interest-clock chart on the invoice page (inline SVG) and a printable Receivables report (/app/report, GET /v1/report) with the basis block. S |
 | F-058 | P5 | P3 | TODO | Verified-invoice network | k-anonymity test; no buyer identifiable. |
 | F-059 | P5 | P3 | IN_PROGRESS | Filing pack for the facilitation council | Built 2026-11-19: filing pack zip per buyer (GET /v1/buyers/{id}/filing-pack, owner link): invoices, certificates, evidence, reminder and buyer-activity logs, r |

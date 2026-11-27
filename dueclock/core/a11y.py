@@ -32,6 +32,9 @@ class _Page(HTMLParser):
         self._btn_text: List[List] = []
         self._label_depth = 0
         self._svg_depth = 0
+        self.forms: List[Dict[str, Any]] = []                              # keyboard users submit with a button: every form needs one (inside it, or tied to it with form=id)
+        self._form_open: List[Dict[str, Any]] = []
+        self.assoc: set = set()
 
     def handle_starttag(self, tag: str, attrs_list) -> None:
         a = dict(attrs_list)
@@ -69,6 +72,19 @@ class _Page(HTMLParser):
             self._link_text.append([a, ""])
         elif tag == "button":
             self._btn_text.append([a, ""])
+        if tag == "form":
+            f = {"id": a.get("id"), "submit": False}
+            self.forms.append(f)
+            self._form_open.append(f)
+        if tag == "button" and a.get("type") in (None, "", "submit") or tag == "input" and a.get("type") in ("submit", "image"):
+            if a.get("form"):
+                self.assoc.add(a["form"])
+            elif self._form_open:
+                self._form_open[-1]["submit"] = True
+        if a.get("tabindex") == "-1" and (tag in ("button", "select", "textarea") or tag == "a" and a.get("href") or tag == "input" and a.get("type") != "hidden"):
+            self.problems.append(f"a <{tag}> is taken out of keyboard focus (tabindex=-1)")
+        if a.get("role") in ("button", "link") and tag not in ("a", "button", "input") and a.get("tabindex") is None:
+            self.problems.append(f"a <{tag} role={a['role']}> cannot be reached by keyboard (no tabindex)")
         if tag == "a" and (a.get("href") or "").startswith("#"):
             self.skip = True
         if a.get("id"):
@@ -79,6 +95,8 @@ class _Page(HTMLParser):
             self.problems.append("a positive tabindex breaks the natural focus order")
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "form" and self._form_open:
+            self._form_open.pop()
         if tag == "title":
             self._in_title = False
         elif tag == "label":
@@ -120,6 +138,9 @@ def check_html(html: str) -> List[str]:
     for a, wrapped in p.controls:
         if not (wrapped or (a.get("id") and a["id"] in p.label_for) or a.get("aria-label") or a.get("aria-labelledby")):
             out.append(f"a form control has no label (name={a.get('name')})")
+    for f in p.forms:
+        if not f["submit"] and not (f["id"] and f["id"] in p.assoc):
+            out.append("a form has no submit button, so a keyboard user cannot send it")
     dup = {i for i in p.ids if p.ids.count(i) > 1}
     if dup:
         out.append("duplicate ids: " + ", ".join(sorted(dup)))
