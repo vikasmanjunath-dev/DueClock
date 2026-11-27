@@ -9,6 +9,7 @@ import hmac
 import json
 import os
 import time
+import logging
 import uuid
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
@@ -254,6 +255,16 @@ def create_core_app(
                 for k in [k for k, v in public_posts.items() if not v or v[-1] <= now - PUBLIC_WINDOW_S]:
                     public_posts.pop(k, None)
         return await call_next(request)
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception):
+        """Anything unexpected: log it once with a short reference and answer with a generic message (never a stack trace, file path or customer data)."""
+        ref = uuid.uuid4().hex[:10]
+        logging.getLogger("dueclock.api").error("unhandled error ref=%s %s %s: %s", ref, request.method, request.url.path, type(exc).__name__, exc_info=exc)
+        body = {"detail": "internal error", "reference": ref}
+        if request.url.path.startswith(("/app", "/p/")) and "text/html" in request.headers.get("accept", ""):
+            return HTMLResponse(f"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Something went wrong</title></head><body><a href=\"#m\" style=\"position:absolute;left:-999px\">Skip to content</a><main id=\"m\"><h1>Something went wrong</h1><p>We could not complete that. Nothing was lost. If it keeps happening, tell support the reference {ref}.</p></main></body></html>", status_code=500, headers={"Cache-Control": "no-store"})
+        return JSONResponse(body, status_code=500, headers={"Cache-Control": "no-store"})
 
     BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/app/", 12 * 1024 * 1024))
 
