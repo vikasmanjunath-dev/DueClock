@@ -57,7 +57,7 @@ def _env(report_id: str, company: Optional[str], kind: str = "Data", explode: bo
 # Request shapes are written from Tally's documented envelope (Export / Data or Collection / <ID>), not yet confirmed on a real TallyPrime.
 # `tally-check` tries each variant against the real Tally and records the one that works in the config (`tally_profile`).
 BILLS_VARIANTS = ("data_explode", "data_plain")
-COMPANY_VARIANTS = ("data", "collection", "collection_company")
+COMPANY_VARIANTS = ("tdl", "data", "collection", "collection_company")
 
 
 def bills_receivable_request(company: Optional[str] = None, variant: str = "data_explode") -> str:
@@ -66,7 +66,18 @@ def bills_receivable_request(company: Optional[str] = None, variant: str = "data
     return _env("Bills Receivable", company, "Data", explode=(variant == "data_explode"))
 
 
-def companies_request(variant: str = "data") -> str:
+_COMPANIES_TDL = (
+    "<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>DueClockCompanies</ID></HEADER>"
+    "<BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES>"
+    '<TDL><TDLMESSAGE><COLLECTION NAME="DueClockCompanies" ISMODIFY="No"><TYPE>Company</TYPE><FETCH>NAME</FETCH></COLLECTION></TDLMESSAGE></TDL>'
+    "</DESC></BODY></ENVELOPE>"
+)
+
+
+def companies_request(variant: str = "tdl") -> str:
+    # Real TallyPrime 7.2: "List of Companies" is not a report, and a bare Collection export of "Company" returns only a schema (TXT-1 placeholders). A TDL collection is needed.
+    if variant == "tdl":
+        return _COMPANIES_TDL
     if variant == "data":
         return _env("List of Companies", None, "Data", explode=False)
     if variant == "collection":
@@ -81,6 +92,7 @@ def custom_request(template: str, company: Optional[str]) -> str:
     return template.replace("{company}", escape(company) if company else "")
 
 
+_PLACEHOLDER = re.compile(r"^(TXT|NUM|DT|AMT)-\d+$")
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]|&#(?:[0-8]|1[1-2]|1[4-9]|2\d|3[01]);")
 
 
@@ -137,14 +149,14 @@ class TallyClient:
         return decode_response(r.content)
 
     def list_companies(self) -> List[str]:
-        xml = self.post(companies_request(self.profile.get("companies", "data")))
+        xml = self.post(companies_request(self.profile.get("companies", "tdl")))
         try:
             root = ET.fromstring(xml)
         except ET.ParseError:
             return []
         names: List[str] = []
         for tag in ("COMPANYNAME", "NAME"):
-            names = [e.text.strip() for e in root.iter(tag) if e.text and e.text.strip()]
+            names = [e.text.strip() for e in root.iter(tag) if e.text and e.text.strip() and not _PLACEHOLDER.match(e.text.strip())]
             if names:
                 break
         return list(dict.fromkeys(names))

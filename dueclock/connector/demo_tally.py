@@ -74,7 +74,7 @@ def make_server(port: int = 9000, *, utf16: bool = False, amount_style: str = "p
                 if plain_only and "<EXPLODEFLAG>" in raw:
                     return self._send(500, "demo: this request variant is not accepted")
                 return self._send(200, bills)
-            if "<TYPE>Collection</TYPE>" in raw and re.search(r"<ID>(List of Companies|Company)</ID>", raw):
+            if "<TYPE>Collection</TYPE>" in raw and re.search(r"<ID>(List of Companies|Company|DueClockCompanies)</ID>", raw):
                 return self._send(200, COMPANIES_XML)
             self._send(200, "<ENVELOPE><BODY>Unknown report</BODY></ENVELOPE>")
 

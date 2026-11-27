@@ -14,6 +14,7 @@ GOOD = {
     "DUECLOCK_TENANT_DB_URL": "postgresql://postgres.abc@aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres?schema=dueclock&sslmode=require",
     "PGPASSWORD": "pw", "DUECLOCK_TRUST_PROXY": "1", "DUECLOCK_WA_MODE": "cloud", "DUECLOCK_WA_PHONE_NUMBER_ID": "1", "DUECLOCK_WA_TOKEN": "t",
     "DUECLOCK_WA_APP_SECRET": "s", "DUECLOCK_WA_VERIFY_TOKEN": "v", "DUECLOCK_SCHEDULER": "1",
+    "DUECLOCK_MASTER_KEYS": "k1:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
 }
 codes = lambda env: {f["code"] for f in check_env(env)}
 fails = lambda env: {f["code"] for f in failures(check_env(env))}
@@ -57,7 +58,7 @@ def test_warnings_do_not_block_but_are_reported():
     env = dict(GOOD)
     for k in ("DUECLOCK_TRUST_PROXY", "DUECLOCK_WA_MODE", "DUECLOCK_TENANT_DB_URL", "DUECLOCK_SCHEDULER"):
         env.pop(k)
-    env["DUECLOCK_CONTROL_DB_URL"] = "postgresql://u:secretpw@h:5432/postgres?schema=c"
+    env["DUECLOCK_CONTROL_DB_URL"] = "postgresql://u:secretpw@h:5432/postgres?schema=c"  # scan-secrets: allow (test value)
     res = check_env(env)
     assert failures(res) == []
     w = {f["code"] for f in res if f["level"] == "warn"}
@@ -148,7 +149,9 @@ def test_scheduler_runs_active_tenants_and_isolates_failures():
     from dueclock.core.scheduler import ReminderScheduler
     eng = _Eng(boom={"b"})
     s = ReminderScheduler(_Ctl([{"id": "a", "active": 1}, {"id": "b", "active": 1}, {"id": "c", "active": 0}, {"id": "d", "active": 1}]), eng)
-    assert s.run_once() == {"tenants": 3, "sent": 4, "failed": 2, "errors": 1}
+    r = s.run_once()
+    r.pop("seconds")
+    assert r == {"tenants": 3, "sent": 4, "failed": 2, "errors": 1}
     assert eng.ran == ["a", "b", "d"] and s.last["errors"] == 1                      # b failed, d still ran, inactive c skipped
 
 
@@ -281,7 +284,7 @@ def test_cron_endpoint_requires_the_secret_and_runs_reminders(tmp_path, monkeypa
     assert c.get("/v1/cron/reminders").status_code == 401
     assert c.get("/v1/cron/reminders", headers={"Authorization": "Bearer wrong"}).status_code == 401
     r = c.get("/v1/cron/reminders", headers={"Authorization": "Bearer s3cret-s3cret-s3cret-s3cret-s3cret"})
-    assert r.status_code == 200 and r.json() == {"tenants": 0, "sent": 0, "failed": 0, "errors": 0}
+    assert r.status_code == 200 and {k: v for k, v in r.json().items() if k != "seconds"} == {"tenants": 0, "sent": 0, "failed": 0, "errors": 0}
 
 
 def test_vercel_files():
@@ -300,3 +303,9 @@ def test_vercel_entry_imports_and_serves(monkeypatch, tmp_path):
     spec = importlib.util.spec_from_file_location("vercel_entry", os.path.join(ROOT, "api", "index.py"))
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     assert TestClient(mod.app).get("/v1/health").json()["status"] == "ok"
+
+
+def test_missing_master_key_warns_and_a_bad_one_fails():
+    no_key = {k: v for k, v in GOOD.items() if k != "DUECLOCK_MASTER_KEYS"}
+    assert "PII_NOT_ENCRYPTED" in codes(no_key) and "PII_NOT_ENCRYPTED" not in fails(no_key)
+    assert "MASTER_KEYS_INVALID" in fails({**GOOD, "DUECLOCK_MASTER_KEYS": "k1:not base64!!"})

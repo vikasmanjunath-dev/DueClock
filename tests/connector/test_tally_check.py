@@ -178,7 +178,7 @@ def test_demo_tally_passes_the_whole_check_and_the_connector_syncs_from_it(tmp_p
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         rep = run_check(TallyClient("127.0.0.1", srv.server_address[1], 5.0), out_dir=str(tmp_path))
-        assert rep["verdict"] == "PASS" and rep["bills"]["chosen"] == "data_explode" and rep["companies"]["chosen"] == "collection"
+        assert rep["verdict"] == "PASS" and rep["bills"]["chosen"] == "data_explode" and rep["companies"]["chosen"] == "tdl"
         st = next(a for a in rep["bills"]["attempts"] if a["variant"] == "data_explode")["stats"]
         assert st["records"] == 15 and st["buyers"] == 5 and st["duplicate_keys"] == 0
         blob = "".join(open(c, encoding="utf-8").read() for c in rep["captures"])
@@ -258,3 +258,24 @@ def test_cli_tally_fixture(tmp_path, capsys):
     assert (tmp_path / "out" / "real_v1.xml").exists() and '"ok": true' in capsys.readouterr().out
     assert cli.main(["tally-fixture", str(src)]) == 2                                   # name is required
     assert cli.main(["tally-fixture", str(tmp_path / "missing.xml"), "--name", "v"]) == 2
+
+
+def test_real_prime_7_2_credit_periods_are_read_from_billdue():
+    """Capture from TallyPrime Rel 7.2 (Educational, fictional data): bills imported with a 45-day credit period carry BILLDUE = bill date + 45;
+    bills without a period carry BILLDUE = bill date. Refs are redacted (REF-n) in the saved fixture, so check by shape."""
+    import os
+    from dueclock.core.tally_parse import parse_tally_response
+    path = os.path.join(os.path.dirname(__file__), "..", "fixtures", "tally", "real_prime-7.2-credit.xml")
+    r = parse_tally_response(open(path, encoding="utf-8").read())
+    assert not r.errors and len(r.records) == 10
+    days = sorted(x["agreed_credit_days"] for x in r.records)
+    assert days == [0] * 8 + [45, 45]
+    assert all(x["agreed_credit_days"] in (0, 45) for x in r.records)
+
+
+def test_save_profile_without_config_says_run_setup_first(tmp_path, capsys):
+    with FakeTally() as t:
+        t.responder = responder(bills_ok=("data_plain",))
+        code = cli.main(["tally-check", "--config", str(tmp_path / "missing.json"), "--out-dir", str(tmp_path / "o"), "--save-profile"])
+    err = capsys.readouterr().err
+    assert "setup" in err and "Nothing saved" in err and not (tmp_path / "missing.json").exists()

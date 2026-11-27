@@ -25,6 +25,7 @@ class SyncRecord(BaseModel):
     buyer_name: str = Field(min_length=1)
     buyer_gstin: Optional[str] = None
     buyer_mobile: Optional[str] = None
+    buyer_email: Optional[str] = None
     amount: float = Field(gt=0)
     pending_amount: float = Field(ge=0)
     agreed_credit_days: int = Field(default=0, ge=0, le=3650)
@@ -38,8 +39,9 @@ def invoice_key(rec: SyncRecord) -> str:
     return "h_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:24]
 
 
-def ingest_sync(store: TenantStore, payload: Dict[str, Any]) -> Dict[str, Any]:
+def ingest_sync(store: TenantStore, payload: Dict[str, Any], today=None) -> Dict[str, Any]:
     started = now_iso()
+    store.today = today                                     # the server's idea of today (tests inject one); None means the wall clock
     raw_records: List[Dict[str, Any]] = payload.get("records") or []
     if len(raw_records) > MAX_RECORDS:
         raise ValueError(f"too many records in one sync (max {MAX_RECORDS})")
@@ -52,14 +54,18 @@ def ingest_sync(store: TenantStore, payload: Dict[str, Any]) -> Dict[str, Any]:
             except ValidationError as e:
                 errors.append({"index": idx, "invoice_number": (raw or {}).get("invoice_number"), "error": e.errors()[0]["msg"]})
                 continue
-            buyer_id = store.upsert_buyer(rec.buyer_name, rec.buyer_gstin, rec.buyer_mobile)
+            buyer_id = store.upsert_buyer(rec.buyer_name, rec.buyer_gstin, rec.buyer_mobile, rec.buyer_email)
             outcome, _ = store.upsert_invoice({
                 "tally_guid": invoice_key(rec), "invoice_number": rec.invoice_number.strip(), "invoice_date": rec.invoice_date.isoformat(),
                 "delivery_date": rec.delivery_date.isoformat() if rec.delivery_date else None, "buyer_id": buyer_id,
                 "amount": rec.amount, "pending_amount": rec.pending_amount, "agreed_credit_days": rec.agreed_credit_days,
-                "amount_known": rec.amount_known,
+                "amount_known": rec.amount_known, "buyer_gstin": rec.buyer_gstin,
             })
             counts[outcome] += 1
+            if outcome in ("inserted", "updated"):
+                ev = ("invoice.paid" if rec.pending_amount <= 0 and outcome == "updated" else "invoice." + ("created" if outcome == "inserted" else "updated"))
+                store.emit(ev, {"invoice_number": rec.invoice_number.strip(), "buyer": rec.buyer_name, "amount": rec.amount, "outstanding": rec.pending_amount})
+        store.detect_duplicates()
         status = "ok" if not errors else ("partial" if sum(counts.values()) else "failed")
         sync_id = store.record_sync(
             connector_version=payload.get("connector_version"), tally_version=payload.get("tally_version"), os=payload.get("os"),

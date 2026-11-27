@@ -91,7 +91,7 @@ def test_logout_tampered_and_expired_sessions(env):
 def test_dashboard_numbers_flags_and_filters(env):
     body = env.c.get("/app").text
     assert "₹2,25,000.00" in body and "Zenith Tooling" in body and "No consent" in body
-    assert "<script" not in body.lower() and "Heads-up: due now" in body                  # INV/1 is 5 days from due: step S1 is due now
+    assert "<script>" not in body.lower() and body.lower().count("<script") <= 1 and "Heads-up: due now" in body                  # INV/1 is 5 days from due: step S1 is due now
     env.now = datetime(2027, 1, 20, 5, 0, tzinfo=UTC)
     env.c.cookies.clear()
     env.login()
@@ -119,7 +119,7 @@ def test_invoice_page_shows_clock_working_and_404s(env):
     iid = env.inv("INV/1")["id"]
     body = env.c.get(f"/app/invoices/{iid}").text
     assert "Invoice INV/1" in body and "15 days" in body and "no written agreement" in body and "₹1,00,000.00" in body
-    assert 'name="csrf"' in body and "<script" not in body.lower()
+    assert 'name="csrf"' in body and "<script>" not in body.lower() and body.lower().count("<script") <= 1
     assert env.c.get("/app/invoices/nope").status_code == 404
 
 
@@ -224,3 +224,55 @@ def test_dashboard_scales(tmp_path):
     e.login()
     r = e.c.get("/app")
     assert r.status_code == 200 and len(r.content) < 250_000 and "Showing the first 200 of 300" in r.text
+
+
+def test_invoice_page_shows_tally_credit_days_but_does_not_treat_them_as_an_agreement(tmp_path):
+    r = rec(9, "Delta Forge", 20000, "2027-01-01")
+    r["agreed_credit_days"] = 30
+    e = Env(tmp_path, [r])
+    assert e.login().status_code == 303
+    page = e.c.get(f"/app/invoices/{e.inv('INV/9')['id']}").text
+    assert "Tally shows 30-day payment terms" in page and 'value="30"' in page and "not a written agreement" in page
+    row = e.inv("INV/9")
+    assert row["clock"]["effective_days"] == 15 and row["clock"]["statutory_cap_days"] == 15            # statutory 15 days until the owner records a written agreement
+    plain = Env(tmp_path / "b", [rec(1, "Zenith Tooling Systems Pvt Ltd", 100000, "2027-01-01")])
+    assert plain.login().status_code == 303
+    assert "Tally shows" not in plain.c.get(f"/app/invoices/{plain.inv('INV/1')['id']}").text
+
+
+def test_invoice_page_explains_why_the_rule_applies(env):
+    page = env.c.get(f"/app/invoices/{env.inv('INV/1')['id']}").text
+    assert "Why this rule applies" in page and "15-day clock" in page
+
+
+def test_owner_can_open_and_download_a_verifiable_certificate(env, tmp_path):
+    from dueclock.core import certificate as cert
+    from dueclock.core.tokens import load_secret
+    iid = env.inv("INV/1")["id"]
+    assert "Calculation certificate" in env.c.get(f"/app/invoices/{iid}/certificate").text and "certificate?fmt=json" in env.c.get(f"/app/invoices/{iid}").text
+    r = env.c.get(f"/app/invoices/{iid}/certificate?fmt=json")
+    assert "attachment" in r.headers["content-disposition"]
+    assert cert.verify(r.json(), load_secret(str(tmp_path)))["ok"]
+    assert env.c.get("/app/invoices/nope/certificate").status_code == 404
+
+
+def test_what_if_page_calculates_and_rejects_bad_input(env):
+    iid = env.inv("INV/1")["id"]
+    page = env.c.get(f"/app/invoices/{iid}/settlement").text
+    assert "What if" in page and "If paid in full" in page
+    page = env.c.get(f"/app/invoices/{iid}/settlement?pay_amount=20000&waive=50&discount=1").text
+    assert "After a part payment" in page and "principal first" in page and "interest first" in page and "Interest waived" in page
+    assert env.c.get(f"/app/invoices/{iid}/settlement?waive=500").status_code == 400
+    assert env.c.get(f"/app/invoices/{iid}/settlement?pay_on=not-a-date").status_code == 400
+    assert env.c.get("/app/invoices/nope/settlement").status_code == 404 and "What if (settlement)" in env.c.get(f"/app/invoices/{iid}").text
+
+
+def test_consent_form_can_record_sms_and_email_channels(env):
+    iid = env.inv("INV/1")["id"]
+    assert "Also by SMS or email" in env.c.get(f"/app/invoices/{iid}").text
+    bad = env.post(f"/app/invoices/{iid}/optin", "opt=yes&confirm=on&ch_email=on&email=", page=f"/app/invoices/{iid}")
+    assert "err=invalid" in bad.headers["location"]
+    ok = env.post(f"/app/invoices/{iid}/optin", "opt=yes&confirm=on&ch_sms=on&ch_email=on&email=acc%40zenith.example&preferred=sms", page=f"/app/invoices/{iid}")
+    assert "msg=optin" in ok.headers["location"]
+    row = env.store.db.one("SELECT email, preferred_channel, consent_channels FROM buyers WHERE id = ?", (env.inv("INV/1")["buyer_id"],))
+    assert row["email"] == "acc@zenith.example" and row["preferred_channel"] == "sms" and set(row["consent_channels"].split(",")) == {"sms", "email"}

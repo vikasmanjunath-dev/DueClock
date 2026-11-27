@@ -6,6 +6,7 @@ holds the engine to those decisions (Agree = pinned as a regression, Disagree + 
 
     python -m dueclock.core.review_pack build  pack.xlsx
     python -m dueclock.core.review_pack check  signed.xlsx --out tests/core/reviewer_decisions.json
+    python -m dueclock.core.review_pack rulings signed.xlsx --out rulings.json     # then set DUECLOCK_RULINGS_FILE (see rulings.py)
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from typing import Any, Dict, List, Optional
 
 from .clock import ENGINE_VERSION, InvoiceFacts, RatePolicy, SupplierFacts, evaluate
 from .rates import BANK_RATE_HISTORY, HISTORY_VERIFIED_THROUGH, RateTable
+from .rulings import BY_QUESTION, SCHEMA, UNDECIDED, Rulings
 
 PACK_VERSION = "1"
 VERDICTS = ["Agree", "Disagree", "Unsure"]
@@ -74,12 +76,16 @@ CASES: List[Case] = [
 
 OPEN_QUESTIONS = [
     ("Q1", "Acceptance / deemed acceptance", "Should the 15-day period run from the day of acceptance (or deemed acceptance) rather than the delivery date, and how should an objection be handled?", "Engine starts from delivery (invoice date if missing); an acceptance date is stored but ignored. Flag: ACCEPTANCE_DATE_IGNORED."),
-    ("Q2", "Udyam registration date", "Is a seller covered for supplies made BEFORE its Udyam registration date? What if the date is unknown?", "Engine treats the seller as covered and flags REGISTERED_AFTER_SUPPLY or REGISTRATION_DATE_MISSING."),
+    ("Q2", "Udyam registration date", "Is a seller covered for supplies made BEFORE its Udyam registration date?", "Engine treats the seller as covered and flags REGISTERED_AFTER_SUPPLY."),
     ("Q3", "Year-end exposure (Sec 43B(h))", "What exactly makes a payable a year-end exposure: overdue beyond the statutory limit on 31 March and unpaid? How does payment-basis timing (paid after year-end, before return filing) change it?", "Engine flags exposure when covered, overdue and unpaid on the as-of date (31 March for the year-end view)."),
     ("Q4", "Which bank rate applies", "Is interest computed at the bank rate in force on the due date for the whole period, or at each month's rate?", "Default: rate on the due date (at_due_date). Alternative implemented: through_period."),
     ("Q5", "Interest method", "Confirm: compound interest with monthly rests, month = 30 days, remainder pro-rata, on the outstanding balance (including GST as shown in Tally).", "Engine does exactly this."),
     ("Q6", "Written agreement", "Must the written agreement pre-date the supply, and what proof is enough? Currently only a yes/no and agreed days are held.", "Engine accepts the flag as entered by the owner."),
     ("Q7", "Rate table", "Please verify each bank-rate row on the Rates sheet against RBI's notification (Table 46).", "All rows except two 2020 rows are unconfirmed; engine flags RATE_TABLE_UNCONFIRMED and RATE_TABLE_STALE."),
+    ("Q8", "Udyam registration date unknown", "If the seller's Udyam registration date is not recorded, should the seller be treated as covered?", "Engine treats the seller as covered and flags REGISTRATION_DATE_MISSING."),
+    ("Q9", "Disputes", "Does a bona fide dispute raised by the buyer suspend interest while it is open? (Recorded for the dispute workflow; the engine does not use it yet.)", "Interest runs regardless; disputes are tracked separately."),
+    ("Q10", "Part payments", "When a part payment arrives after the due date, is it applied first to accrued interest and then to the principal, or first to the principal? (Tally's books reduce the bill's principal.)", "Engine applies part payments to the principal first, shows the interest still owed on what remains, and flags PAYMENT_ALLOCATION_UNRULED."),
+    ("Q11", "Credit notes", "Does a credit note (returns, discounts) reduce the principal only from its own date, or as if the invoice had been for the lower amount from the start?", "Engine reduces the principal from the credit note's date and flags CREDIT_NOTE_TIMING_UNRULED."),
 ]
 
 
@@ -88,7 +94,7 @@ def run_case(c: Case, rates: Optional[RateTable] = None) -> Dict[str, Any]:
     inv = c.invoice
     f = InvoiceFacts(D(inv["invoice_date"]), inv["outstanding"], D(inv["delivery_date"]) if inv.get("delivery_date") else None,
                      D(inv["acceptance_date"]) if inv.get("acceptance_date") else None, inv["has_written_agreement"], inv["agreed_credit_days"])
-    r = evaluate(f, s, D(c.as_of), rates or RateTable.default(), rate_policy=RatePolicy(c.rate_policy))
+    r = evaluate(f, s, D(c.as_of), rates or RateTable.default(), rate_policy=RatePolicy(c.rate_policy), rulings=Rulings())
     return r.to_dict()
 
 
@@ -139,7 +145,7 @@ def build_workbook(path: str, rates: Optional[RateTable] = None) -> str:
         f"Engine version: {ENGINE_VERSION}   |   Pack version: {PACK_VERSION}   |   Rate table checked through: {HISTORY_VERIFIED_THROUGH.isoformat()}", "",
         "What this is: each row on 'Cases' is one situation, the plain-English rule we implemented, and what the software produces for it.",
         "Your job: for each case choose Agree / Disagree / Unsure in the yellow column. If you disagree, type the correct due date (YYYY-MM-DD) and/or interest (INR) and a short reason.",
-        "'Open questions': rules we could not settle ourselves. Please give a decision for each (the software currently does what the 'current behaviour' column says).",
+        "'Open questions': rules we could not settle ourselves. Please give a decision for each (the software currently does what the 'current behaviour' column says). Also pick a structured ruling in column G where a list is offered: it switches the software to your ruling.",
         "'Rates': the bank-rate history used. Mark each row Verified (or give the correct rate).",
         "Please do not edit the grey columns or the ID / Ref columns: the Ref code tells us if the software changed after this pack was issued.",
         "Interest uses 3x the bank rate with monthly rests; amounts are on INR 1,00,000 unless stated. This is a software check, not legal advice from us.",
@@ -179,16 +185,21 @@ def build_workbook(path: str, rates: Optional[RateTable] = None) -> str:
     cs.freeze_panes = cs.cell(row=HEADER_ROW + 1, column=4)
 
     qs = wb.create_sheet("Open questions")
-    for ci, name in enumerate(["ID", "Topic", "Question for the reviewer", "What the software does today", "REVIEWER: decision / correct rule", "REVIEWER: comment"], 1):
+    for ci, name in enumerate(["ID", "Topic", "Question for the reviewer", "What the software does today", "REVIEWER: decision / correct rule", "REVIEWER: comment", "REVIEWER: structured ruling (pick one)"], 1):
         qs.cell(row=1, column=ci, value=name)
-    style_header(qs, 1, 6, reviewer_from=5)
+    style_header(qs, 1, 7, reviewer_from=5)
     for ri, q in enumerate(OPEN_QUESTIONS, 2):
-        for ci, v in enumerate(list(q) + [None, None], 1):
+        for ci, v in enumerate(list(q) + [None, None, None], 1):
             cell = qs.cell(row=ri, column=ci, value=v)
             cell.alignment = wrap
             if ci >= 5:
                 cell.fill = rev
-    for ci, w in enumerate([6, 28, 70, 60, 40, 40], 1):
+        field = BY_QUESTION.get(q[0])
+        if field:
+            dvq = DataValidation(type="list", formula1='"' + ",".join(SCHEMA[field][1]) + '"', allow_blank=True)
+            qs.add_data_validation(dvq)
+            dvq.add(f"G{ri}")
+    for ci, w in enumerate([6, 28, 70, 60, 40, 40, 30], 1):
         qs.column_dimensions[get_column_letter(ci)].width = w
 
     rs = wb.create_sheet("Rates")
@@ -264,7 +275,8 @@ def read_decisions(path: str, rates: Optional[RateTable] = None) -> Dict[str, An
     for r in range(2, qs.max_row + 1):
         qid = _txt(qs.cell(row=r, column=1).value)
         if qid:
-            out["questions"][qid] = {"decision": _txt(qs.cell(row=r, column=5).value), "comment": _txt(qs.cell(row=r, column=6).value)}
+            out["questions"][qid] = {"decision": _txt(qs.cell(row=r, column=5).value), "comment": _txt(qs.cell(row=r, column=6).value),
+                                     "ruling": _txt(qs.cell(row=r, column=7).value)}
     rs = wb["Rates"]
     for r in range(2, rs.max_row + 1):
         d = _txt(rs.cell(row=r, column=1).value)
@@ -282,14 +294,45 @@ def summarize(dec: Dict[str, Any]) -> Dict[str, Any]:
             "problems": len(dec["problems"]), "complete": all(x["verdict"] in ("Agree", "Disagree") for x in c.values()) and not dec["problems"]}
 
 
+def rulings_from_decisions(dec: Dict[str, Any], source: str = "") -> Rulings:
+    """Structured answers from a read-back pack -> Rulings. Refuses a pack with problems, no reviewer, or an invalid pick."""
+    if dec["problems"]:
+        raise ValueError("the signed pack has unresolved problems: " + "; ".join(dec["problems"][:3]))
+    vals = {}
+    for qid, q in dec["questions"].items():
+        field = BY_QUESTION.get(qid)
+        pick = q.get("ruling", "")
+        if field and pick:
+            if pick not in SCHEMA[field][1]:
+                raise ValueError(f"{qid}: '{pick}' is not a valid ruling for {field}")
+            vals[field] = pick
+    r = Rulings(**vals, reviewer=dec.get("reviewer", ""), reviewed_on=dec.get("review_date", ""), source=source)
+    r.validate()
+    return r
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="review_pack")
-    p.add_argument("command", choices=["build", "check"])
+    p.add_argument("command", choices=["build", "check", "rulings"])
     p.add_argument("path")
     p.add_argument("--out", default=None)
     a = p.parse_args(argv)
     if a.command == "build":
         print("wrote", build_workbook(a.path))
+        return 0
+    if a.command == "rulings":
+        with open(a.path, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        try:
+            r = rulings_from_decisions(read_decisions(a.path), source=f"sha256:{digest}")
+        except ValueError as e:
+            print("refused:", e, file=sys.stderr)
+            return 1
+        print(f"decided {len(r.decided())} of {len(SCHEMA)}; still undecided: {', '.join(r.undecided()) or 'none'}")
+        if a.out:
+            with open(a.out, "w", encoding="utf-8") as fh:
+                fh.write(r.to_json())
+            print("wrote", a.out, "| activate with DUECLOCK_RULINGS_FILE")
         return 0
     dec = read_decisions(a.path)
     s = summarize(dec)

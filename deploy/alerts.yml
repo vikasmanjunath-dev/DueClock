@@ -1,0 +1,34 @@
+# Generated from dueclock/core/metrics.py: edit the SLO table there, then run python3 scripts/make_docs.py
+groups:
+  - name: dueclock
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(dueclock_http_requests_total{status="5xx"}[10m])) / sum(rate(dueclock_http_requests_total[10m])) > 0.01
+        for: 10m
+        labels: {severity: page}
+        annotations: {summary: "More than 1% of requests are failing"}
+      - alert: SlowRequests
+        expr: histogram_quantile(0.95, sum(rate(dueclock_http_request_seconds_bucket[10m])) by (le)) > 1
+        for: 15m
+        labels: {severity: ticket}
+        annotations: {summary: "95th percentile latency above 1s"}
+      - alert: SchedulerStalled
+        expr: time() - dueclock_scheduler_last_run_timestamp > 3 * dueclock_scheduler_interval_seconds
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "Reminder scheduler has not run"}
+      - alert: ReminderRunsFailing
+        expr: sum(increase(dueclock_reminder_runs_total{result="error"}[1h])) / sum(increase(dueclock_reminder_runs_total[1h])) > 0.2
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "Reminder runs are failing"}
+      - alert: BackupStale
+        expr: dueclock_backup_interval_seconds > 0 and time() - dueclock_backup_last_success_timestamp > 2 * dueclock_backup_interval_seconds
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "No successful encrypted backup within twice the schedule"}
+      - alert: RestoreDrillFailing
+        expr: dueclock_backup_drill_ok == 0
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "The last restore rehearsal failed"}

@@ -27,7 +27,7 @@ _VPA = re.compile(r"[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,20}")
 _BANKREF = re.compile(r"\b([A-Z]{4}[A-Z0-9]?\d{8,18})\b")
 _STOP = {"pvt", "private", "ltd", "limited", "llp", "co", "company", "corp", "corporation", "inc", "the", "and", "of", "ms", "mr", "mrs", "m"}
 _CHANNEL_WORDS = {"UPI", "NEFT", "IMPS", "RTGS", "CHQ", "CHEQUE", "CR", "CREDIT", "PAYMENT", "PAY", "TRANSFER", "TRF", "BY", "TO", "FROM",
-                  "REF", "UTR", "RRN", "INB", "MOB", "ECS", "NACH", "BANK", "HDFC", "ICIC", "ICICI", "SBIN", "SBI", "AXIS", "UTIB", "KKBK", "YESB", "PUNB"}
+                  "REF", "UTR", "RRN", "INB", "MOB", "ECS", "NACH", "BANK", "DEP", "DEPOSIT", "SETTLEMENT", "AGAINST", "BILL", "BILLS", "INV", "INVOICE", "HDFC", "ICIC", "ICICI", "SBIN", "SBI", "AXIS", "UTIB", "KKBK", "YESB", "PUNB"}
 
 
 def _tokens(s: str) -> List[str]:
@@ -57,8 +57,8 @@ def parse_narration(text: Optional[str]) -> ParsedNarration:
     parts = [p.strip() for p in re.split(r"[/|,\-]", rest)]
     best = None
     for p in parts:
-        words = [w for w in re.split(r"\s+", p) if w]
-        if not words or any(ch.isdigit() for ch in p) or all(w.upper() in _CHANNEL_WORDS for w in words):
+        words = [w for w in re.split(r"\s+", p) if w and not any(ch.isdigit() for ch in w)]     # drop reference numbers inside a part ("CHQ DEP 620579 ORION MACHINE")
+        if not words or all(w.upper() in _CHANNEL_WORDS for w in words):
             continue
         cand = " ".join(w for w in words if w.upper() not in _CHANNEL_WORDS)
         if len(cand) >= 3 and (best is None or len(cand) > len(best)):
@@ -79,9 +79,13 @@ def name_similarity(a: Optional[str], b: Optional[str]) -> float:
     if not ta or not tb:
         return 0.0
     jaccard = len(ta & tb) / len(ta | tb)
+    small, large = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    # bank narrations truncate names ("ANAND SUPP", "KAVERI HYDR"): every token of the shorter name equals, or is a 3+ letter prefix of, a token of the longer
+    prefix_all = all(any(x == y or (len(x) >= 3 and y.startswith(x)) or (len(y) >= 3 and x.startswith(y)) for y in large) for x in small)
+    prefix = 0.85 if prefix_all and len(small) >= 1 and not (len(small) == 1 and len(large) > 1 and not any(x in large for x in small) and len(next(iter(small))) < 4) else 0.0
     contain = 0.9 if (ta <= tb or tb <= ta) and min(len(ta), len(tb)) >= 1 and len(ta & tb) == min(len(ta), len(tb)) else 0.0
     seq = SequenceMatcher(None, " ".join(sorted(ta)), " ".join(sorted(tb))).ratio()
-    return round(max(jaccard, contain, seq if seq >= 0.8 else 0.0), 4)
+    return round(max(jaccard, contain, prefix, seq if seq >= 0.8 else 0.0), 4)
 
 
 def reference_hit(narration: Optional[str], invoice_number: str) -> bool:
@@ -146,7 +150,9 @@ def suggest(credit: Dict[str, Any], invoices: Sequence[Dict[str, Any]], aliases:
     if not elig:
         return []
 
-    ref_hits = {i["id"] for i in elig if reference_hit(credit.get("narration"), i["invoice_number"])}
+    from .upi import extract_payref
+    pay = extract_payref(credit.get("narration"))
+    ref_hits = {i["id"] for i in elig if reference_hit(credit.get("narration"), i["invoice_number"]) or (pay and i.get("payref") == pay)}
     akey = alias_key(payer)
     alias_buyer = aliases.get(akey) if akey else None
     buyers: Dict[str, List[Dict[str, Any]]] = {}

@@ -10,13 +10,13 @@ from dueclock.core.validate import clean_supplier, coverage_preview
 
 TODAY = date(2027, 1, 20)
 OK = dict(business_name=" Precision Metal Works ", category="micro", activity="Manufacturing", udyam_number="udyam-ka-03-0012345", udyam_registration_date="2024-01-10",
-          gstin="29abcde1234f1z5", upi_vpa="precision@icici", phone="098450 12345", email="a@b.in")
+          gstin="29abcde1234f1zw", upi_vpa="precision@icici", phone="098450 12345", email="a@b.in")
 
 
 def test_clean_supplier_normalises_a_good_profile():
     v, e = clean_supplier(OK, TODAY)
     assert e == {} and v["business_name"] == "Precision Metal Works" and v["category"] == "MICRO" and v["activity"] == "MANUFACTURING"
-    assert v["udyam_number"] == "UDYAM-KA-03-0012345" and v["gstin"] == "29ABCDE1234F1Z5" and v["phone"] == "+919845012345" and v["udyam_registration_date"] == "2024-01-10"
+    assert v["udyam_number"] == "UDYAM-KA-03-0012345" and v["gstin"] == "29ABCDE1234F1ZW" and v["phone"] == "+919845012345" and v["udyam_registration_date"] == "2024-01-10"
 
 
 @pytest.mark.parametrize("field,bad", [("business_name", ""), ("business_name", "x" * 121), ("category", "huge"), ("category", ""), ("activity", "farming"), ("udyam_number", "UDYAM-KA-3-1"),

@@ -1,0 +1,24 @@
+# DueClock documentation
+
+| Document | For | Notes |
+|---|---|---|
+| [Owner_Guide.md](Owner_Guide.md) | business owner, accountant | using the web screen |
+| [Connector_Guide.md](Connector_Guide.md) | installer of the Tally connector | includes what is verified on real Tally |
+| [Statutory_Rules.md](Statutory_Rules.md) | reviewers, developers | rules, flags, open questions |
+| [Rules_Index.md](Rules_Index.md) | reviewers, developers | each rule with its code and tests (generated) |
+| [Connector_SDK.md](Connector_SDK.md) | developers | write a connector for any accounting system |
+| [Reviewer_Guide.md](Reviewer_Guide.md) | statutory, rates and language reviewers | how sign-offs enter the system |
+| [Integration_Guide.md](Integration_Guide.md) | integrators | webhooks, SDKs, sandbox, limits |
+| [Architecture.md](Architecture.md) | developers | parts, data flow, design rules, gaps |
+| [Data_Model.md](Data_Model.md) | developers | generated from the schema |
+| [API_Reference.md](API_Reference.md) | integrators | generated from the running app |
+| [CLI_and_Config.md](CLI_and_Config.md) | operators | generated: commands and environment variables |
+| [Operations_Runbook.md](Operations_Runbook.md) | operators | routine tasks, probes, incidents |
+| [Security.md](Security.md) | operators, reviewers | controls and known gaps |
+| [Testing.md](Testing.md) | developers | layers, commands, results, gaps |
+| `../deploy/README_DEPLOY.md` | operators | per-host deploy steps |
+| `../packaging/windows/` | installer builders | build, smoke test, Tally check runbook |
+| `../blueprint/20_Product_Roadmap_Tracker.xlsx` | everyone | feature backlog, pending items, risks |
+| `../CHANGELOG.md`, `../README_CORE.md` | developers | history; module-level notes |
+
+Regenerate the generated pages with `python scripts/make_docs.py`.

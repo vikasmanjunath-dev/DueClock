@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from .bank_import import ImportResult
 from .matching import DEFAULT_TOLERANCE_PCT, alias_key, suggest
-from .store import TenantStore, now_iso
+from .store import TenantStore, now_iso, who
 
 
 class ReconError(Exception):
@@ -76,6 +76,12 @@ def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: 
             raise ReconError(f"allocation exceeds what is outstanding on {inv['invoice_number']}")
 
 
+def _record(store: TenantStore, ref: str, credit: Dict[str, Any], allocations: List[Dict[str, Any]]) -> None:
+    """A confirmed bank credit is a dated payment on each invoice it pays: the interest calculation follows it."""
+    for a in allocations:
+        store.add_adjustment(a["invoice_id"], "payment", credit["txn_date"], a["paise"], "bank", f"{ref}:{a['invoice_id']}", False, f"bank credit {credit['txn_date']}")
+
+
 def _apply(store: TenantStore, allocations: List[Dict[str, Any]], sign: int) -> None:
     for a in allocations:
         store.apply_unposted(a["invoice_id"], sign * a["paise"])
@@ -91,7 +97,9 @@ def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = N
     with store.db.transaction():
         _check_allocations(store, credit, m["allocations"], credit["matched_paise"])
         _apply(store, m["allocations"], +1)
-        store.update_match(match_id, status="confirmed", confirmed_by=actor, confirmed_at=at or now_iso())
+        store.update_match(match_id, status="confirmed", confirmed_by=who(actor), confirmed_at=at or now_iso())
+        _record(store, f"match:{match_id}", credit, m["allocations"])
+        store.emit("payment.matched", {"credit_id": credit["id"], "date": credit["txn_date"], "allocations": [{"invoice_id": a["invoice_id"], "rupees": a["paise"] / 100} for a in m["allocations"]]})
         for other in store.matches_for_credit(credit["id"]):
             if other["id"] != match_id and other["status"] == "suggested":
                 store.update_match(other["id"], status="rejected")
@@ -128,6 +136,7 @@ def unconfirm(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
         raise ReconError("only a confirmed match can be undone")
     with store.db.transaction():
         _apply(store, m["allocations"], -1)
+        store.delete_adjustments_by_ref(f"match:{match_id}:")
         store.update_match(match_id, status="reversed")
         _refresh_credit(store, m["credit_id"])
         store.audit(actor, "match.unconfirm", match_id)
@@ -143,7 +152,8 @@ def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[s
     with store.db.transaction():
         _check_allocations(store, credit, allocations, credit["matched_paise"])
         _apply(store, allocations, +1)
-        mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=actor, at=at)
+        mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=who(actor), at=at)
+        _record(store, f"match:{mid}", credit, allocations)
         _refresh_credit(store, credit_id)
         _learn_alias(store, credit, allocations)
         store.audit(actor, "match.manual", mid)
