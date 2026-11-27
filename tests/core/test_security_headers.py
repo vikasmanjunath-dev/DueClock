@@ -1,0 +1,42 @@
+from dueclock.core.api import create_core_app
+from fastapi.testclient import TestClient
+from tests.core.test_reminders import Env, rec
+from tests.core.test_users_roles import FORM
+
+BASE = {"x-content-type-options": "nosniff", "referrer-policy": "no-referrer"}
+
+
+def test_every_response_class_carries_the_baseline_headers(tmp_path):
+    e = Env(tmp_path, records=[rec(1, date_="2026-11-01")])
+    iid = e.invoices()["INV/1"]["id"]
+    tok = e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
+    e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)
+    for name, r in (("owner", e.c.get("/app")), ("buyer", e.c.get(f"/p/{tok}")), ("api json", e.c.get("/v1/health")), ("api 401", e.c.get("/v1/invoices")), ("csv", e.c.get("/app/receivables.csv")),
+                    ("scan", e.c.get("/exposure-scan")), ("404", e.c.get("/nothing/here")), ("redirect", e.c.get("/", follow_redirects=False))):
+        for k, v in BASE.items():
+            assert r.headers.get(k) == v, (name, k, r.headers.get(k))
+        assert "camera=()" in r.headers.get("permissions-policy", ""), name
+        assert "strict-transport-security" not in r.headers, name                                      # plain http: no HSTS
+    assert e.c.get("/app").headers["x-frame-options"] == "DENY" and "default-src 'none'" in e.c.get("/app").headers["content-security-policy"]   # page headers are kept, not replaced
+
+
+def test_hsts_when_the_site_is_https(tmp_path):
+    app = create_core_app(str(tmp_path), public_base_url="https://dueclock.example.com")
+    r = TestClient(app).get("/v1/health")
+    assert r.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains" and r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_generated_reference_docs_are_up_to_date(tmp_path, monkeypatch):
+    """Docs generated from the code must match what is committed: run `python3 scripts/make_docs.py` after changing routes, tables, env vars or alert rules."""
+    import importlib.util
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    spec = importlib.util.spec_from_file_location("make_docs", os.path.join(root, "scripts", "make_docs.py"))
+    M = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(M)
+    monkeypatch.setattr(M, "DOCS", str(tmp_path))
+    M.api_reference(); M.data_model(); M.cli_and_config()
+    for name in ("openapi.json", "API_Reference.md", "Data_Model.md", "CLI_and_Config.md"):
+        assert open(tmp_path / name, encoding="utf-8").read() == open(os.path.join(root, "docs", name), encoding="utf-8").read(), f"docs/{name} is stale: run python3 scripts/make_docs.py"
+    from dueclock.core import metrics
+    assert open(os.path.join(root, "deploy", "alerts.yml"), encoding="utf-8").read() == metrics.alert_rules_yaml(), "deploy/alerts.yml is stale: run python3 scripts/make_docs.py"

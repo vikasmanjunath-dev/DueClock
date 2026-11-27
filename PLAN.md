@@ -14,8 +14,10 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 6. DONE: webhook/scheduler error handling (B-011).
 7. DONE: performance measured; insights/report ~2 s at 5,000 invoices (forecast). Revisit adaptive forecast runs if books exceed 20,000.
 8. DONE: csvsafe.cell.
-9. Audit: security headers and cookie flags on every response class (owner, buyer, API, static).
-10. Audit: documentation drift (README, docs/*.md vs code: env vars, routes) via make_docs and a test.
+9. DONE: baseline security headers (B-012).
+10. DONE: docs drift test.
+11. Audit: logging hygiene: no personal data (names, phones, emails, GSTIN) in server logs for errors and audit details.
+12. Audit: rate limits on public buyer POST routes per IP (not only per link) and on login.
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.
