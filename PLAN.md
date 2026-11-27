@@ -23,12 +23,15 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 15. DONE: hostile-input fuzz of public, owner and API routes.
 16. DONE: concurrency (B-015, B-016); terms acceptance already atomic.
 17. DONE: time zones (B-017, B-018).
-18. Audit: error responses never leak stack traces or file paths; unknown exceptions return a generic JSON error and are logged once.
-19. Audit: money arithmetic: all paise integers, no float drift in interest totals across 10,000 invoices (property test vs Decimal).
+18. DONE: error handler (B-019); empty-business page sweep.
+19. DONE: money precision tests.
+20. DONE: dependency review: BLOCKED item P-12 (upgrade fastapi/starlette pins; needs permission to download packages; pip-audit not installed).
+21. Audit: README and Owner_Guide walk-through for a new owner: every step exists in the product.
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.
 - Test runtime is growing (SQLite ~2 min, PostgreSQL ~10 min): split slow tests if it passes 15 min.
 
 ## Blocked (needs outside input)
+P-12 framework upgrade: QUESTION for the owner: may I install newer fastapi/starlette (and pip-audit) from PyPI to test the upgrade? Until then body limits are the mitigation.
 F-005 always-on host; F-009 Windows installer (clean PC); F-020 bank feed (licensed partner); F-055 more languages (human review); F-058, F-062 (network and buyer-side need real users).

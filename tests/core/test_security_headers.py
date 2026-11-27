@@ -73,3 +73,27 @@ def test_app_default_uses_the_indian_calendar(tmp_path, monkeypatch):
     c = TestClient(app)
     _, key = app.state.control.create_tenant("Acme")
     assert c.get("/v1/report", headers={"X-API-Key": key}).json()["as_of"] == "2030-06-15"
+
+
+def test_unexpected_errors_give_a_generic_answer_with_a_reference_and_no_internals(tmp_path, caplog):
+    import logging
+    app = create_core_app(str(tmp_path))
+
+    @app.get("/v1/boom")
+    def boom():
+        raise RuntimeError("secret-path /Users/vkm/x.py password=hunter2")
+
+    @app.get("/app/boom")
+    def boom2():
+        raise ValueError("internal detail")
+    c = TestClient(app, raise_server_exceptions=False)
+    with caplog.at_level(logging.ERROR, logger="dueclock.api"):
+        r = c.get("/v1/boom")
+        page = c.get("/app/boom", headers={"accept": "text/html"})
+    assert r.status_code == 500 and r.json()["detail"] == "internal error" and len(r.json()["reference"]) == 10
+    assert "secret-path" not in r.text and "hunter2" not in r.text and "Traceback" not in r.text and "RuntimeError" not in r.text
+    assert page.status_code == 500 and "Something went wrong" in page.text and "internal detail" not in page.text
+    refs = [rec.getMessage() for rec in caplog.records if "unhandled error ref=" in rec.getMessage()]
+    assert len(refs) == 2 and f"ref={r.json()['reference']}" in refs[0] and "/v1/boom" in refs[0]
+    from dueclock.core import a11y
+    assert a11y.check_html(page.text) == [], a11y.check_html(page.text)

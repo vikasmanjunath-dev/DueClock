@@ -90,3 +90,29 @@ def test_api_write_routes_never_return_a_server_error_for_hostile_json(tmp_path_
     seen: set = set()
     run()
     assert {200, 404, 422} <= seen and 429 not in seen, seen                              # real handlers answered (not only the rate limiter)
+
+
+def test_every_owner_page_works_for_a_brand_new_empty_business(tmp_path):
+    """First-day state: no profile, no invoices, no buyers, no settings. Every GET page answers normally and the HTML ones pass the accessibility checks."""
+    import re
+    from fastapi.routing import APIRoute
+    from dueclock.core import a11y
+    from fastapi.testclient import TestClient
+    from dueclock.core.api import create_core_app
+    app = create_core_app(str(tmp_path))
+    _, key = app.state.control.create_tenant("Fresh Co")
+    c = TestClient(app, follow_redirects=False)
+    c.post("/app/login", content="key=" + key, headers=FORM)
+    paths = sorted({r.path for r in app.routes if isinstance(r, APIRoute) and "GET" in r.methods and r.path.startswith("/app") and not r.path.startswith(("/app/logout", "/app/oidc", "/app/clients"))})
+    assert len(paths) >= 20, paths
+    bad, checked = [], 0
+    for path in paths:
+        r = c.get(re.sub(r"\{\w+\}", "nope", path))
+        if r.status_code >= 500:
+            bad.append((path, r.status_code))
+        elif r.status_code == 200 and "text/html" in r.headers.get("content-type", ""):
+            checked += 1
+            problems = a11y.check_html(r.text)
+            if problems:
+                bad.append((path, problems))
+    assert bad == [] and checked >= 12, (bad, checked)

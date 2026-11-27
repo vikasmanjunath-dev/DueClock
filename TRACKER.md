@@ -87,5 +87,6 @@ Generated 2026-11-28 by scripts/export_tracker_md.py from scripts/make_roadmap_t
 | P-08 | Clean local data and old app | Remove data/tenants/3d793795566e4639.db; optional fly apps destroy dueclock. | Owner | Open |
 | P-09 | Delete Windows test VM | 64 GB in UTM, blank-password account tester. | Owner | Open |
 | P-10 | save-profile message | Say 'run setup first' when no config exists. Done 2026-11-23: tally-check --save-profile with no config prints 'Nothing saved ... Run setup first'. | Engineering | Done |
+| P-12 | Upgrade web framework pins | fastapi is pinned below 0.116, which keeps Starlette below 0.42; advisories (from memory, verify with pip-audit) say Starlette before 0.40 has a multipart parsing DoS and before 0.47.2/0.49.1 has upload and Range-header DoS issues. Installed: fastapi 0.115.0, starlette 0.38.6. Needs permission to download newer packages, then the full suites. Mitigation already in: body size limits on /p/ and /app/. | Engineering | Blocked: needs a package download |
 | P-11 | Credit period in Tally import test | Find the import field so the VM test covers credit days; see F-004. | Engineering | Open |
 | P-12 | Bank-rate history | Verify all rows; see F-002. | Engineering | In progress |
