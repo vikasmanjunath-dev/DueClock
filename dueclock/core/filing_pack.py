@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+
+from .csvsafe import cell as _csv_cell
 import io
 import json
 import sys
@@ -60,7 +62,7 @@ def _csv(rows: List[List[Any]], head: List[str]) -> bytes:
     w = csv.writer(buf)
     w.writerow(head)
     for r in rows:
-        w.writerow(["'" + v if isinstance(v, str) and v and v[0] in "=+-@" else v for v in r])
+        w.writerow([_csv_cell(v) for v in r])
     return buf.getvalue().encode("utf-8")
 
 

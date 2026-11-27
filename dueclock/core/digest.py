@@ -19,8 +19,7 @@ def _rs(x: float) -> str:
     return f"Rs {x:,.0f}"
 
 
-def _cell(v: Any) -> Any:
-    return "'" + v if isinstance(v, str) and v and v[0] in "=+-@" else v          # spreadsheet formula guard
+from .csvsafe import cell as _cell          # spreadsheet formula guard (one shared implementation)
 
 
 def build(company: str, today: date, worklist: Dict[str, Any], views: Sequence[Dict[str, Any]], approvals: int, data_checks: int, public_base_url: str = "", privacy_due: int = 0, dispute_ages: Sequence[int] = ()) -> Dict[str, Any]:

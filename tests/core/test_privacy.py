@@ -147,3 +147,8 @@ def test_owner_can_download_the_register(tmp_path):
     r = e.c.get("/app/privacy/register.csv")
     assert r.status_code == 200 and rid in r.text and "attachment" in r.headers["content-disposition"] and "Download the full register" in e.c.get("/app/privacy").text
     assert any(a["action"] == "privacy.register_export" for a in e.store.audit_entries())
+
+
+def test_one_formula_guard_covers_every_dangerous_start():
+    from dueclock.core.csvsafe import cell
+    assert [cell(x) for x in ("=1+1", "+1", "-2", "@SUM", "\tx", "\rx", "plain", "", 5, None, 1.5)] == ["'=1+1", "'+1", "'-2", "'@SUM", "'\tx", "'\rx", "plain", "", 5, None, 1.5]
