@@ -124,3 +124,24 @@ def test_buyer_adds_files_to_an_open_dispute_only_safe_small_few(tmp_path):
 def test_buyer_file_needs_a_valid_link(tmp_path):
     e, iid = disputed(tmp_path)
     assert e.c.post("/p/nonsense/dispute/file", files={"file": ("a.png", PNG, "image/png")}).status_code == 404
+
+
+def test_buyer_file_upload_without_a_declared_size_is_refused(tmp_path):
+    e, iid = disputed(tmp_path)
+    tok = e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
+    boundary = "xBOUNDARYx"
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n').encode() + PNG + f"\r\n--{boundary}--\r\n".encode()
+    r = e.c.post(f"/p/{tok}/dispute/file", content=iter([body[:40], body[40:]]), headers={"content-type": f"multipart/form-data; boundary={boundary}"})     # chunked: no Content-Length
+    assert r.status_code == 411 and not [x for x in e.store.list_evidence(iid) if x["kind"] == "BUYER"]
+    r = e.c.post(f"/p/{tok}/dispute/file", content=body, headers={"content-type": f"multipart/form-data; boundary={boundary}"})
+    assert r.status_code == 303                                                                                                                                   # the same body with a length is fine
+
+
+def test_oversized_and_undeclared_bodies_are_refused_before_reading(tmp_path):
+    e, iid = disputed(tmp_path)
+    tok = e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
+    big = b"a=" + b"x" * (3 * 1024 * 1024 + 10)
+    assert e.c.post(f"/p/{tok}/promise", content=big, headers=FORM).status_code == 413
+    assert e.c.post(f"/p/{tok}/promise", content=iter([b"date=2027-01-20"]), headers=FORM).status_code == 411
+    assert e.c.post(f"/p/{tok}/promise", content=b"date=2027-01-20", headers=FORM).status_code == 303                       # ordinary forms are untouched
+    assert e.c.post("/app/login", content=b"key=" + b"x" * (13 * 1024 * 1024), headers=FORM).status_code == 413

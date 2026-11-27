@@ -215,6 +215,21 @@ def create_core_app(
     rate_per_min = api_rate_per_min if api_rate_per_min is not None else int(os.environ.get("DUECLOCK_API_RATE_PER_MIN", "600"))
     buckets: Dict[str, List[float]] = {}
 
+    BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/app/", 12 * 1024 * 1024))
+
+    @app.middleware("http")
+    async def body_size_limit(request: Request, call_next):
+        """Refuse oversized or undeclared-size bodies on the public buyer pages and the owner screen before anything reads them into memory (the API has its own record limits)."""
+        if request.method in ("POST", "PUT", "PATCH"):
+            for prefix, limit in BODY_LIMITS:
+                if request.url.path.startswith(prefix):
+                    cl = request.headers.get("content-length")
+                    if cl is None and request.headers.get("transfer-encoding"):
+                        return JSONResponse({"detail": "a declared Content-Length is required"}, status_code=411)
+                    if cl is not None and (not cl.isdigit() or int(cl) > limit):
+                        return JSONResponse({"detail": "request body too large"}, status_code=413)
+        return await call_next(request)
+
     @app.middleware("http")
     async def api_rate_limit(request: Request, call_next):
         key = request.headers.get("x-api-key")
@@ -1859,7 +1874,8 @@ def create_core_app(
             return RedirectResponse(f"/p/{token}?lang={lang}", status_code=303)
         if _limited(store, link["id"]):
             return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
-        if int(request.headers.get("content-length") or 0) > BUYER_FILE_MAX + 65536:
+        cl = request.headers.get("content-length") or ""
+        if not cl.isdigit() or int(cl) > BUYER_FILE_MAX + 65536:          # a chunked upload with no declared size would be spooled to disk unbounded: refuse it
             return bad()
         try:
             form = await request.form()

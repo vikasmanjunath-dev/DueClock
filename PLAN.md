@@ -6,8 +6,8 @@ Branch: `build/autonomous-loop`. Source of truth for features is `scripts/make_r
 Close every buildable gap in the roadmap without outside access; keep SQLite and PostgreSQL suites green (`python3 -m pytest tests -q -p no:cacheprovider`, `bash scripts/test_postgres.sh`).
 
 ## Next tasks (in order)
-1. Audit pass: error handling and input limits on public buyer routes (file upload, forms, rate limits).
-2. Audit pass: accessibility checks over the new pages (disputes card, grievance form, bulk clients form, team digest buttons).
+1. DONE: audit of input limits on public routes (B-010).
+2. DONE: accessibility audit of new pages (no defects).
 3. F-040: second connector preset (Busy / Marg style CSV headers) with the conformance suite; mark header names unverified.
 4. F-056: keyboard walk-through test for every owner form (reachable, labelled, one submit).
 5. F-025: owner-visible buyer-file notification (worklist item when a buyer adds a file to a dispute).

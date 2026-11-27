@@ -11,3 +11,5 @@ Format: date | what | test result | commit
 2026-11-24 | Ask follow-ups, adviser bulk pause (F-037, F-047) | SQLite 840; PG 867/852/852 | baseline
 2026-11-24 | E-way bill PDF/text, seven industry presets (F-012, F-063) | SQLite 842; PG 869/854/854 | baseline
 2026-11-28 | Loop files created (TRACKER, PLAN, LOG, BUGS), branch build/autonomous-loop, secret scan clean | n/a | see git log
+2026-11-28 | Audit 1: public body-size limits (B-010) | SQLite 844 passed; PG 871/858/858 | next commit
+2026-11-28 | Audit 2: accessibility checks over pages added since the first pass (disputed buyer page in 3 languages, insights, settings, team, privacy, ask, invoice, adviser clients with bulk form) | all pass, no defects found | next commit
