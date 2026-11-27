@@ -57,6 +57,7 @@ def _tally_check(a) -> int:
     from .tally_check import render_text, run_check, save_profile
     from .tally_client import TallyClient
     host, port, bills_tpl = "127.0.0.1", 9000, None
+    no_config = not os.path.exists(a.config)
     try:
         cfg = ConnectorConfig.load(a.config)
         host, port = cfg.tally_host, cfg.tally_port
@@ -69,7 +70,9 @@ def _tally_check(a) -> int:
     rep = run_check(TallyClient(host, port, 30.0), company=a.company, out_dir=out, redact=not a.no_redact, bills_template=bills_tpl)
     print(render_text(rep))
     print("report folder:", out)
-    if a.save_profile and rep["profile"]:
+    if a.save_profile and no_config:
+        print(f"Nothing saved: there is no config at {a.config} yet. Run 'dueclock-connector setup' first, then run this check again with --save-profile.", file=sys.stderr)
+    elif a.save_profile and rep["profile"]:
         try:
             save_profile(a.config, rep["profile"])
             print("saved working request variants to", a.config, rep["profile"])

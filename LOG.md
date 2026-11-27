@@ -1,0 +1,13 @@
+# LOG (append-only)
+
+Format: date | what | test result | commit
+2026-11-23 | OIDC sign-in, scheduled backups, Tally interest vouchers, document reading, buyer text size (F-046, F-050, F-042, F-036, F-055) | SQLite 805; PG 833/818/818 | baseline
+2026-11-23 | Rule IDs in explanations, restore rehearsal, OTP for terms, adviser overdue CSV, GSTIN/PAN overlap checks, weekly report, PDF notices, dispute outcomes and timers (F-065, F-050, F-027, F-047, F-041, F-045, F-060, F-025) | SQLite 821; PG 848/833/833 | baseline
+2026-11-23 | Buyer dispute status and files, dispute statistics, tally-check message (F-025, P-10) | SQLite 826; PG 853/838/838 | baseline
+2026-11-24 | Scheduler worker, notice tone checks (F-051, F-035) | SQLite 829; PG 856/841/841 | baseline
+2026-11-24 | Grievance contact, per-person digest (F-048, F-045) | SQLite 831; PG 858/843/843 | baseline
+2026-11-24 | Combined metrics, Hindi/Kannada assistant replies (F-049, F-024) | SQLite 834; PG 861/846/846 | baseline
+2026-11-24 | Benchmark differencing protection, privacy register (F-061, F-048) | SQLite 838; PG 865/850/850 | baseline
+2026-11-24 | Ask follow-ups, adviser bulk pause (F-037, F-047) | SQLite 840; PG 867/852/852 | baseline
+2026-11-24 | E-way bill PDF/text, seven industry presets (F-012, F-063) | SQLite 842; PG 869/854/854 | baseline
+2026-11-28 | Loop files created (TRACKER, PLAN, LOG, BUGS), branch build/autonomous-loop, secret scan clean | n/a | see git log

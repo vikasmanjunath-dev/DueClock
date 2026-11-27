@@ -50,6 +50,11 @@ class MockSender:
     sent: List[Dict[str, Any]] = field(default_factory=list)
     script: List[Any] = field(default_factory=list)
     counter: int = 0
+    texts: List[Dict[str, Any]] = field(default_factory=list)          # free-form session replies (owner bot)
+
+    def send_session_text(self, *, to: str, text: str) -> SendResult:
+        self.texts.append({"to": to, "text": text})
+        return SendResult(True, provider_id=f"wamid.mocktext.{len(self.texts)}")
 
     def send_template(self, *, to: str, template: str, language: str, body_vars: List[str], button_suffix: Optional[str]) -> SendResult:
         self.sent.append({"to": to, "template": template, "language": language, "vars": list(body_vars), "button": button_suffix})
@@ -77,9 +82,16 @@ class CloudApiSender:
         return {"messaging_product": "whatsapp", "to": to, "type": "template",
                 "template": {"name": template, "language": {"code": language}, "components": comps}}
 
+    def send_session_text(self, *, to: str, text: str) -> SendResult:
+        """Free-form reply inside WhatsApp's 24-hour customer-service window (no template needed)."""
+        return self._post({"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text[:3500]}})
+
     def send_template(self, *, to: str, template: str, language: str, body_vars: List[str], button_suffix: Optional[str]) -> SendResult:
+        return self._post(self.payload(to, template, language, body_vars, button_suffix))
+
+    def _post(self, payload: Dict[str, Any]) -> SendResult:
         try:
-            r = self.client.post(self.url, json=self.payload(to, template, language, body_vars, button_suffix), headers=self._headers)
+            r = self.client.post(self.url, json=payload, headers=self._headers)
         except httpx.HTTPError as e:
             return SendResult(False, error=f"network: {type(e).__name__}", retryable=True)
         try:

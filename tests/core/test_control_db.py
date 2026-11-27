@@ -101,17 +101,17 @@ def test_migrate_a_local_control_db_into_the_new_one(tmp_path, ctl_url):
     old.index_message("wamid.9", tid)
     old.db.execute("INSERT INTO scan_leads (id, email, consent_at, scan_id, ip_hash) VALUES (?,?,?,?,?)", ("l1", "a@b.test", "2027-01-01", "s1", "h"))
     counts = migrate_control(str(tmp_path / "old" / "control.db"), ctl_url)
-    assert counts == {"tenants": 1, "message_index": 1, "scans": 0, "scan_leads": 1}
-    assert migrate_control(str(tmp_path / "old" / "control.db"), ctl_url) == {"tenants": 0, "message_index": 0, "scans": 0, "scan_leads": 0}      # repeatable
+    assert counts == {"tenants": 1, "api_keys": 0, "users": 0, "advisers": 0, "adviser_grants": 0, "message_index": 1, "scans": 0, "scan_leads": 1}
+    assert migrate_control(str(tmp_path / "old" / "control.db"), ctl_url) == {"tenants": 0, "api_keys": 0, "users": 0, "advisers": 0, "adviser_grants": 0, "message_index": 0, "scans": 0, "scan_leads": 0}      # repeatable
     new = ControlPlane(str(tmp_path / "new"), ctl_url)
     assert new.authenticate(key).tenant_id == tid and new.tenant_for_message("wamid.9") == tid         # the customer's existing key keeps working
 
 
 def test_db_check_control_and_cli(tmp_path, ctl_url, monkeypatch, capsys):
     res = db_check(ctl_url, control=True)
-    assert res["ok"] and res["database"] == "control" and res["tables"] == 4
+    assert res["ok"] and res["database"] == "control" and res["tables"] == 11
     if res["kind"] == "pg":
-        assert res["tables_without_rls"] == [] and res["roles_with_table_access"] == [] and res["tables_found"] == 4
+        assert res["tables_without_rls"] == [] and res["roles_with_table_access"] == [] and res["tables_found"] == 11
     monkeypatch.setenv("DUECLOCK_CONTROL_DB_URL", ctl_url)
     monkeypatch.setattr("sys.argv", ["dueclock-core", "db-check", "--control"])
     with pytest.raises(SystemExit) as e:

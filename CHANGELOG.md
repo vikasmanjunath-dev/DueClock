@@ -1,0 +1,72 @@
+# Changelog
+
+## 2026-11-19 (engineering session)
+- **Verified:** tally-check PASS on real TallyPrime 7.2 (VM); credit periods read from `BILLDUE`; company list needs a TDL collection.
+- **Engine:** reviewer rulings (`rulings.py`, pack Q1 to Q11), effective-dated rule sets, interest with part payments, credit notes, TDS and advances, signed recomputable certificates, change-impact report, settlement what-if, coverage doctor, independent cross-check and mutation tests, rate checker and confirmation workflow.
+- **Trust:** tamper-evident audit chain, evidence vault with offline-verifiable bundles, key scopes with expiry and revoke, log redaction, secret scanner, language review gate.
+- **Collections:** UPI link with QR and payment reference, bank-statement matching upgrades (benchmarked), SMS and email channels with fallback.
+- **Docs and tracking:** `docs/`, `blueprint/20_Product_Roadmap_Tracker.xlsx` (66 features), generated API and data-model references.
+- Tests: SQLite 559 passed; PostgreSQL 595, 580, 580.
+
+- **Later 19 Nov:** buyer statement page and goods-received confirmation, owner Insights (ageing, DSO, concentration, league, year-end position), adjustments in interest, multi-channel reminders, settlement what-if.
+
+- **Then:** daily worklist, Tally data checks, interest-clock chart and printable receivables report.
+
+- **Then:** payment-delay model and 13-week cash forecast (statistical, calibrated on synthetic data), first-day checklist.
+
+- **Then:** owner form for adjustments, delivery receipts with channel fallback, promise reliability, filing pack for a practitioner.
+
+- **Then:** users and roles with approvals for firm reminders, outbound signed webhooks, API rate limit, Python and JavaScript SDKs, sandbox tenant, send-time optimiser with a holdout measurement.
+
+- **Then:** field-level encryption with per-tenant keys and rotation (F-050), consent ledger, buyer privacy requests, erasure, retention and breach report (F-048), versioned migrations and feature flags (F-052), accountant console with per-client roles (F-047). Owner-screen actions are now recorded under the signed-in person's email; the users and advisers pages are owner-only even to read. Tests: SQLite 657 passed; PostgreSQL 693, 678, 678.
+
+- **Then:** buyers can accept payment terms online with recorded evidence, counting from the acceptance date (F-027); every calculation explained in plain sentences (F-038); GSTIN checksum validation (F-041); daily digest email and receivables CSV (F-045); rules index with tests that keep docs and code in step (F-065). Tests: SQLite 669 passed; PostgreSQL 705, 690, 690.
+
+- **Then:** metrics, SLO alerts and synthetic checks (F-049); connector SDK with a CSV mapper and conformance suite (F-040); industry presets (F-063); accessibility checks, scalable text, focus styles and compressed public pages (F-056). The QR code now has a text name and buyer key-value tables use header cells. Tests: SQLite 698 passed; PostgreSQL 734, 719, 719.
+
+- **2026-11-20:** scheduler leader lease, parallel customers and Idempotency-Key on writes, with a 1,000-customer load test (23 s per pass, laptop, SQLite, mock sender) (F-051); plain-language questions with cited invoices, checked on 50+ questions (F-037); anonymous sector benchmarks with a 10-business minimum (F-061). Tests: SQLite 714 passed; PostgreSQL 750, 735, 735.
+
+- **2026-11-22:** WhatsApp owner bot with pairing code, questions, worklist, digest, pause, payments and approvals by chat with read-back (F-054); e-way bill and e-invoice JSON read as delivery-date evidence with mismatch data checks (F-012). Owner-screen sign-in unchanged. Free-form WhatsApp replies (`send_session_text`) added to the sender. Tests: SQLite 725 passed; PostgreSQL 761, 746, 746.
+
+- **Then:** buyers can reply to a WhatsApp reminder to ask status, get the pay link, promise a date, dispute, say they paid, ask for a person or stop (F-024); draft reminder, demand and legal-notice text with safety checks on every draft and edit, marked DRAFT until a reviewer's approval file matches (F-060, F-035). Tests: SQLite 766 passed; PostgreSQL 802, 787, 787.
+
+- **Then:** TReDS eligibility check and export package (F-043); installable owner app with manifest, icons and offline page (F-053); larger-text switch (F-056). The owner screen's content security policy now allows scripts from our own origin only (needed for the service worker); inline scripts stay forbidden. Tests: SQLite 773 passed; PostgreSQL 809, 794, 794.
+
+- **Then:** encrypted backups with verify, restore and a disaster-recovery drill (F-050); alert emails for SLO breaches (F-049); firm-wide client list for advisers as CSV (F-047). Tests: SQLite 781 passed; PostgreSQL 812, 797, 797 (the SQLite-archive backup tests are skipped there).
+
+## Earlier (to 2026-11-18)
+Windows packaging, bank-rate history and stale warning, reviewer pack, shared PostgreSQL database and control plane, Supabase connection, Fly.io deploy, Hindi and Kannada buyer pages, supplier profile form, demo Tally and tally-check.
+
+- **2026-11-23:** scheduled encrypted backups with read-back verification, retention, optional second copy and a `BackupStale` alert (F-050); OpenID Connect single sign-on with PKCE and RS256 checks, optional enforcement (F-046); larger-text link on every buyer page (F-055). Tests: SQLite 791 passed.
+- **2026-11-23 (later):** Tally voucher files for the accountant to import by hand: dry-run preview, confirmed batches, balanced Journal XML, reversal file; off unless `DUECLOCK_TALLY_EXPORT=1`; connector still read-only (F-042, unverified against a real Tally). Every name recorded in columns and ledgers is now the signed-in person (F-046).
+- **2026-11-23 (later still):** reading of purchase orders, challans and agreements from text files and text-layer PDFs with a review queue and checks against Tally (F-036; no OCR, API only, developer-written samples only).
+- Tests after this batch: SQLite 805 passed, 20 skipped; PostgreSQL 833, 818, 818 passed.
+- **2026-11-23 (evening):** one-time phone code before an online terms acceptance counts as verified (F-027); weekly restore rehearsal with `RestoreDrillFailing` alert (F-050); rule IDs on every explanation step (F-065); all overdue invoices of all of an adviser's clients in one CSV (F-047); same-GSTIN and same-PAN buyer data checks (F-041).
+- **2026-11-23 (night):** opt-in Monday weekly report from daily snapshots (F-045); notices download as PDF with letterhead and draft warning from a dependency-free writer (F-060).
+- **2026-11-23 (late):** how a dispute ended is recorded, and how long one has been open shows on the invoice, in the worklist and in the digest (F-025); privacy requests due within 3 days appear in the digest (F-048).
+- Tests after the 2026-11-23 evening batches: SQLite 821 passed, 20 skipped; PostgreSQL 848, 833, 833 passed.
+
+## 2026-11-23 (later)
+- **Disputes (F-025):** the buyer's page shows when and why they raised a dispute and when the supplier closed it; the buyer can add up to 3 small files (PDF, photo, text) to an open dispute, stored in the evidence vault as "BUYER"; Insights has a Disputes card and `/v1/disputes/summary` gives raised, closed, median days, outcomes and reasons.
+- **Tally check (P-10):** `--save-profile` with no config now says to run setup first.
+- Tests: SQLite 826 passed, 20 skipped; PostgreSQL 853, 838, 838 passed.
+- **Worker (F-051):** `python -m dueclock.core.worker` runs the scheduled passes in their own process (`--once`, `--check` for a container health check, heartbeat file in the data directory).
+- **Notice tone checks (F-035):** shaming words, guilt or hardship pressure, shouting, repeated exclamation marks and vague threats in reminders are withheld like the other safety failures.
+- Tests: SQLite 829 passed, 20 skipped; PostgreSQL 856, 841, 841 passed.
+
+## 2026-11-24
+- **Grievance contact (F-048):** the owner sets a name and email in Settings; buyers see it in the footer of their invoice page (default address otherwise).
+- **Per-person digest (F-045):** the owner turns the daily digest on for chosen team members on the Team page; it goes to each one's own email once a day after 8.
+- Tests: SQLite 831 passed, 20 skipped; PostgreSQL 858, 843, 843 passed.
+- **Buyer assistant (F-024):** replies in Hindi or Kannada when the buyer's language is offered; native-script keywords for stop, call me, already paid, goods not received, wrong amount, pay link and status. Wording is an unreviewed draft.
+- **Metrics (F-049):** `DUECLOCK_METRICS_MULTIPROC=1` combines web workers and the scheduler worker in `/v1/metrics` and `/v1/slo`.
+- Tests: SQLite 834 passed, 20 skipped; PostgreSQL 861, 846, 846 passed.
+- **Benchmarks (F-061):** business counts shown in bands of 5; monthly frozen releases with hold-unless-two-members-moved rule (production default; `DUECLOCK_BENCH_RELEASE=live` turns it off).
+- **Privacy (F-048):** `/app/privacy/register.csv` grievance register with deadlines and in-time answers.
+- Tests: SQLite 838 passed, 20 skipped; PostgreSQL 865, 850, 850 passed.
+- **Ask (F-037):** short follow-up questions (`prev` parameter / hidden field) are rewritten into full questions and shown as "Read as".
+- **Adviser console (F-047):** bulk pause or resume of reminders for ticked clients, manager grant required, confirmation, 25 at most, audited per client.
+- Tests: SQLite 840 passed, 20 skipped; PostgreSQL 867, 852, 852 passed.
+- **E-way bill (F-012):** printed or PDF e-way bills and .txt copies are read by their labels and run through the same delivery-date checks as the JSON file.
+- **Industry presets (F-063):** seven more (engineering, packaging and printing, chemicals and plastics, electrical and electronics, furniture and wood, leather and footwear, agro processing).
+- Tests: SQLite 842 passed, 20 skipped; PostgreSQL 869, 854, 854 passed.
