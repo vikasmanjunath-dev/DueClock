@@ -67,12 +67,27 @@ def validate_url(url: str, resolver: Callable[[str], List[str]] = _resolve) -> s
     return ""
 
 
-def deliver_due(store, now: Optional[datetime] = None, client: Optional[httpx.Client] = None, resolver: Callable[[str], List[str]] = _resolve, limit: int = 50) -> Dict[str, int]:
-    """Sends outbox rows that are due. One failing endpoint never blocks another."""
-    now = now or datetime.now(timezone.utc)
+def deliver_due(store, now: Optional[datetime] = None, client: Optional[httpx.Client] = None, resolver: Callable[[str], List[str]] = _resolve, limit: int = 50,
+                budget_s: float = 90.0, clock: Callable[[], float] = time.monotonic) -> Dict[str, int]:
+    """Sends outbox rows that are due. One failing endpoint never blocks another: after a timeout or connection failure the endpoint's other rows wait for the next pass,
+    and a pass stops starting new deliveries after ``budget_s`` seconds, so a hung receiver cannot hold up the scheduler for a whole customer."""
+    own = client is None
     client = client or httpx.Client(timeout=10.0, follow_redirects=False)
+    try:
+        return _deliver(store, now or datetime.now(timezone.utc), client, resolver, limit, budget_s, clock)
+    finally:
+        if own:
+            client.close()
+
+
+def _deliver(store, now: datetime, client: httpx.Client, resolver: Callable[[str], List[str]], limit: int, budget_s: float, clock: Callable[[], float]) -> Dict[str, int]:
     out = {"sent": 0, "retry": 0, "dead": 0}
+    t0, unreachable = clock(), set()
     for row in store.due_webhooks(now.isoformat(timespec="seconds"), limit):
+        if clock() - t0 > budget_s:
+            break                                                      # the rest are still due and go out in the next pass
+        if row["endpoint_id"] in unreachable:
+            continue
         ep = store.get_webhook_endpoint(row["endpoint_id"])
         if ep is None or not ep["active"]:
             store.finish_webhook(row["id"], "dead", row["attempts"], "endpoint removed or disabled", None)
@@ -94,8 +109,10 @@ def deliver_due(store, now: Optional[datetime] = None, client: Optional[httpx.Cl
                     out["sent"] += 1
                     continue
                 err = f"HTTP {r.status_code}"
-            except httpx.HTTPError as e:
+            except Exception as e:                                         # noqa: BLE001 - a malformed URL or odd receiver must not abort the other deliveries
                 err = f"{type(e).__name__}"
+                if isinstance(e, (httpx.TimeoutException, httpx.ConnectError)):
+                    unreachable.add(row["endpoint_id"])
         from .metrics import REGISTRY as _M
         _M.inc("dueclock_webhook_failures_total")
         if attempts >= MAX_ATTEMPTS or bad:
