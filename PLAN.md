@@ -11,9 +11,11 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 3. DONE: F-040 column detection.
 4. DONE: F-056 keyboard checks.
 5. DONE: F-025 worklist note.
-6. Audit: error handling in scheduler and webhooks (a failing tenant, a hung endpoint, timeouts).
-7. Audit: performance of dashboard and worklist on 5,000 invoices (query counts).
-8. Audit: refactor duplicated CSV cell neutralising helpers into one function.
+6. DONE: webhook/scheduler error handling (B-011).
+7. DONE: performance measured; insights/report ~2 s at 5,000 invoices (forecast). Revisit adaptive forecast runs if books exceed 20,000.
+8. DONE: csvsafe.cell.
+9. Audit: security headers and cookie flags on every response class (owner, buyer, API, static).
+10. Audit: documentation drift (README, docs/*.md vs code: env vars, routes) via make_docs and a test.
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.

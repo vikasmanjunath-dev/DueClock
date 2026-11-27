@@ -178,3 +178,45 @@ console.log(JSON.stringify([verifyWebhook("whsec_abc", body, {json.dumps(good)})
     out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout.strip()) == [True, False, False, False]
+
+
+def _two_endpoints(tmp_path, n_events=3):
+    app, c, h, key = mk(tmp_path)
+    store = app.state.control.store_for(app.state.control.authenticate(key))
+    store.add_webhook_endpoint("https://slow.example.com/dc", ["*"])
+    store.add_webhook_endpoint("https://ok.example.com/dc", ["*"])
+    for _ in range(n_events):
+        store.emit("webhook.test", {})
+    return store, datetime(2027, 1, 20, tzinfo=timezone.utc)
+
+
+def test_a_timing_out_endpoint_is_tried_once_per_pass_and_does_not_block_the_others(tmp_path):
+    store, now = _two_endpoints(tmp_path)
+    calls = []
+
+    def recv(req: httpx.Request):
+        calls.append(req.url.host)
+        if req.url.host == "slow.example.com":
+            raise httpx.ReadTimeout("slow", request=req)
+        return httpx.Response(200)
+    res = W.deliver_due(store, now, httpx.Client(transport=httpx.MockTransport(recv)), PUBLIC)
+    assert calls.count("slow.example.com") == 1 and calls.count("ok.example.com") == 3          # one attempt at the hung endpoint, the healthy one fully served
+    assert res["sent"] == 3 and res["retry"] == 1
+    untouched = [d for d in store.list_webhook_deliveries() if d["status"] == "pending" and d["attempts"] == 0]
+    assert len(untouched) == 2                                                                     # the other two rows for it wait for the next pass, attempts not burned
+
+
+def test_a_malformed_response_or_error_type_does_not_abort_the_pass_and_the_time_budget_stops_new_deliveries(tmp_path):
+    store, now = _two_endpoints(tmp_path, 2)
+
+    def recv(req: httpx.Request):
+        if req.url.host == "slow.example.com":
+            raise httpx.InvalidURL("bad")                                                          # not an httpx.HTTPError
+        return httpx.Response(200)
+    res = W.deliver_due(store, now, httpx.Client(transport=httpx.MockTransport(recv)), PUBLIC)
+    assert res["sent"] == 2 and res["retry"] == 2
+    ticks = iter(range(0, 1000, 100))                                                              # each clock reading is 100 s later: the 90 s budget is gone after the first row
+    store2, now2 = _two_endpoints(tmp_path / "b", 3)
+    calls = []
+    res2 = W.deliver_due(store2, now2, httpx.Client(transport=httpx.MockTransport(lambda r: calls.append(1) or httpx.Response(200))), PUBLIC, clock=lambda: next(ticks))
+    assert calls == [] and res2 == {"sent": 0, "retry": 0, "dead": 0}                              # budget spent before the first delivery: all stay due
