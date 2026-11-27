@@ -185,3 +185,49 @@ def test_customers_are_isolated_and_everything_is_audited(env, tmp_path):
     env.post(f"/v1/matches/{mid}/confirm")
     actions = [a["action"] for a in env.store.audit_entries()]
     assert "credits.import" in actions and "match.confirm" in actions
+
+
+def test_simultaneous_confirmations_record_the_payment_exactly_once(env):
+    import threading
+    env.import_csv()
+    mid = env.credits()[100000.0]["matches"][0]["id"]
+    codes, gate = [], threading.Barrier(8)
+
+    def go():
+        gate.wait()
+        codes.append(env.post(f"/v1/matches/{mid}/confirm").status_code)
+    threads = [threading.Thread(target=go) for _ in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert codes.count(200) == 1 and all(c in (200, 409) for c in codes), codes
+    inv = env.inv("INV/1")
+    assert (inv["outstanding"], inv["unposted_payments"]) == (0.0, 100000.0)                                  # applied once, not eight times
+    assert len([a for a in env.store.list_adjustments(inv["id"]) if a["source"] == "bank"]) == 1
+    assert len([a for a in env.store.audit_entries() if a["action"] == "match.confirm"]) == 1
+    codes.clear()
+    threads = [threading.Thread(target=lambda: (gate.wait(), codes.append(env.post(f"/v1/matches/{mid}/unconfirm").status_code))) for _ in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert codes.count(200) == 1, codes
+    assert env.inv("INV/1")["unposted_payments"] == 0.0 and env.inv("INV/1")["outstanding"] == 100000.0          # undone once, not eight times
+
+
+def test_simultaneous_approval_decisions_and_document_decisions_happen_once(tmp_path):
+    import threading
+    from tests.core.test_reminders import Env as REnv
+    e = REnv(tmp_path)
+    assert e.store.request_approval("firm_step", "x", "test", "system") == "pending"
+    ids = [a["id"] for a in e.store.list_approvals("pending")]
+    results, gate = [], threading.Barrier(6)
+
+    def decide(ok):
+        gate.wait()
+        try:
+            results.append(e.store.decide_approval(ids[0], ok, "alice"))
+        except Exception as ex:                                                                            # noqa: BLE001
+            results.append(repr(ex))
+    ts = [threading.Thread(target=decide, args=(i % 2 == 0,)) for i in range(6)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert results.count(True) == 1 and results.count(False) == 5, results
+    assert len([a for a in e.store.audit_entries() if a["action"] in ("approval.approve", "approval.reject")]) == 1

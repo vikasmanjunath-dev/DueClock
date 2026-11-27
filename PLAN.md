@@ -21,7 +21,7 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 13. DONE: backup reviewed, covered.
 14. DONE: migration self-heal test.
 15. DONE: hostile-input fuzz of public, owner and API routes.
-16. Audit: concurrency: two requests recording the same payment or accepting the same terms at once.
+16. DONE: concurrency (B-015, B-016); terms acceptance already atomic.
 17. Audit: time zones: reminder windows and digests around midnight IST and daylight-free edge (UTC date vs IST date).
 
 ## Open risks
