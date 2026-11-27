@@ -107,3 +107,24 @@ def test_env_flag_turns_a_feature_off_for_everyone(tmp_path, monkeypatch):
     _, key = app.state.control.create_tenant("Acme")
     st = app.state.control.store_for(app.state.control.authenticate(key))
     assert st.flag("filing_pack") is False and st.flag("webhooks") is True
+
+
+def test_every_self_heal_column_can_be_added_to_a_database_from_an_earlier_release(tmp_path):
+    """Drop each late-added column to imitate an old customer database, then let the migration put it back: a bad DDL string would only ever bite on upgrade."""
+    import sqlite3
+    from dueclock.core.store import MIGRATIONS as COLUMNS
+    assert sqlite3.sqlite_version_info >= (3, 35), "needs ALTER TABLE DROP COLUMN"
+    db = Database("sqlite:///" + str(tmp_path / "old.db"))
+    TenantStore(db, "t1")
+    cols = lambda t: {r["name"] for r in db.query(f"PRAGMA table_info({t})")}
+    db.execute("DROP INDEX IF EXISTS ux_audit_seq")                                          # an index on a dropped column blocks the drop; migration 2 recreates it
+    assert COLUMNS and all(c in cols(t) for t, c, _ in COLUMNS)                              # a new database already has them
+    for table, column, _ in COLUMNS:
+        db.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+    assert not any(c in cols(t) for t, c, _ in COLUMNS)
+    db.execute("DELETE FROM schema_migrations")
+    assert [m.id for m in MG.pending(db)] == [m.id for m in MG.MIGRATIONS] and MG.apply(db) == [m.id for m in MG.MIGRATIONS]
+    missing = [(t, c) for t, c, _ in COLUMNS if c not in cols(t)]
+    assert missing == []
+    TenantStore(db, "t1").list_invoices()                                                     # the store works on the healed database
+    assert MG.apply(db) == []

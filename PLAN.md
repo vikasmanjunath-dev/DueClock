@@ -18,8 +18,11 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 10. DONE: docs drift test.
 11. DONE: log redaction (B-013).
 12. DONE: public POST limiter (B-014).
-13. Audit: backup and restore: encrypted vault round trip, partial archive, wrong key.
-14. Audit: migrations: run migrations twice and on a database from the first release (old columns missing).
+13. DONE: backup reviewed, covered.
+14. DONE: migration self-heal test.
+15. DONE: hostile-input fuzz of public, owner and API routes.
+16. Audit: concurrency: two requests recording the same payment or accepting the same terms at once.
+17. Audit: time zones: reminder windows and digests around midnight IST and daylight-free edge (UTC date vs IST date).
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.

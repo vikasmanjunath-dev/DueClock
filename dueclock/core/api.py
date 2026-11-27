@@ -230,6 +230,7 @@ def create_core_app(
 
     public_posts: Dict[str, List[float]] = {}
     PUBLIC_POSTS_PER_WINDOW, PUBLIC_WINDOW_S = 60, 600
+    app.state.public_posts = public_posts
 
     @app.middleware("http")
     async def public_post_limit(request: Request, call_next):
