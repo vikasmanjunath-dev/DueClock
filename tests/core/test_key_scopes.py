@@ -83,3 +83,15 @@ def test_secret_scanner_catches_a_planted_secret_and_hides_the_value(tmp_path):
     r = run(bad)
     assert r.returncode == 1 and "x" * 40 not in r.stdout and "Sup3rSecretPw" not in r.stdout and r.stdout.count("bad.py") == 2
     assert run(ok).returncode == 0
+
+
+def test_redaction_also_covers_personal_data_and_buyer_link_tokens():
+    r = redact.redact
+    tok = "v1." + "eyJ0IjoiYWJjIn0" + ".sig_ABC-123"
+    assert r(f'GET /p/{tok}/dispute HTTP/1.1 200') == "GET /p/[redacted]/dispute HTTP/1.1 200" and r("GET /p/short HTTP/1.1") == "GET /p/short HTTP/1.1"
+    assert r("sent to asha.rao+dc@acme-co.example.com failed") == "sent to [email] failed"
+    for phone in ("9845012345", "+91 98450 12345", "+91-98450-12345", "91 9845012345", "98450 12345"):
+        assert r(f"call {phone} now") == "call [phone] now", phone
+    assert r("buyer 27AAPFU0939F1ZV missing") == "buyer [gstin] missing"
+    assert r("invoice 12345 amount 100000 on 2027-01-11") == "invoice 12345 amount 100000 on 2027-01-11"            # ordinary numbers and dates are left alone
+    assert r("postgresql://u:hunter2pw@db.example.com/x") == "postgresql://u:[redacted]@db.example.com/x"
