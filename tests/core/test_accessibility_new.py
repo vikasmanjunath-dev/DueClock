@@ -1,0 +1,27 @@
+from dueclock.core import a11y
+from tests.core.test_advisers import two_clients
+from tests.core.test_disputes import disputed
+from tests.core.test_users_roles import FORM, GOOD, login
+
+
+def test_pages_added_since_the_first_audit_pass_the_automated_checks(tmp_path):
+    e, iid = disputed(tmp_path)
+    tok = e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
+    for lang in ("en", "hi", "kn"):
+        page = e.c.get(f"/p/{tok}?lang={lang}").text                                              # disputed: status line and the file form
+        assert "dispute/file" in page and a11y.check_html(page) == [], (lang, a11y.check_html(page))
+    e.c.put(f"/v1/invoices/{iid}/dispute", json={"resolved": True, "outcome": "paid"}, headers=e.h)
+    assert a11y.check_html(e.c.get(f"/p/{tok}").text) == []                                        # closed notice
+    e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)
+    for path in ("/app/insights", "/app/settings", "/app/users", "/app/privacy", "/app/ask?q=top+3&prev=top+5+buyers", f"/app/invoices/{iid}"):
+        problems = a11y.check_html(e.c.get(path).text)
+        assert problems == [], (path, problems)
+
+
+def test_adviser_client_list_with_the_bulk_form_passes(tmp_path):
+    e, cp, mine, other, third, ad = two_clients(tmp_path)
+    cp.grant_adviser(mine, "ca@firm.example", "manager", "boss")
+    cp.grant_adviser(other, "ca@firm.example", "viewer", "boss")
+    login(e, "ca@firm.example", GOOD)
+    page = e.c.get("/app/clients").text
+    assert 'form="bulk"' in page and a11y.check_html(page) == [], a11y.check_html(page)
