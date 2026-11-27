@@ -318,3 +318,18 @@ def test_digest_mentions_privacy_requests_that_are_due_soon_or_late(tmp_path):
     assert "privacy request" not in soon                                                                       # just filed: plenty of time
     late = e.app.state.digest(e.store, today + timedelta(days=400))["text"]
     assert "1 privacy request(s)" in late and "Waiting on you" in late
+
+
+def test_late_evening_acceptance_counts_from_the_indian_date_not_the_utc_date(tmp_path):
+    """Accepted at 00:30 IST on 12 Jan (19:00 UTC on 11 Jan): an invoice dated 11 Jan was supplied BEFORE the agreement and must keep the 15-day rule."""
+    from datetime import datetime, timezone
+    from dueclock.core.store import ist_date
+    assert ist_date("2027-01-11T19:00:00+00:00") == "2027-01-12" and ist_date("2027-01-11T18:29:00+00:00") == "2027-01-11" and ist_date("2027-01-11T19:00:00") == "2027-01-12"
+    e, bid = accept_flow(tmp_path)                                                    # INV/1 dated 1 Dec, INV/2 dated 11 Jan
+    oid = e.c.post(f"/v1/buyers/{bid}/terms?days=30", headers=e.h).json()["offer_id"]
+    e.now = datetime(2027, 1, 11, 19, 0, tzinfo=timezone.utc)
+    assert e.store.accept_terms(oid, "Asha Rao", "ip", "ua", e.now.isoformat(timespec="seconds"))
+    assert e.store.get_buyer(bid)["agreement_from"] == "2027-01-12"
+    inv = e.invoices()
+    assert inv["INV/2"]["clock"]["effective_days"] == 15                              # dated the 11th: supplied before the agreement
+    assert e.c.get(f"/v1/terms/{oid}/evidence", headers=e.h).json()["applies_to"] == "supplies dated 2027-01-12 or later"

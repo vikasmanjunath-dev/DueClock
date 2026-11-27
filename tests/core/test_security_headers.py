@@ -54,3 +54,22 @@ def test_public_form_posts_are_limited_per_address(tmp_path):
     assert e.c.get(f"/p/{tok}").status_code == 200 and e.c.get("/v1/health").status_code == 200                      # reading pages and the API are not limited here
     e.now += timedelta(minutes=11)
     assert e.c.post(f"/p/{tok}/privacy", content="kind=nonsense", headers=FORM).status_code == 303                   # the window passes
+
+
+def test_default_today_is_the_indian_date_not_the_servers():
+    from datetime import date, datetime, timezone
+    from dueclock.core.api import ist_today
+    assert ist_today(datetime(2027, 1, 11, 18, 29, tzinfo=timezone.utc)) == date(2027, 1, 11)         # 23:59 in India
+    assert ist_today(datetime(2027, 1, 11, 18, 31, tzinfo=timezone.utc)) == date(2027, 1, 12)         # 00:01 next day in India while UTC is still the 11th
+    assert ist_today(datetime(2027, 12, 31, 20, 0, tzinfo=timezone.utc)) == date(2028, 1, 1)           # across the year end too
+    assert isinstance(ist_today(), date)
+
+
+def test_app_default_uses_the_indian_calendar(tmp_path, monkeypatch):
+    import dueclock.core.api as A
+    from datetime import date
+    monkeypatch.setattr(A, "ist_today", lambda now=None: date(2030, 6, 15))                          # the app's default clock is ist_today, resolved when the app is created
+    app = A.create_core_app(str(tmp_path))
+    c = TestClient(app)
+    _, key = app.state.control.create_tenant("Acme")
+    assert c.get("/v1/report", headers={"X-API-Key": key}).json()["as_of"] == "2030-06-15"

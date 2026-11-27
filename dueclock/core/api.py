@@ -161,10 +161,16 @@ def invoice_view(row: Dict[str, Any], supplier: Optional[Dict[str, Any]], as_of:
     }
 
 
+def ist_today(now: Optional[datetime] = None) -> date:
+    """Today's date in India (IST). The server's own date is UTC on most hosts, which is a day behind in India from 18:30 to midnight UTC: interest days, due dates, digests and promise limits must follow the Indian calendar."""
+    from .reminders import IST
+    return (now or datetime.now(timezone.utc)).astimezone(IST).date()
+
+
 def create_core_app(
     data_dir: Optional[str] = None,
     control_db_url: Optional[str] = None,
-    today_fn: Callable[[], date] = date.today,
+    today_fn: Optional[Callable[[], date]] = None,
     rates: Optional[RateTable] = None,
     *,
     now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
@@ -185,6 +191,7 @@ def create_core_app(
     max_sends_per_run: int = 200,
     auto_confirm_at: Optional[float] = None,
 ) -> FastAPI:
+    today_fn = today_fn or ist_today
     data_dir = data_dir or os.environ.get("DUECLOCK_DATA_DIR", "./data")
     public_base_url = (public_base_url or os.environ.get("DUECLOCK_PUBLIC_URL", "http://127.0.0.1:8100")).rstrip("/")
     signer = TokenSigner(token_secret or load_secret(data_dir))

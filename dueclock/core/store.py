@@ -774,6 +774,17 @@ def who(actor: str) -> str:
     return (SIGNED_IN_ACTOR.get() or actor) if actor in ("seller", "owner screen") else actor
 
 
+
+def ist_date(iso: str) -> str:
+    """The Indian calendar date (YYYY-MM-DD) of a stored timestamp. Timestamps are kept in UTC, whose date is a day behind India from 18:30 to midnight UTC, and a written agreement
+    counts from the day it was accepted in India."""
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    t = _dt.fromisoformat(iso)
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=_tz.utc)
+    return t.astimezone(_tz(_td(hours=5, minutes=30))).date().isoformat()
+
+
 class _Undo(Exception):
     pass
 
@@ -929,7 +940,7 @@ class TenantStore:
                             (at, name, ip_hash, ua_hash, consent, verified_last4, at if verified_last4 else None, offer_id, self.tid))
         if not n:
             return False
-        self.db.execute("UPDATE buyers SET has_written_agreement = 1, agreed_days = ?, agreement_from = ? WHERE id = ? AND tenant_id = ?", (o["days"], at[:10], o["buyer_id"], self.tid))
+        self.db.execute("UPDATE buyers SET has_written_agreement = 1, agreed_days = ?, agreement_from = ? WHERE id = ? AND tenant_id = ?", (o["days"], ist_date(at), o["buyer_id"], self.tid))
         self.audit("buyer", "terms.accept", f"{o['buyer_id']} {o['days']} days by {name}" + (f"; code confirmed on phone ending {verified_last4}" if verified_last4 else "; no phone code"))
         return True
 
@@ -942,7 +953,7 @@ class TenantStore:
         return {"offer_id": o["id"], "status": o["status"], "buyer_id": o["buyer_id"], "days": o["days"], "terms_text": o["text"], "terms_sha256": o["text_sha256"],
                 "text_matches_hash": hashlib.sha256(o["text"].encode()).hexdigest() == o["text_sha256"], "offered_by": o["offered_by"], "offered_at": o["offered_at"],
                 "accepted_at": o["accepted_at"], "accepted_name": o["accepted_name"], "consent_statement": o["consent_text"], "phone_code_confirmed": bool(o.get("verified_last4")), "phone_ending": o.get("verified_last4"), "phone_code_confirmed_at": o.get("verified_at"), "network_fingerprint": o["ip_hash"], "browser_fingerprint": o["ua_hash"],
-                "applies_to": f"supplies dated {o['accepted_at'][:10]} or later" if o["accepted_at"] else None, "audit_chain_ok": chain.get("ok"), "audit_entries": chain.get("entries")}
+                "applies_to": f"supplies dated {ist_date(o['accepted_at'])} or later" if o["accepted_at"] else None, "audit_chain_ok": chain.get("ok"), "audit_entries": chain.get("entries")}
 
     # ---- invoices
     def upsert_invoice(self, rec: Dict[str, Any]) -> Tuple[str, str]:
@@ -971,7 +982,7 @@ class TenantStore:
                 self.add_anomaly(existing["id"], kind, detail, _an.ref(kind, f"{existing['id']}|{key}"))
             unexplained = decrease - min(decrease, old_unposted)                      # a drop in Tally that no bank match accounts for
             if unexplained > 0:
-                self.add_adjustment(existing["id"], "payment", now_iso()[:10], unexplained, "tally", f"sync:{now_iso()}", True, "balance dropped in Tally; payment date not available")
+                self.add_adjustment(existing["id"], "payment", ist_date(now_iso()), unexplained, "tally", f"sync:{now_iso()}", True, "balance dropped in Tally; payment date not available")
             self.db.execute(
                 "UPDATE invoices SET invoice_number=?, invoice_date=?, delivery_date=?, buyer_id=?, amount_paise=?, "
                 "outstanding_paise=?, agreed_credit_days=?, status=?, unposted_paise=?, updated_at=? WHERE id=? AND tenant_id=?",

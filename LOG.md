@@ -23,3 +23,4 @@ Format: date | what | test result | commit
 2026-11-28 | Audit 9: backup/restore reviewed: existing tests already cover wrong key, damage, planted entries, drill; no change | n/a | n/a
 2026-11-28 | Audit 10: migrations: every self-heal column dropped and re-added on an old database; Audit 11: fuzz of public forms (300), owner forms (250) and API write routes (400) with hostile input: no server errors found | SQLite 863 passed; PG 890/875/875 | committed
 2026-11-28 | Audit 12: concurrency: approvals race reproduced and fixed (B-015); match confirm/unconfirm/reject and document decisions made claim-first (B-016) | SQLite 865 passed; PG 892/877/877 | committed
+2026-11-28 | Audit 13: time zones: default today and terms agreement date moved to the Indian calendar (B-017, B-018) | SQLite 868 passed; PG 898/883/883 | committed

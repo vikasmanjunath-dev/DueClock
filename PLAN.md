@@ -22,7 +22,9 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 14. DONE: migration self-heal test.
 15. DONE: hostile-input fuzz of public, owner and API routes.
 16. DONE: concurrency (B-015, B-016); terms acceptance already atomic.
-17. Audit: time zones: reminder windows and digests around midnight IST and daylight-free edge (UTC date vs IST date).
+17. DONE: time zones (B-017, B-018).
+18. Audit: error responses never leak stack traces or file paths; unknown exceptions return a generic JSON error and are logged once.
+19. Audit: money arithmetic: all paise integers, no float drift in interest totals across 10,000 invoices (property test vs Decimal).
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.
