@@ -40,3 +40,17 @@ def test_generated_reference_docs_are_up_to_date(tmp_path, monkeypatch):
         assert open(tmp_path / name, encoding="utf-8").read() == open(os.path.join(root, "docs", name), encoding="utf-8").read(), f"docs/{name} is stale: run python3 scripts/make_docs.py"
     from dueclock.core import metrics
     assert open(os.path.join(root, "deploy", "alerts.yml"), encoding="utf-8").read() == metrics.alert_rules_yaml(), "deploy/alerts.yml is stale: run python3 scripts/make_docs.py"
+
+
+def test_public_form_posts_are_limited_per_address(tmp_path):
+    from datetime import timedelta
+    e = Env(tmp_path, records=[rec(1, date_="2026-11-01")])
+    iid = e.invoices()["INV/1"]["id"]
+    tok = e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
+    codes = [e.c.post(f"/p/{tok}/privacy", content="kind=nonsense", headers=FORM).status_code for _ in range(61)]
+    assert codes[:60] == [303] * 60 and codes[60] == 429
+    r = e.c.post(f"/p/{tok}/privacy", content="kind=nonsense", headers=FORM)
+    assert r.status_code == 429 and int(r.headers["retry-after"]) > 0
+    assert e.c.get(f"/p/{tok}").status_code == 200 and e.c.get("/v1/health").status_code == 200                      # reading pages and the API are not limited here
+    e.now += timedelta(minutes=11)
+    assert e.c.post(f"/p/{tok}/privacy", content="kind=nonsense", headers=FORM).status_code == 303                   # the window passes

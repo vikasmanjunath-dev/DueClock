@@ -19,3 +19,4 @@ Format: date | what | test result | commit
 2026-11-28 | Audit 4: performance at 5,000 invoices: /app 0.4 s, worklist 0.24 s, invoices 0.21 s, ask 0.15 s, insights 1.9 s, report 2.0 s (forecast simulation dominates); linear growth, no change made | measured | n/a
 2026-11-28 | Audit 5: security headers on every response class (B-012); cookies already HttpOnly, SameSite=Strict, Secure on https | SQLite 857 passed; PG 884/869/869 | committed
 2026-11-28 | Audit 6: docs drift guard: test regenerates openapi/API/Data/CLI docs and alerts.yml and compares with committed files | SQLite 857 passed; PG 884/869/869 | committed
+2026-11-28 | Audit 7: log redaction of personal data and link tokens (B-013); Audit 8: per-address limit on public POSTs (B-014); login limiter already per address | SQLite 859 passed; PG 886/871/871 | committed

@@ -228,6 +228,25 @@ def create_core_app(
             h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return resp
 
+    public_posts: Dict[str, List[float]] = {}
+    PUBLIC_POSTS_PER_WINDOW, PUBLIC_WINDOW_S = 60, 600
+
+    @app.middleware("http")
+    async def public_post_limit(request: Request, call_next):
+        """At most 60 form submissions per 10 minutes from one address on the public buyer pages (in addition to the per-link limits): slows scripted abuse such as code-sending floods."""
+        if request.method == "POST" and request.url.path.startswith("/p/"):
+            now = now_fn().timestamp()
+            ip = request.client.host if request.client else "-"
+            recent = [t for t in public_posts.get(ip, []) if t > now - PUBLIC_WINDOW_S]
+            if len(recent) >= PUBLIC_POSTS_PER_WINDOW:
+                public_posts[ip] = recent
+                return JSONResponse({"detail": "too many requests, try again later"}, status_code=429, headers={"Retry-After": str(int(PUBLIC_WINDOW_S - (now - recent[0])) + 1)})
+            public_posts[ip] = recent + [now]
+            if len(public_posts) > 10000:                                  # bounded memory: forget addresses that have been quiet for a whole window
+                for k in [k for k, v in public_posts.items() if not v or v[-1] <= now - PUBLIC_WINDOW_S]:
+                    public_posts.pop(k, None)
+        return await call_next(request)
+
     BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/app/", 12 * 1024 * 1024))
 
     @app.middleware("http")

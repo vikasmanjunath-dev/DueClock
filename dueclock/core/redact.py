@@ -1,4 +1,5 @@
-"""Keeps secrets out of logs (F-007): API keys, bearer tokens, database passwords, Meta and Supabase style secrets."""
+"""Keeps secrets and personal data out of logs (F-007, F-048): API keys, bearer tokens, database passwords, Meta and Supabase style secrets, buyer-link tokens in URLs,
+email addresses, Indian mobile numbers and GSTINs."""
 from __future__ import annotations
 
 import logging
@@ -11,6 +12,10 @@ _PATTERNS = [
     (re.compile(r"(?i)\b(x-api-key|authorization|api[_-]?key|token|secret|password)(\s*[=:]\s*)[\"']?[^\s\"',;&]{6,}"), r"\1\2[redacted]"),
     (re.compile(r"\bsb_(?:secret|publishable)_[A-Za-z0-9_\-]{10,}"), "sb_[redacted]"),
     (re.compile(r"\bEAA[A-Za-z0-9]{30,}"), "[redacted-meta-token]"),
+    (re.compile(r"(/p/)[A-Za-z0-9_.\-]{12,}"), r"\1[redacted]"),                                   # a buyer-page link is a bearer credential: keep it out of access logs
+    (re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"), "[email]"),
+    (re.compile(r"(?<![\w.])(?:\+?91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}(?!\w)"), "[phone]"),
+    (re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b"), "[gstin]"),
 ]
 
 

@@ -16,8 +16,10 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 8. DONE: csvsafe.cell.
 9. DONE: baseline security headers (B-012).
 10. DONE: docs drift test.
-11. Audit: logging hygiene: no personal data (names, phones, emails, GSTIN) in server logs for errors and audit details.
-12. Audit: rate limits on public buyer POST routes per IP (not only per link) and on login.
+11. DONE: log redaction (B-013).
+12. DONE: public POST limiter (B-014).
+13. Audit: backup and restore: encrypted vault round trip, partial archive, wrong key.
+14. Audit: migrations: run migrations twice and on a database from the first release (old columns missing).
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.
