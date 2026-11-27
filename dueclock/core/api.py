@@ -215,6 +215,19 @@ def create_core_app(
     rate_per_min = api_rate_per_min if api_rate_per_min is not None else int(os.environ.get("DUECLOCK_API_RATE_PER_MIN", "600"))
     buckets: Dict[str, List[float]] = {}
 
+    @app.middleware("http")
+    async def baseline_headers(request: Request, call_next):
+        """Defaults for every response (API JSON and CSV downloads included): no content sniffing, no referrer, no device permissions, and HSTS once the site is served over https.
+        Pages set stricter values of their own (CSP, frame denial); those are never overridden."""
+        resp = await call_next(request)
+        h = resp.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("Referrer-Policy", "no-referrer")
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        if public_base_url.startswith("https") or request.url.scheme == "https":
+            h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return resp
+
     BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/app/", 12 * 1024 * 1024))
 
     @app.middleware("http")

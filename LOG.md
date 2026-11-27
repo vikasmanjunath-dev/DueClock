@@ -17,3 +17,5 @@ Format: date | what | test result | commit
 2026-11-28 | Refactor: six copies of the CSV formula guard replaced by csvsafe.cell (now also guards tab/CR starts) | SQLite 852 passed; PG with next batch | committed
 2026-11-28 | Audit 3: scheduler/webhook error handling (B-011 fixed); provider clients all have timeouts, OIDC clients closed | SQLite 854 passed; PG 881/866/866 | committed
 2026-11-28 | Audit 4: performance at 5,000 invoices: /app 0.4 s, worklist 0.24 s, invoices 0.21 s, ask 0.15 s, insights 1.9 s, report 2.0 s (forecast simulation dominates); linear growth, no change made | measured | n/a
+2026-11-28 | Audit 5: security headers on every response class (B-012); cookies already HttpOnly, SameSite=Strict, Secure on https | SQLite 857 passed; PG 884/869/869 | committed
+2026-11-28 | Audit 6: docs drift guard: test regenerates openapi/API/Data/CLI docs and alerts.yml and compares with committed files | SQLite 857 passed; PG 884/869/869 | committed
