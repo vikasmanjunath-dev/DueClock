@@ -20,6 +20,7 @@ from .bank_import import parse_csv
 from .cadence_plan import STEPS
 from . import rbac
 from . import oidc
+from .csvsafe import cell as _csv_cell
 from .store import SIGNED_IN_ACTOR
 from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
 from .buyer_page import fmt_date
@@ -446,7 +447,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         w = _csv.writer(buf)
         w.writerow(["client", "your_role", "outstanding_rs", "overdue_rs", "overdue_invoices", "data_checks", "approvals_waiting", "last_tally_sync", "sync_stale", "setup_finished"])
         for r in _client_rows(a):
-            nm = ("'" + r["name"]) if r["name"][:1] in "=+-@" else r["name"]
+            nm = _csv_cell(r["name"])
             w.writerow([nm, r["role"], f"{r['outstanding']:.2f}", f"{r['overdue']:.2f}", r["overdue_count"], r["data_checks"], r["approvals"], r["last_sync"] or "", "yes" if r["stale"] else "no", "yes" if r["setup_done"] else "no"])
         u.control.store_for(u.control.context_by_id(u.control.clients_of(a[0]["id"])[0]["tenant_id"])).audit(a[0]["email"], "adviser.export", "clients.csv") if u.control.clients_of(a[0]["id"]) else None
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="clients.csv"', "Cache-Control": "no-store"})
@@ -473,7 +474,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                     n += 1
             st.audit(a[0]["email"], "adviser.export", f"invoices.csv ({n} overdue invoices)")
         rows.sort(key=lambda x: (-x[1]["clock"]["overdue_days"], x[0], x[1]["invoice_number"]))
-        cell = lambda t: ("'" + str(t)) if str(t)[:1] in ("=", "+", "-", "@") else str(t)
+        cell = lambda t: _csv_cell(str(t))
         buf = _io.StringIO()
         w = _csv.writer(buf)
         w.writerow(["client", "buyer", "invoice", "invoice_date", "due_date", "days_overdue", "outstanding_rs", "interest_rs", "status", "statutory_rule"])
@@ -740,7 +741,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         w = csv.writer(buf)
         w.writerow(["seq", "at", "actor", "action", "detail", "prev_hash", "entry_hash"])
         for r in a[0].audit_export():
-            w.writerow([r["seq"], r["at"], r["actor"], r["action"], ("'" + r["detail"]) if (r["detail"] or "")[:1] in ("=", "+", "-", "@") and r["detail"] else r["detail"], r["prev_hash"], r["entry_hash"]])
+            w.writerow([r["seq"], r["at"], r["actor"], r["action"], _csv_cell(r["detail"]), r["prev_hash"], r["entry_hash"]])
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="audit.csv"'})
 
     @app.get("/app/report", response_class=HTMLResponse)
@@ -831,7 +832,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         w = csv.writer(buf)
         w.writerow(["buyer", "invoices", "outstanding_inr", "overdue_inr", "max_overdue_days", "avg_overdue_days", "interest_inr"])
         for r in u.analytics(a[0], u.today_fn())["league"]:
-            w.writerow(["'" + r["buyer"] if r["buyer"][:1] in "=+-@" else r["buyer"], r["invoices"], r["outstanding"], r["overdue"], r["max_overdue_days"], r["avg_overdue_days"], r["interest"]])
+            w.writerow([_csv_cell(r["buyer"]), r["invoices"], r["outstanding"], r["overdue"], r["max_overdue_days"], r["avg_overdue_days"], r["interest"]])
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="buyers.csv"'})
 
     @app.get("/app/payments", response_class=HTMLResponse)

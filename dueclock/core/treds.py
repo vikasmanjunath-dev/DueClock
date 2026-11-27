@@ -8,6 +8,8 @@ platform or will accept the invoice: that is shown as a question for the owner, 
 from __future__ import annotations
 
 import csv
+
+from .csvsafe import cell as _csv_cell
 import io
 import json
 import zipfile
@@ -64,7 +66,7 @@ def package(items: List[Dict[str, Any]], supplier: Dict[str, Any], today: date, 
     w = csv.writer(buf)
     w.writerow(COLUMNS)
     for r in rows:
-        w.writerow([("'" + c) if isinstance(c, str) and c and c[0] in "=+-@" else c for c in r])      # spreadsheet formula guard
+        w.writerow([_csv_cell(c) for c in r])      # spreadsheet formula guard
     readme = (f"DueClock TReDS preparation, {today.isoformat()}\n\n{len(rows)} of {len(items)} open invoices look ready. invoices.csv lists them in a neutral layout; each platform has its own upload format, "
               "so copy the values across and follow the platform's own checks. eligibility.json explains every invoice that is not ready.\n\nNOT VERIFIED: no platform has accepted this layout. DueClock cannot tell "
               "whether your buyer is registered on a platform or will accept the invoice. This is not financial advice; the decision to finance an invoice is yours and the platform's.\n")

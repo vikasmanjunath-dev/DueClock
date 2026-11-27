@@ -73,7 +73,7 @@ def register_csv(requests: List[Dict[str, Any]], today: str) -> str:
     """The grievance register: every request ever made, with its deadline and whether it was answered in time. No personal details beyond the buyer's business name."""
     import csv
     import io
-    from .digest import _cell
+    from .csvsafe import cell as _cell
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["request_id", "kind", "buyer", "received", "answer_by", "status", "closed_on", "days_to_close", "answered_in_time", "days_late_now", "outcome"])
