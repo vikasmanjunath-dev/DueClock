@@ -8,9 +8,12 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 ## Next tasks (in order)
 1. DONE: audit of input limits on public routes (B-010).
 2. DONE: accessibility audit of new pages (no defects).
-3. F-040: second connector preset (Busy / Marg style CSV headers) with the conformance suite; mark header names unverified.
-4. F-056: keyboard walk-through test for every owner form (reachable, labelled, one submit).
-5. F-025: owner-visible buyer-file notification (worklist item when a buyer adds a file to a dispute).
+3. DONE: F-040 column detection.
+4. DONE: F-056 keyboard checks.
+5. DONE: F-025 worklist note.
+6. Audit: error handling in scheduler and webhooks (a failing tenant, a hung endpoint, timeouts).
+7. Audit: performance of dashboard and worklist on 5,000 invoices (query counts).
+8. Audit: refactor duplicated CSV cell neutralising helpers into one function.
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.

@@ -13,3 +13,4 @@ Format: date | what | test result | commit
 2026-11-28 | Loop files created (TRACKER, PLAN, LOG, BUGS), branch build/autonomous-loop, secret scan clean | n/a | see git log
 2026-11-28 | Audit 1: public body-size limits (B-010) | SQLite 844 passed; PG 871/858/858 | next commit
 2026-11-28 | Audit 2: accessibility checks over pages added since the first pass (disputed buyer page in 3 languages, insights, settings, team, privacy, ask, invoice, adviser clients with bulk form) | all pass, no defects found | next commit
+2026-11-28 | F-040 column detection in SDK; F-056 keyboard checks in a11y.py; F-025 worklist mentions buyer files | SQLite 851 passed/20 skipped; PG 878/863/863 | committed

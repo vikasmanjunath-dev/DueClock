@@ -117,3 +117,44 @@ def test_command_line_check(tmp_path, capsys):
     (tmp_path / "bad.json").write_text(json.dumps({"invoice_number": "Nope"}))
     assert K.main(["k", "check", str(tmp_path / "x.csv"), str(tmp_path / "bad.json")]) == 1
     assert K.main(["k"]) == 2
+
+
+# Synthetic exports in the style of other accounting tools. The header names are typical guesses, NOT copies of any tool's real export.
+BUSY = "Date,Vch No.,Party Name,Debit,Balance,GSTIN/UIN\n05/12/2026,S/101,Zenith Tooling,\"1,00,000.00\",\"60,000.00\",27AAPFU0939F1ZV\n20-12-2026,S/102,Orbit Parts,25000,25000,\n"
+MARG = "Bill No,Bill Date,Customer Name,Bill Amount,Received,Mobile No,Credit Days\nM-7,2026-12-01,Echo Tools,\"Rs 50,000\",20000,9845012345,30\n"
+ZOHO = "Invoice Date,Invoice Number,Customer Name,Total,Balance Due,Email\n10 Dec 2026,INV-0009,Fresh Foods,12000,12000,ap@fresh.example\n".replace("10 Dec 2026", "10-Dec-2026")
+
+
+def test_columns_are_detected_from_headers_of_other_tools_exports():
+    d = K.detect_columns(["Date", "Vch No.", "Party Name", "Debit", "Balance", "GSTIN/UIN"])
+    assert d["mapping"] == {"pending_amount": "Balance", "invoice_number": "Vch No.", "invoice_date": "Date", "buyer_gstin": "GSTIN/UIN", "buyer_name": "Party Name", "amount": "Debit"} and d["missing_required"] == []
+    m = K.auto_mapper(MARG)
+    assert m.detected["paid_column"] == "Received" and m.detected["mapping"]["amount"] == "Bill Amount" and m.detected["mapping"]["agreed_credit_days"] == "Credit Days"
+    r = list(m.fetch())[0]
+    assert (r["invoice_number"], r["invoice_date"], r["amount"], r["pending_amount"], r["buyer_mobile"], r["agreed_credit_days"]) == ("M-7", "2026-12-01", 50000.0, 30000.0, "9845012345", 30)
+    for text in (BUSY, ZOHO):
+        c = K.auto_mapper(text)
+        recs = list(c.fetch())
+        assert recs and not c.rejected and K.conformance(c, today=date(2027, 1, 11)).ok, (text[:30], c.rejected)
+    assert list(K.auto_mapper(BUSY).fetch())[0]["pending_amount"] == 60000.0
+    assert list(K.auto_mapper(ZOHO).fetch())[0]["buyer_email"] == "ap@fresh.example"
+
+
+def test_detection_never_guesses_and_each_header_is_used_once():
+    with pytest.raises(ValueError, match="could not find column.*invoice_number.*headers seen: Name, Amount"):
+        K.auto_mapper("Name,Amount\nX,5\n")
+    d = K.detect_columns(["Date", "Date of Supply", "Amount", "Total", "Name", "Bill No"])
+    assert d["mapping"]["invoice_date"] == "Date" and d["mapping"]["delivery_date"] == "Date of Supply"
+    assert d["mapping"]["amount"] == "Amount" and "Total" in d["unmatched"]                 # a second amount-like column is left alone, not merged
+    assert K.detect_columns(["Dated", "Whatever", "Narration"])["mapping"] == {} and K.detect_columns([])["missing_required"] == list(K.REQUIRED)
+
+
+def test_cli_check_detects_columns_when_no_mapping_file_is_given(tmp_path, capsys):
+    f = tmp_path / "e.csv"
+    f.write_text(MARG)
+    assert K.main(["x", "check", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "detected:" in out and "invoice_number <- Bill No" in out and "pending = amount - Received" in out
+    bad = tmp_path / "b.csv"
+    bad.write_text("Name,Amount\nX,5\n")
+    assert K.main(["x", "check", str(bad)]) == 2 and "could not find column" in capsys.readouterr().err

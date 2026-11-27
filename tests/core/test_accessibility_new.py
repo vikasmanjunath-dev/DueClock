@@ -25,3 +25,14 @@ def test_adviser_client_list_with_the_bulk_form_passes(tmp_path):
     login(e, "ca@firm.example", GOOD)
     page = e.c.get("/app/clients").text
     assert 'form="bulk"' in page and a11y.check_html(page) == [], a11y.check_html(page)
+
+
+def test_keyboard_checks_catch_forms_without_submit_and_unreachable_controls():
+    shell = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>t</title></head><body><a href="#m">skip</a><main id="m"><h1>x</h1>{}</main></body></html>'
+    ok = lambda body: a11y.check_html(shell.format(body))
+    assert ok('<form><label for="a">A</label><input id="a"><button>Go</button></form>') == []
+    assert ok('<form id="f"><label for="a">A</label><input id="a"></form><button form="f">Go</button>') == []                       # a button tied by form=id counts
+    assert ok('<form><button type="button">Not submit</button><input aria-label="a"></form>') == ["a form has no submit button, so a keyboard user cannot send it"]
+    assert ok('<form><input aria-label="a"></form>') == ["a form has no submit button, so a keyboard user cannot send it"]
+    assert any("taken out of keyboard focus" in p for p in ok('<button tabindex="-1">x</button>')) and ok('<div tabindex="-1">panel</div>') == []
+    assert any("cannot be reached by keyboard" in p for p in ok('<div role="button">x</div>')) and ok('<div role="button" tabindex="0">x</div>') == []
