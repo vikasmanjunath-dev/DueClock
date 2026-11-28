@@ -15,7 +15,7 @@ def dump(store, skip=()) -> str:
         colsql = f"PRAGMA table_info({t})" if store.db.kind == "sqlite" else f"SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = '{t}'"
         mine = "tenant_id" in {c["name"] for c in store.db.query(colsql)}                         # shared-schema runs hold other tests' businesses too: look at this one only
         for row in (store.db.query(f'SELECT * FROM "{t}" WHERE tenant_id = ?', (store.tid,)) if mine else store.db.query(f'SELECT * FROM "{t}"')):
-            out.append(json.dumps({k: (v.decode("utf-8", "ignore") if isinstance(v, (bytes, memoryview)) else v) for k, v in dict(row).items()}, default=str))
+            out.append(json.dumps({k: (bytes(v).decode("utf-8", "ignore") if isinstance(v, (bytes, memoryview)) else v) for k, v in dict(row).items()}, default=str))
     return "\n".join(out)
 
 
