@@ -1051,6 +1051,12 @@ class TenantStore:
                 p.pop("note", None)
                 self.db.execute("UPDATE buyer_events SET payload = ? WHERE id = ? AND tenant_id = ?", (_j.dumps(p), ev["id"], self.tid))
                 n_notes += 1
+        for ev in self.db.query("SELECT e.id FROM evidence e JOIN invoices i ON i.id = e.invoice_id WHERE e.tenant_id = ? AND i.buyer_id = ? AND e.kind = 'BUYER' AND e.note IS NOT NULL AND e.note <> ''", (self.tid, buyer_id)):
+            self.db.execute("UPDATE evidence SET note = '' WHERE id = ? AND tenant_id = ?", (ev["id"], self.tid))          # the buyer's own words about a file they sent; the file itself is kept as proof
+            n_notes += 1
+        for off in self.db.query("SELECT id FROM terms_offers WHERE tenant_id = ? AND buyer_id = ? AND status <> 'accepted'", (self.tid, buyer_id)):     # proposals nobody accepted prove nothing: remove them
+            self.db.execute("DELETE FROM terms_otps WHERE tenant_id = ? AND offer_id = ?", (self.tid, off["id"]))
+            self.db.execute("DELETE FROM terms_offers WHERE tenant_id = ? AND id = ?", (self.tid, off["id"]))
         aliases = self.db.execute("DELETE FROM payer_aliases WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id))
         return {"name_mobile_email_consent_cleared": 1, "free_text_notes_removed": n_notes, "payer_aliases_removed": aliases}
 
