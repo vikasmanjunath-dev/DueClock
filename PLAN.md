@@ -26,7 +26,10 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 18. DONE: error handler (B-019); empty-business page sweep.
 19. DONE: money precision tests.
 20. DONE: dependency review: BLOCKED item P-12 (upgrade fastapi/starlette pins; needs permission to download packages; pip-audit not installed).
-21. Audit: README and Owner_Guide walk-through for a new owner: every step exists in the product.
+21. DONE: docs drift (Testing.md).
+22. DONE: authorization sweep.
+23. Audit: mutation run of the clock after this session's changes (scripts/mutate_clock.py, ~4 min; temporarily edits clock.py: run alone, on a plugged-in machine).
+24. Audit: privacy: erasure completeness: after erase, no personal data of the buyer remains in events, evidence notes, extractions, terms, audit details, webhook payloads.
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.
