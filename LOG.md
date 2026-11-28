@@ -28,3 +28,4 @@ Format: date | what | test result | commit
 2026-11-28 | Audit 16: dependencies: installed fastapi 0.115.0/starlette 0.38.6 are inside ranges with known advisories (from memory); upgrade blocked on permission to download (tracker P-12) | n/a | pending commit
 2026-11-28 | Audit 17: docs drift: docs/Testing.md updated (counts, new test families); no other stale counts found in README/docs | n/a | pending commit
 2026-11-28 | Audit 18: authorization sweep: every owner GET/POST route (60+) checked for four roles against rbac.allowed; no route bypasses the gate | 4 passed; full run with next batch | pending commit
+2026-11-28 | Audit 19: erasure completeness sweep over every table (B-020 fixed; evidence files and accepted agreements kept by policy and now documented) | SQLite 879 passed; PG running at commit (result logged below when done) | committed

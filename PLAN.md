@@ -29,7 +29,7 @@ Close every buildable gap in the roadmap without outside access; keep SQLite and
 21. DONE: docs drift (Testing.md).
 22. DONE: authorization sweep.
 23. Audit: mutation run of the clock after this session's changes (scripts/mutate_clock.py, ~4 min; temporarily edits clock.py: run alone, on a plugged-in machine).
-24. Audit: privacy: erasure completeness: after erase, no personal data of the buyer remains in events, evidence notes, extractions, terms, audit details, webhook payloads.
+24. DONE: erasure sweep (B-020). Open question for the owner/reviewer: should accepted agreements and buyer-sent evidence files also be erasable after the limitation period? (kept today)
 
 ## Open risks
 - Everything external stays unverified: real WhatsApp/SMS/OIDC providers, real TallyPrime XML, real e-way bill PDFs, native Hindi/Kannada review, lawyer sign-off.
