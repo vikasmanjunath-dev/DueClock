@@ -30,3 +30,5 @@ Format: date | what | test result | commit
 2026-11-28 | Audit 18: authorization sweep: every owner GET/POST route (60+) checked for four roles against rbac.allowed; no route bypasses the gate | 4 passed; full run with next batch | pending commit
 2026-11-28 | Audit 19: erasure completeness sweep over every table (B-020 fixed; evidence files and accepted agreements kept by policy and now documented) | SQLite 879 passed; PG running at commit (result logged below when done) | committed
 2026-11-28 | PG result for the previous commit: pass 1 full suite 905 passed + 1 failed (test helper called .decode on a memoryview, a test bug not a product bug); fixed; the erasure, authorization and privacy tests then passed in all three PG modes (16 each). Passes 2-3 of the full suite were stopped; a full three-pass PG run is due with the next batch | fix committed
+2026-11-28 | Audit 20: docs commands: every `python -m` module and connector subcommand named in the guides exists (test added) | 2 passed | committed
+2026-11-28 | Full PG run after the memoryview fix: pass 1 906 passed, 0 failed; passes 2-3 still running in the background at commit time (result to be appended)
