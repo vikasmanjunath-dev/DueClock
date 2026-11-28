@@ -32,3 +32,4 @@ Format: date | what | test result | commit
 2026-11-28 | PG result for the previous commit: pass 1 full suite 905 passed + 1 failed (test helper called .decode on a memoryview, a test bug not a product bug); fixed; the erasure, authorization and privacy tests then passed in all three PG modes (16 each). Passes 2-3 of the full suite were stopped; a full three-pass PG run is due with the next batch | fix committed
 2026-11-28 | Audit 20: docs commands: every `python -m` module and connector subcommand named in the guides exists (test added) | 2 passed | committed
 2026-11-28 | Full PG run after the memoryview fix: pass 1 906 passed, 0 failed; passes 2-3 still running in the background at commit time (result to be appended)
+2026-11-28 | Full PG run completed: 906 / 891 / 893 passed, 0 failed (pass 3 included the docs-commands test added mid-run) | confirmed | committed
