@@ -36,3 +36,12 @@ def test_keyboard_checks_catch_forms_without_submit_and_unreachable_controls():
     assert ok('<form><input aria-label="a"></form>') == ["a form has no submit button, so a keyboard user cannot send it"]
     assert any("taken out of keyboard focus" in p for p in ok('<button tabindex="-1">x</button>')) and ok('<div tabindex="-1">panel</div>') == []
     assert any("cannot be reached by keyboard" in p for p in ok('<div role="button">x</div>')) and ok('<div role="button" tabindex="0">x</div>') == []
+
+
+def test_privacy_code_page_passes_the_automated_checks_in_every_language(tmp_path):
+    from tests.core.test_privacy import _linked
+    e, tok = _linked(tmp_path)
+    loc = e.c.post(f"/p/{tok}/privacy", content="kind=access", headers=FORM).headers["location"]
+    for lang in ("en", "hi", "kn"):
+        page = e.c.get(loc.split("&lang=")[0] + f"&lang={lang}").text
+        assert 'name="code"' in page and a11y.check_html(page) == [], (lang, a11y.check_html(page))

@@ -166,3 +166,50 @@ def test_retention_removes_dead_webhook_rows_after_ninety_days_only(tmp_path):
     assert PV.run_retention(e.store)["dead_webhooks"] == 1
     left = sorted(r["status"] for r in e.store.db.query("SELECT status FROM webhook_outbox WHERE tenant_id = ?", (e.store.tid,)))
     assert left == ["dead", "pending", "sent"]                                  # the old dead one went; recent dead, old pending and old sent (not yet 30 d rule here) stay
+
+
+def _linked(tmp_path, mobile=True):
+    from tests.core.test_reminders import Env as REnv
+    e = REnv(tmp_path, records=[{**rec(1, date_="2026-12-10")}] if mobile else [rec(1, date_="2026-12-10")])
+    iid = e.invoices()["INV/1"]["id"]
+    if not mobile:
+        e.store.db.execute("UPDATE buyers SET mobile = NULL WHERE tenant_id = ?", (e.store.tid,))
+    return e, e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
+
+
+def test_privacy_request_is_confirmed_with_a_phone_code_and_the_owner_sees_it(tmp_path):
+    e, tok = _linked(tmp_path)
+    r = e.c.post(f"/p/{tok}/privacy", content="kind=access", headers=FORM)
+    assert r.status_code == 303 and "/privacy/verify?rid=" in r.headers["location"]
+    rid = r.headers["location"].split("rid=")[1].split("&")[0]
+    code = e.sender.sent[-1]["vars"][0]
+    page = e.c.get(r.headers["location"]).text
+    assert "phone ending 2345" in page and "98450" not in page and 'name="code"' in page             # last four only, never the number
+    bad = e.c.post(f"/p/{tok}/privacy/verify", content=f"rid={rid}&code=000000", headers=FORM)
+    assert "err=1" in bad.headers["location"] and "not right" in e.c.get(bad.headers["location"]).text
+    assert e.store.get_privacy_request(rid)["verified_last4"] is None
+    ok = e.c.post(f"/p/{tok}/privacy/verify", content=f"rid={rid}&code={code}", headers=FORM)
+    assert "done=priv_verified" in ok.headers["location"] and "confirmed as coming from you" in e.c.get(ok.headers["location"]).text
+    assert e.store.get_privacy_request(rid)["verified_last4"] == "2345" and any(a["action"] == "privacy.verified" for a in e.store.audit_entries())
+    assert e.c.post(f"/p/{tok}/privacy/verify", content=f"rid={rid}&code={code}", headers=FORM).status_code == 303         # a spent code does nothing more
+    e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)
+    assert "Confirmed by a code sent to the buyer's phone ending 2345" in e.c.get("/app/privacy").text
+
+
+def test_unconfirmed_requests_are_flagged_and_other_cases_do_not_send_codes(tmp_path):
+    e, tok = _linked(tmp_path)
+    n = len(e.sender.sent)
+    wd = e.c.post(f"/p/{tok}/privacy", content="kind=withdraw", headers=FORM)
+    assert "verify" not in wd.headers["location"] and len(e.sender.sent) == n                                          # stopping reminders needs no proof
+    r = e.c.post(f"/p/{tok}/privacy", content="kind=erasure", headers=FORM)
+    rid = r.headers["location"].split("rid=")[1].split("&")[0]
+    skipped = e.c.get(f"/p/{tok}/privacy?done=priv")
+    assert skipped.status_code == 200 and "Thank you. Your request was recorded" in skipped.text
+    e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)
+    assert "Not confirmed by phone code" in e.c.get("/app/privacy").text
+    again = e.c.post(f"/p/{tok}/privacy/verify", content=f"rid={rid}&resend=1", headers=FORM)
+    assert again.status_code == 303 and len(e.sender.sent) == n + 1                                                       # the first code was sent at request time; a resend within a minute is refused
+    assert e.c.get(f"/p/{tok}/privacy/verify?rid=nope").status_code == 303 and e.c.post(f"/p/{tok}/privacy/verify", content="rid=nope&code=123456", headers=FORM).status_code == 303
+    e2, tok2 = _linked(tmp_path / "nophone", mobile=False)
+    r2 = e2.c.post(f"/p/{tok2}/privacy", content="kind=access", headers=FORM)
+    assert "verify" not in r2.headers["location"] and not e2.sender.sent                                                  # no phone on file: works as before, flagged for the owner

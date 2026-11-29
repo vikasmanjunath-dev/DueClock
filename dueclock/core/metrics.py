@@ -138,6 +138,14 @@ def publish(reg: "Registry", folder: str, role: str, pid: int, now: Optional[flo
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump({"at": now if now is not None else _t.time(), **reg.dump()}, f)
     os.replace(path + ".tmp", path)
+    stamp = now if now is not None else _t.time()
+    for name in os.listdir(folder):                                   # forget processes that have been silent for longer than their counters are kept
+        full = os.path.join(folder, name)
+        try:
+            if name.endswith(".json") and name != os.path.basename(path) and stamp - os.path.getmtime(full) > KEEP_S + 3600:
+                os.remove(full)
+        except OSError:
+            pass
 
 
 def aggregate(own: "Registry", folder: str, role: str, pid: int, now: Optional[float] = None) -> "Registry":

@@ -17,6 +17,8 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/p/{token}/dispute/file` | The buyer adds a photo or paper to a dispute they raised (F-025): few small files of safe types, only while the dispute is open, stored as evidence for the supplier. | - | - |
 | `GET` | `/p/{token}/privacy` | Buyer Privacy | - | `done` |
 | `POST` | `/p/{token}/privacy` | A buyer's data-protection request: access, correction, erasure, or stop reminders. 'Stop reminders' takes effect at once; the others wait for the owner (30 days). | - | - |
+| `GET` | `/p/{token}/privacy/verify` | Buyer Privacy Verify | - | `rid`, `err` |
+| `POST` | `/p/{token}/privacy/verify` | Buyer Privacy Verify Post | - | - |
 | `POST` | `/p/{token}/promise` | Buyer Promise | - | - |
 | `POST` | `/p/{token}/received` | The buyer confirms the day the goods arrived. Stored as the acceptance date (evidence); it changes the clock only if a reviewer rules Q1 'use_acceptance'. | - | - |
 | `POST` | `/p/{token}/recon` | Buyer Recon | - | - |

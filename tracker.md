@@ -42,6 +42,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-035 | M5 | Enable production language gate after reviews | chore | P0 | 1 | ⬜ | T-014 | `language_review` ledger shows 100% of shown lines reviewed | KR5.2,R-008 |
 | T-039 | M3 | Close multipart uploads (B-023) found by running the suite with `-W default` on the new stack | fix | P1 | 1 | ✅ | T-001 | `pytest tests/core/test_disputes.py -W default` shows 0 `Unclosed` warnings | KR4.3,R-012 |
 | T-040 | M3 | `scripts/restore_timing.py`: time encrypted backup, verify and restore at realistic size | verify | P1 | 2 | ✅ | — | 100 customers × 2,000 invoices: backup 1.8 s, restore 0.3 s; linear estimate for 1,000 customers ≈ 3 s restore (LOG.md) | KR3.2,R-003 |
+| T-041 | M3 | Phone-code confirmation for privacy requests (F-048): code to the buyer's phone on file, owner sees confirmed/not confirmed | feat | P1 | 4 | ✅ | — | `test_privacy.py` (2 tests), `test_accessibility_new.py` (3 languages); PG 918 pass 1 | R-006,KR4.3 |
+| T-042 | M3 | Delete metric snapshot files of processes silent >25 h (F-049) | feat | P3 | 1 | ✅ | — | `test_observability.py::test_publishing_removes_snapshot_files_of_long_dead_processes` | KR3.1 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -52,7 +54,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 22/22 | 100% | 0 h open |
+| M3 | 24/24 | 100% | 0 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
@@ -69,6 +71,7 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
+- 2026-11-29: T-041 privacy requests confirmed by phone code; T-042 stale metric files removed. Hindi/Kannada lines for the code page are unreviewed drafts (T-014).
 - 2026-11-29: T-040 restore timing measured (data step ≈ seconds; host-level RTO remains T-016).
 - 2026-11-29: T-039 file-handle leak on buyer uploads fixed (B-023).
 - 2026-11-29: T-006 mutation 30/30 killed; M3 complete (all tasks ✅).

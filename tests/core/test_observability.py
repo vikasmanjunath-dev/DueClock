@@ -234,3 +234,16 @@ def test_a_scheduler_pass_publishes_the_queue_gauges_from_the_database(tmp_path)
     ReminderScheduler(e.app.state.control, e.app.state.engine, first_delay_s=0).run_once()
     assert REGISTRY.gauge("dueclock_webhook_pending") == 1 and REGISTRY.gauge("dueclock_reminders_failed_24h") >= 1
     REGISTRY.reset()
+
+
+def test_publishing_removes_snapshot_files_of_long_dead_processes(tmp_path):
+    import os
+    folder = tmp_path / "metrics"
+    r = Registry()
+    r.inc("dueclock_http_requests_total", {"route": "/x", "status": "2xx"})
+    M.publish(r, str(folder), "web", 1)
+    M.publish(r, str(folder), "web", 2)
+    old = time.time() - (M.KEEP_S + 7200)
+    os.utime(folder / "web-1.json", (old, old))                                   # process 1 has been silent for more than a day and an hour
+    M.publish(r, str(folder), "web", 3)
+    assert sorted(os.listdir(folder)) == ["web-2.json", "web-3.json"]
