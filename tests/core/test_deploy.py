@@ -309,3 +309,15 @@ def test_missing_master_key_warns_and_a_bad_one_fails():
     no_key = {k: v for k, v in GOOD.items() if k != "DUECLOCK_MASTER_KEYS"}
     assert "PII_NOT_ENCRYPTED" in codes(no_key) and "PII_NOT_ENCRYPTED" not in fails(no_key)
     assert "MASTER_KEYS_INVALID" in fails({**GOOD, "DUECLOCK_MASTER_KEYS": "k1:not base64!!"})
+
+
+def test_scheduler_starts_and_stops_with_the_app_lifespan(tmp_path):
+    """The lifespan wrapper (Starlette 1.x has no add_event_handler) really starts the scheduler thread on startup and stops it on shutdown."""
+    from fastapi.testclient import TestClient
+    from dueclock.core.scheduler import attach
+    app = create_core_app(str(tmp_path))
+    s = attach(app, {"DUECLOCK_SCHEDULER": "1", "DUECLOCK_SCHEDULER_MINUTES": "60"})
+    assert s._thread is None
+    with TestClient(app):
+        assert s._thread is not None and s._thread.is_alive()
+    assert not s._thread.is_alive()

@@ -76,3 +76,7 @@ Windows packaging, bank-rate history and stale warning, reviewer pack, shared Po
 - **Connector SDK (F-040):** `detect_columns` and `auto_mapper` find the columns of other tools' CSV exports; CLI works without a mapping file.
 - **Accessibility (F-056):** automated keyboard checks (submit button on every form, nothing removed from focus).
 - **Disputes (F-025):** the worklist says when the buyer added files.
+
+## 2026-11-29
+- **Dependencies (P-12):** pins moved to fastapi 0.165 / starlette 1.10 / cryptography 50 / pypdf 7.2 / httpx 0.29 (pip-audit: no known vulnerabilities in `requirements-server.txt`). Starlette 1.x removed `add_event_handler`: the scheduler now wires through the app lifespan (B-022). Install with `python3 -m pip install -r requirements-dev.txt` (a venv is advised). Verified in an isolated venv: SQLite 883, PostgreSQL 909/894/894.
+- **Planning files:** `goals.md`, `blueprint.md`, `plan.md`, `tracker.md` (state), `scripts/check_os_files.py` gate; feature table now `docs/Feature_Status.md`.

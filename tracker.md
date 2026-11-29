@@ -1,0 +1,74 @@
+# tracker.md — STATE
+Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Features F-001..F-066: `docs/Feature_Status.md` (generated from `scripts/make_roadmap_tracker.py`). Bugs: `BUGS.md` (B-###). Action log: `LOG.md`. Check: `python3 scripts/check_os_files.py`.
+
+## Tasks
+| ID | M | Task | Type | Pri | Est(h) | Status | Deps | Acceptance (verifiable) | Traces→ |
+|---|---|---|---|---|---|---|---|---|---|
+| T-001 | M3 | Framework upgrade: scheduler lifespan, docs regenerated under new FastAPI, pins in `requirements*.txt` (fastapi 0.165, starlette 1.10, cryptography 50, pypdf 7.2, httpx 0.29) | chore | P0 | 3 | ✅ | — | `venv/bin/python -m pytest tests -q` all green; `venv/bin/python -m pip_audit -r requirements-server.txt` → 0 findings | KR4.1,R-005,R-012,D-011 |
+| T-002 | M3 | PG matrix on upgraded stack: `PATH=<venv>/bin:$PATH bash scripts/test_postgres.sh` (SQLite 882; PG 909/894/894, 2026-11-29) | test | P0 | 2 | ✅ | T-001 | three passes, 0 failed | KR4.2,R-012 |
+| T-003 | M3 | `.github/workflows/audit.yml`: weekly + PR `pip-audit -r requirements-server.txt` | ci | P1 | 1 | ⬜ | T-001 | `python3 -c "import yaml;yaml.safe_load(open('.github/workflows/audit.yml'))"` ok; same command exits 0 locally | KR4.1,R-005 |
+| T-004 | M3 | `.github/workflows/tests.yml`: pytest (SQLite), `scan_secrets`, `check_os_files` | ci | P1 | 2 | ⬜ | T-005 | YAML parses; listed commands exit 0 locally | KR4.2,R-009 |
+| T-005 | M3 | `slow` marker on load-smoke tests; register in `pytest.ini`; docs note | test | P2 | 1 | ⬜ | — | `pytest -m "not slow" -q` excludes ≥1 test; plain `pytest` runs all | R-009 |
+| T-006 | M3 | Mutation run after this session's changes, plugged in: `python3 scripts/mutate_clock.py` | test | P1 | 1 | ⬜ | — | exit 0, 30/30 killed | KR1.2,R-001 |
+| T-007 | M3 | Commit perf probe as `scripts/perf_check.py N` (page timings at N invoices) | chore | P2 | 1 | ⬜ | — | `python3 scripts/perf_check.py 2000` prints 7 timings | G5,R-011 |
+| T-008 | M3 | Adaptive forecast runs in `forecast.py`: runs=clamp(400000//items,100,400), seeded | feat | P2 | 3 | ⬜ | T-007 | `perf_check.py 5000`: insights ≤1.0 s; `pytest tests -k forecast` green | G5,R-011 |
+| T-009 | M3 | Gauges `dueclock_webhook_pending`, `dueclock_reminders_failed_24h` + alert `WebhookBacklog` in `metrics.py`; `make_docs.py` | feat | P2 | 3 | ⬜ | — | `test_observability.py` fire/clear case passes; alerts.yml regenerated, drift test green | KR3.3,M3 |
+| T-010 | M3 | Retention: delete dead webhook rows >90 d in `privacy.run_retention` | feat | P3 | 1 | ⬜ | — | test: only dead rows older than 90 d removed | M3 |
+| T-011 | M3 | Browser check of buyer page at 375 px (en/hi/kn): no horizontal scroll, forms reachable by keyboard | verify | P1 | 2 | ⬜ | — | `document.documentElement.scrollWidth<=innerWidth` true on 3 languages; result in LOG.md | KR5.2,M3 |
+| T-012 | M6 | Split `api.py` (≈1,950 lines) into route modules | refactor | P3 | 8 | ⏸ | M5 | all suites green; `docs/openapi.json` unchanged | R-012 |
+| T-013 | M4 | Owner runs `RUN_TALLY_CHECK.bat` on a customer PC (P-01) | external | P0 | — | 🟥 | owner | report PASS; fixture added to `tests/fixtures/tally/` | KR2.1,R-002 |
+| T-014 | M4 | Reviewer sign-offs: 8 rulings, rate rows, Hindi/Kannada lines (P-02) | external | P0 | — | 🟥 | reviewer | `rulings` stored 8/8; language ledger reviewed | KR1.1,KR1.3,KR5.2,R-001 |
+| T-015 | M4 | WhatsApp go-live: credentials, webhook, templates (P-03) | external | P1 | — | 🟥 | owner | 1 template delivered to a real phone, log kept | KR5.1,R-004 |
+| T-016 | M4 | Hosting spike on D-010 choice: deploy, `scripts/smoke_production.sh`, time a restore | external | P0 | 6 | 🟥 | owner account | smoke green; RTO ≤30 min measured; uptime monitor on `/v1/ready` | KR3.1,KR3.2,D-010,A-005 |
+| T-017 | M4 | Real-phone UPI link test (owner) | external | P1 | — | 🟥 | owner | payment completes via link with `DCxxxxxx` reference | A-009,KR5.1 |
+| T-018 | M4 | Windows installer on a clean PC (P-05, F-009) | external | P0 | — | 🟥 | owner PC | `SMOKE_TEST.md` 100% green | KR2.2 |
+| T-019 | M4 | Recruit ≥3 pilot businesses | external | P1 | — | 🟥 | owner | 3 named businesses with dates (Q-003) | A-008,KR2.3,R-010 |
+| T-020 | M6 | Account Aggregator bank feed (F-020) | feat | P3 | — | ⏸ | licensed partner | sandbox feed reconciles a test account | O1 |
+| T-021 | M3 | Body-size caps and per-address limit on public routes | feat | P0 | 3 | ✅ | — | `test_disputes.py`, `test_security_headers.py` | R-005,B-010,B-014 |
+| T-022 | M3 | Webhook resilience (skip, budget, broad except) | fix | P1 | 2 | ✅ | — | `test_webhooks_api.py` | R-003,B-011 |
+| T-023 | M3 | Claim-first decisions (approvals, matches, documents) | fix | P0 | 3 | ✅ | — | `test_reconcile_api.py` (approval race fails on old code) | KR3.3,B-015,B-016 |
+| T-024 | M3 | Indian calendar for today and terms date | fix | P0 | 3 | ✅ | — | `test_security_headers.py`, `test_terms_digest_explain.py` | KR1.2,B-017,B-018 |
+| T-025 | M3 | Security headers, log redaction, generic 500 | feat | P1 | 3 | ✅ | — | `test_security_headers.py`, `test_key_scopes.py` | KR4.3,B-012,B-013,B-019 |
+| T-026 | M3 | Authorization sweep, hostile-input fuzz, empty-business sweep | test | P0 | 4 | ✅ | — | `test_authorization_sweep.py`, `test_fuzz_public.py` | KR4.3 |
+| T-027 | M3 | Erasure completeness sweep and fix | fix | P1 | 3 | ✅ | — | `test_erasure_sweep.py` | D-007,B-020 |
+| T-028 | M3 | Money precision, migration self-heal, docs drift, docs commands tests | test | P1 | 3 | ✅ | — | `test_money_precision.py`, `test_migrations_flags.py`, `test_docs_commands.py` | KR1.2,KR4.2 |
+| T-029 | M3 | Dependency audit report (pip-audit in isolated venv) | verify | P0 | 1 | ✅ | — | audit.json: starlette 0.38.6, cryptography 44.0.2, pypdf 6.19.0 have advisories | KR4.1,R-005 |
+| T-030 | M2 | MVP feature set built (66 roadmap rows; 17 done, rest with listed limits) | feat | P0 | — | ✅ | — | `docs/Feature_Status.md` | M2 |
+| T-031 | M6 | F-063 seasonality in forecast | feat | P3 | 8 | ⏸ | real data | needs ≥12 months of real payments | O1 |
+| T-032 | M6 | F-053 opt-in offline read | feat | P3 | 8 | ⏸ | privacy design | no PII cached unless buyer opts in | R-006 |
+| T-033 | M6 | F-040 real second connector | feat | P3 | 8 | ⏸ | real export | export from a real second tool replays green | D-012 |
+| T-034 | M5 | Pilot run: 3 businesses synced | external | P0 | 6 | ⬜ | T-013,T-015,T-018,T-019 | KR2.3 met; zero double sends in `reminder_events` | KR2.3,KR3.3 |
+| T-038 | M5 | Review pilot data checks, fix parser gaps found | fix | P0 | 6 | ⬜ | T-034 | each data-check kind seen in pilot has a fixture or a documented ordinary explanation | K1,KR2.1 |
+| T-035 | M5 | Enable production language gate after reviews | chore | P0 | 1 | ⬜ | T-014 | `language_review` ledger shows 100% of shown lines reviewed | KR5.2,R-008 |
+| T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
+| T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
+
+## Progress
+<!-- progress:start -->
+| M | done/total (parked excluded) | % | open dev hours |
+|---|---|---|---|
+| M0 | history (done, no tracked tasks) | 100% | 0 h open |
+| M1 | history (done, no tracked tasks) | 100% | 0 h open |
+| M2 | 2/2 | 100% | 0 h open |
+| M3 | 11/20 | 55% | 15 h open |
+| M4 | 0/7 | 0% | 6 h open |
+| M5 | 0/4 | 0% | 15 h open |
+| M6 | 0/0 | 0% | 0 h open |
+<!-- progress:end -->
+
+## Blockers
+T-013..T-019: owner/reviewer/partner inputs (see plan.md critical path). Owner's own Python still has the old packages: run `python3 -m pip install -r requirements-dev.txt` (or use a venv) or the docs-drift test fails there (openapi.json differs per FastAPI version).
+
+## Decisions pending (owner)
+Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot businesses.
+
+## Risk log
+Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20), R-002 (16), R-003 (16).
+
+## Changelog
+- 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
+- 2026-11-29: P-12 approved; upgrade verified in isolated venv: SQLite 882, PG 909/894/894; pip-audit on requirements-server.txt clean; lifespan fix (B-022); T-001, T-002 done; KR4.1 3→0.
+- 2026-11-28: session audits T-021..T-029 done; SQLite 879, PG 906/891/893 (LOG.md).
+
+## Next 5 actions
+1. T-003/T-004 CI workflows. 2. T-005 slow marker. 3. T-006 mutation run. 4. T-011 browser check at 375 px. 5. T-007/T-008 perf script and adaptive forecast.
