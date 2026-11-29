@@ -287,12 +287,28 @@ def render_privacy_page(token: str, seller: str, lang: str = "en", languages: tu
     q = f"?lang={L}"
     title = t(L, "priv_h")
     out = [lang_bar(token, L, languages).replace(f"/p/{e(token)}?lang=", f"/p/{e(token)}/privacy?lang="), f"<h1>{e(title)}</h1>"]
-    if notice in ("priv", "priv_withdraw"):
+    if notice in ("priv", "priv_withdraw", "priv_verified"):
         out.append(f'<div class="c ok" role="status">{e(t(L, "n_" + notice))}</div>')
     opts = "".join(f'<label style="display:block;margin:6px 0"><input type="radio" name="kind" value="{k}" required> {e(t(L, "priv_" + k))}</label>' for k in ("access", "correction", "erasure", "withdraw"))
     out.append(f'<div class="c"><p>{e(t(L, "priv_intro", seller=seller))}</p><form method="post" action="/p/{e(token)}/privacy{q}">{opts}'
                f'<label for="pn">{e(t(L, "priv_note"))}</label><input id="pn" name="note" maxlength="500"><button type="submit">{e(t(L, "priv_btn"))}</button></form>'
                f'<p class="s"><a href="/p/{e(token)}{q}">{e(t(L, "stmt_back"))}</a></p></div>')
+    return _shell(title, "".join(out) + _footer(PageData(token=token, today=date.today(), seller_name=seller, invoice_number="", invoice_date=date.today(), amount=0, outstanding=0,
+                                                         due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
+
+
+def render_privacy_verify_page(token: str, rid: str, last4: str, seller: str, lang: str = "en", languages: tuple = LANGS, error: bool = False) -> str:
+    """Asks the person who made a privacy request for the code sent to the buyer's phone on file (never shows the number, only its last four digits)."""
+    L = norm_lang(lang)
+    q = f"?lang={L}"
+    title = t(L, "priv_verify_h")
+    err = f'<div class="c" role="alert">{e(t(L, "priv_code_bad"))}</div>' if error else ""
+    out = [lang_bar(token, L, languages).replace(f"/p/{e(token)}?lang=", f"/p/{e(token)}/privacy?lang="), f"<h1>{e(title)}</h1>{err}",
+           f'<div class="c"><p>{e(t(L, "priv_verify_b", last4=last4))}</p><form method="post" action="/p/{e(token)}/privacy/verify{q}"><input type="hidden" name="rid" value="{e(rid, quote=True)}">'
+           f'<label for="pc">{e(t(L, "priv_code_label"))}</label><input id="pc" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>'
+           f'<button type="submit">{e(t(L, "priv_verify_btn"))}</button></form>'
+           f'<form method="post" action="/p/{e(token)}/privacy/verify{q}"><input type="hidden" name="rid" value="{e(rid, quote=True)}"><input type="hidden" name="resend" value="1"><button class="alt" type="submit">{e(t(L, "priv_resend_btn"))}</button></form>'
+           f'<p class="s"><a href="/p/{e(token)}/privacy{q}&done=priv">{e(t(L, "priv_skip"))}</a></p></div>']
     return _shell(title, "".join(out) + _footer(PageData(token=token, today=date.today(), seller_name=seller, invoice_number="", invoice_date=date.today(), amount=0, outstanding=0,
                                                          due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
 

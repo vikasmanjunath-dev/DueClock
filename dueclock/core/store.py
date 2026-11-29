@@ -113,6 +113,7 @@ TENANT_SCHEMA = [
 ]
 MIGRATIONS = [
     ("invoices", "unposted_paise", "INTEGER DEFAULT 0"),
+    ("privacy_requests", "verified_last4", "TEXT"), ("privacy_requests", "verified_at", "TEXT"),
     ("terms_offers", "verified_last4", "TEXT"), ("terms_offers", "verified_at", "TEXT"), ("buyers", "agreed_days", "INTEGER DEFAULT 0"), ("buyers", "agreement_from", "TEXT"), ("buyers", "language", "TEXT DEFAULT 'en'"), ("buyers", "opt_in_source", "TEXT"), ("buyers", "opted_out_at", "TEXT"),
     ("reminder_events", "provider_message_id", "TEXT"), ("reminder_events", "error", "TEXT"), ("reminder_events", "template", "TEXT"),
     ("reminder_events", "language", "TEXT"), ("reminder_events", "attempts", "INTEGER DEFAULT 0"),
@@ -1028,6 +1029,16 @@ class TenantStore:
         rid, at = uuid.uuid4().hex, now_iso()
         self.db.execute("INSERT INTO privacy_requests (id, tenant_id, buyer_id, kind, note, status, created_at, due_at) VALUES (?,?,?,?,?,'open',?,?)", (rid, self.tid, buyer_id, kind, (note or "")[:500], at, due_at(at)))
         return rid
+
+    def get_privacy_request(self, request_id: str) -> Optional[Dict[str, Any]]:
+        return self.db.one("SELECT * FROM privacy_requests WHERE tenant_id = ? AND id = ?", (self.tid, request_id))
+
+    def privacy_verify(self, request_id: str, last4: str) -> bool:
+        """Record that the person asking proved control of the buyer's phone on file (code confirmed). Only an open request, once."""
+        n = self.db.execute("UPDATE privacy_requests SET verified_last4 = ?, verified_at = ? WHERE tenant_id = ? AND id = ? AND status = 'open' AND verified_last4 IS NULL", (last4, now_iso(), self.tid, request_id))
+        if n:
+            self.audit("buyer", "privacy.verified", f"{request_id} phone ending {last4}")
+        return bool(n)
 
     def list_privacy_requests(self, status: Optional[str] = "open") -> List[Dict[str, Any]]:
         sql = "SELECT r.*, b.name AS buyer_name FROM privacy_requests r LEFT JOIN buyers b ON b.id = r.buyer_id WHERE r.tenant_id = ?"

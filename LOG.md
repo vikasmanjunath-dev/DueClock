@@ -44,3 +44,4 @@ Format: date | what | test result | commit
 2026-11-29 | Audit: suite run with -W default on upgraded stack: only finding = unclosed upload files (B-023) fixed; SQLite run below | see next line
 2026-11-29 | after B-023 fix: SQLite 887 passed (venv); PG unaffected (no DB code touched) | committed
 2026-11-29 | T-040 restore timing: 20x1000 -> 11.9 MB data, 3.0 MB archive, backup 0.3 s; 100x2000 -> 86.9 MB, 27.5 MB archive, backup 1.8 s, verify 0.2 s, restore 0.3 s (local SQLite, new stack). Data step is not the RTO risk; provisioning/DNS/steps are (T-016) | committed
+2026-11-29 | F-048 privacy requests: phone-code confirmation (privacy_requests.verified_last4/verified_at; /p/{token}/privacy/verify; owner page badge); F-049 stale metric snapshot cleanup | SQLite 891 passed; PG pass 1 918 passed (passes 2-3 running at commit; result to be appended) | committed

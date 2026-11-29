@@ -25,7 +25,7 @@ from .language_review import offered_languages
 from .upi import payref
 from .buyer_page import BIG as BUYER_BIG
 from .buyer_page import (DISPUTE_REASONS, MAX_PAGE_BYTES, PROMISE_MAX_DAYS, PageData, StatementData, StatementRow, render_invoice_page, render_notice_page,
-                         render_statement_page, render_privacy_page, render_terms_page, security_headers, statement_csv)
+                         render_statement_page, render_privacy_page, render_privacy_verify_page, render_terms_page, security_headers, statement_csv)
 from .clock import financial_year, financial_year_end
 from .coverage_doctor import diagnose
 from .evaluation import evaluate_row, facts_from_row
@@ -1728,7 +1728,7 @@ def create_core_app(
             return _not_valid(_lang(request))
         store, link, row = found
         sup = store.get_supplier()
-        return _html(render_privacy_page(token, (sup or {}).get("business_name") or "your supplier", _lang(request, row), offered_languages(), done if done in ("priv", "priv_withdraw") else ""))
+        return _html(render_privacy_page(token, (sup or {}).get("business_name") or "your supplier", _lang(request, row), offered_languages(), done if done in ("priv", "priv_withdraw", "priv_verified") else ""))
 
     @app.post("/p/{token}/privacy")
     async def buyer_privacy_post(token: str, request: Request):
@@ -1750,7 +1750,65 @@ def create_core_app(
         if kind == "withdraw":
             store.opt_out(row["buyer_id"], now_fn().isoformat(timespec="seconds"))
             store.close_privacy_request(rid, "done", "system", "consent withdrawn automatically; no further reminders")
+        if kind != "withdraw" and _otp_phone(row):
+            _send_privacy_code(store, row, rid)
+            return RedirectResponse(f"/p/{token}/privacy/verify?rid={rid}&lang={lang}", status_code=303)
         return RedirectResponse(f"/p/{token}/privacy?done={'priv_withdraw' if kind == 'withdraw' else 'priv'}&lang={lang}", status_code=303)
+
+    def _send_privacy_code(store: TenantStore, row: Dict[str, Any], rid: str) -> bool:
+        """One-time code to the buyer's phone on file for a privacy request (same limits as the terms code: 1/min, 3/hour, 5 tries, 10 minutes)."""
+        phone = _otp_phone(row)
+        if phone is None:
+            return False
+        code, _why = store.otp_issue("privacy:" + rid, phone[-4:], now_fn())
+        if code is None:
+            return False
+        sup = (store.get_supplier() or {}).get("business_name") or "your supplier"
+        text = f"{code} is your code to confirm your data request to {sup}. It works for 10 minutes. Do not share it."
+        try:
+            if "sms" in engine.channel_senders:
+                ok = engine.channel_senders["sms"].send_text(to=phone, text=text, template_key="privacy_code").ok
+            else:
+                ok = engine.sender.send_template(to=phone, template="dueclock_code", language="en", body_vars=[code], button_suffix=None).ok
+        except Exception:                                                          # noqa: BLE001 - a provider failure must not show as a server error page
+            ok = False
+        store.audit("buyer", "privacy.code_sent" if ok else "privacy.code_failed", f"{rid} phone ending {phone[-4:]}")
+        return ok
+
+    @app.get("/p/{token}/privacy/verify", response_class=HTMLResponse)
+    def buyer_privacy_verify(token: str, request: Request, rid: str = "", err: str = "") -> HTMLResponse:
+        found = _public_ctx(token)
+        if found is None:
+            return _not_valid(_lang(request))
+        store, link, row = found
+        lang, req, phone = _lang(request, row), store.get_privacy_request(rid), _otp_phone(row)
+        if req is None or req["buyer_id"] != row["buyer_id"] or req["status"] != "open" or req.get("verified_last4") or phone is None:
+            return RedirectResponse(f"/p/{token}/privacy?lang={lang}", status_code=303)
+        return _html(render_privacy_verify_page(token, rid, phone[-4:], (store.get_supplier() or {}).get("business_name") or "your supplier", lang, offered_languages(), error=err == "1"))
+
+    @app.post("/p/{token}/privacy/verify")
+    async def buyer_privacy_verify_post(token: str, request: Request):
+        found = _public_ctx(token)
+        if found is None:
+            return _not_valid(_lang(request))
+        store, link, row = found
+        lang = _lang(request, row)
+        if _limited(store, link["id"]):
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+        form = await _form(request)
+        rid = form.get("rid", "")
+        req, phone = store.get_privacy_request(rid), _otp_phone(row)
+        if req is None or req["buyer_id"] != row["buyer_id"] or req["status"] != "open" or phone is None:
+            return RedirectResponse(f"/p/{token}/privacy?lang={lang}", status_code=303)
+        store.add_event(row["id"], link["id"], "recon", {"note": "privacy code step"}, at=now_fn().isoformat(timespec="seconds"))
+        if form.get("resend"):
+            _send_privacy_code(store, row, rid)
+            return RedirectResponse(f"/p/{token}/privacy/verify?rid={rid}&lang={lang}", status_code=303)
+        last4 = store.otp_check("privacy:" + rid, "".join(ch for ch in form.get("code", "") if ch.isdigit())[:6], now_fn())
+        if last4 is None:
+            return RedirectResponse(f"/p/{token}/privacy/verify?rid={rid}&err=1&lang={lang}", status_code=303)
+        store.privacy_verify(rid, last4)
+        return RedirectResponse(f"/p/{token}/privacy?done=priv_verified&lang={lang}", status_code=303)
 
     def _fingerprints(store: TenantStore, request: Request) -> tuple:
         ip = request.client.host if request.client else ""

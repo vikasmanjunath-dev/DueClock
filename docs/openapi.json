@@ -2930,6 +2930,100 @@
     "summary": "Buyer Privacy Post"
    }
   },
+  "/p/{token}/privacy/verify": {
+   "get": {
+    "operationId": "buyer_privacy_verify_p__token__privacy_verify_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "rid",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Rid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "err",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Err",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Buyer Privacy Verify"
+   },
+   "post": {
+    "operationId": "buyer_privacy_verify_post_p__token__privacy_verify_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Buyer Privacy Verify Post"
+   }
+  },
   "/p/{token}/promise": {
    "post": {
     "operationId": "buyer_promise_p__token__promise_post",

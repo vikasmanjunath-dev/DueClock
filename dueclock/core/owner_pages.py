@@ -587,7 +587,7 @@ def privacy_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
     rows = ""
     for r in d["open"]:
         late = r["due_at"][:10] < _d.today().isoformat()
-        rows += (f'<tr><td><b>{e(r["kind"])}</b> from {e(r["buyer_name"] or "")}<br><span class="muted">{e(r["created_at"][:10])}; answer by {e(r["due_at"][:10])}{" (OVERDUE)" if late else ""}{(" · " + e(r["note"])) if r.get("note") else ""}</span></td><td>'
+        rows += (f'<tr><td><b>{e(r["kind"])}</b> from {e(r["buyer_name"] or "")}<br><span class="muted">{e(r["created_at"][:10])}; answer by {e(r["due_at"][:10])}{" (OVERDUE)" if late else ""}{(" · " + e(r["note"])) if r.get("note") else ""}</span><br><span class="muted">{("Confirmed by a code sent to the buyer's phone ending " + e(r["verified_last4"])) if r.get("verified_last4") else "Not confirmed by phone code: check who is asking before releasing or erasing data."}</span></td><td>'
                  f'<a href="/app/privacy/{e(r["id"])}/export">Download their data</a>'
                  + (f'<form method="post" action="/app/privacy/{e(r["id"])}/erase" class="row">{_csrf(csrf)}<button type="submit">Erase personal details</button></form>' if r["kind"] == "erasure" else "")
                  + f'<form method="post" action="/app/privacy/{e(r["id"])}/close" class="row">{_csrf(csrf)}<input name="outcome" placeholder="what you did, or why you cannot"> '
