@@ -151,7 +151,7 @@ D-010 scoring (weight × score/5; scores are judgement [A]):
 | A-009 | UPI deep link works without a payment gateway | real-phone test (T-017) |
 
 ## Open questions
-Q-001 SMS provider and any registration it needs — owner. Q-002 Should accepted agreements and buyer-sent files be erasable after the limitation period (D-007)? — owner+reviewer. Q-003 Pilot businesses and dates — owner.
+Q-001 SMS provider and any registration it needs — owner. Q-002 Should accepted agreements and buyer-sent files be erasable after the limitation period (D-007)? — owner+reviewer. Q-003 Pilot businesses and dates — owner. Q-004 Push the branch and open a PR to `main`? — owner.
 
 ## Glossary
 MSMED Act ss.15–16: credit-period and interest limits; s.43B(h): income-tax year-end rule; ruling: reviewer decision parameter; claim: unique DB row taken before an action; lease: single-scheduler lock; IST: Indian calendar day.

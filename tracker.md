@@ -9,7 +9,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-003 | M3 | `.github/workflows/audit.yml`: weekly + PR `pip-audit -r requirements-server.txt` | ci | P1 | 1 | ✅ | T-001 | `python3 -c "import yaml;yaml.safe_load(open('.github/workflows/audit.yml'))"` ok; same command exits 0 locally | KR4.1,R-005 |
 | T-004 | M3 | `.github/workflows/tests.yml`: SQLite + 3 PG passes, `scan_secrets`, `check_os_files` | ci | P1 | 2 | ✅ | — | YAML parses; commands mirror `scripts/test_postgres.sh` (not yet run on GitHub) | KR4.2,R-009 |
 | T-005 | M3 | Measure test durations to decide on a slow marker | verify | P2 | 1 | ✅ | — | `pytest --durations=10`: slowest test 5.7 s, suite 106 s plugged in → no marker needed (LOG.md) | R-009 |
-| T-006 | M3 | Mutation run after this session's changes, plugged in: `python3 scripts/mutate_clock.py` | test | P1 | 1 | ⬜ | — | exit 0, 30/30 killed | KR1.2,R-001 |
+| T-006 | M3 | Mutation run after this session's changes, plugged in: `python3 scripts/mutate_clock.py` | test | P1 | 1 | ✅ | — | exit 0, 30/30 killed [F 2026-11-29, upgraded stack] | KR1.2,R-001 |
 | T-007 | M3 | Commit perf probe as `scripts/perf_check.py N` (page timings at N invoices) | chore | P2 | 1 | ✅ | — | `python3 scripts/perf_check.py 2000` prints 7 timings | G5,R-011 |
 | T-008 | M3 | Adaptive forecast runs in `forecast.py`: runs=clamp(400000//items,100,400), seeded | feat | P2 | 3 | ✅ | T-007 | `perf_check.py 5000`: insights ≤1.0 s; `pytest tests -k forecast` green | G5,R-011 |
 | T-009 | M3 | Gauges `dueclock_webhook_pending`, `dueclock_reminders_failed_24h` + alert `WebhookBacklog` in `metrics.py`; `make_docs.py` | feat | P2 | 3 | ✅ | — | `test_observability.py` fire/clear case passes; alerts.yml regenerated, drift test green | KR3.3,M3 |
@@ -50,7 +50,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 19/20 | 95% | 1 h open |
+| M3 | 20/20 | 100% | 0 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
@@ -60,16 +60,17 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 T-013..T-019: owner/reviewer/partner inputs (see plan.md critical path). Owner's own Python still has the old packages: run `python3 -m pip install -r requirements-dev.txt` (or use a venv) or the docs-drift test fails there (openapi.json differs per FastAPI version).
 
 ## Decisions pending (owner)
-Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot businesses.
+Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot businesses · Q-004 push `build/autonomous-loop` and open a PR to `main` (remote `origin` exists; nothing pushed without your yes).
 
 ## Risk log
 Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20), R-002 (16), R-003 (16).
 
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
+- 2026-11-29: T-006 mutation 30/30 killed; M3 complete (all tasks ✅).
 - 2026-11-29: T-003..T-005, T-007..T-011 done (CI workflows, perf script, adaptive forecast 1.9→0.75 s, queue alerts, dead-webhook retention, browser check at 375 px). SQLite/PG results in LOG.md.
 - 2026-11-29: P-12 approved; upgrade verified in isolated venv: SQLite 882, PG 909/894/894; pip-audit on requirements-server.txt clean; lifespan fix (B-022); T-001, T-002 done; KR4.1 3→0.
 - 2026-11-28: session audits T-021..T-029 done; SQLite 879, PG 906/891/893 (LOG.md).
 
 ## Next 5 actions
-1. T-006 mutation run (plugged in). 2. Open M3 PR to `main` once T-006 passes. 3. Owner: Q-001..Q-003, T-016 account. 4. T-036 uptime monitor config after T-016. 5. Re-run perf at 20,000 invoices to find the next limit.
+1. M3 exit review (all M3 tasks done) → Q-004 push/PR decision. 2. Owner inputs Q-001..Q-003. 3. T-016 hosting account (owner). 4. T-036 uptime monitor config after T-016. 5. Re-run perf at 20,000 invoices to find the next limit.
