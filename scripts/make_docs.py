@@ -53,6 +53,8 @@ def api_reference():
     out += ["## Owner screen (browser, cookie session + CSRF; not for integrations)", "", "| Method | Path |", "|---|---|", *[f"| `{m}` | `{p}` |" for m, p in owner if m != "HEAD"], ""]
     import json as _json
     open(os.path.join(DOCS, "openapi.json"), "w", encoding="utf-8").write(_json.dumps(spec, indent=1, sort_keys=True))
+    import fastapi as _fa
+    open(os.path.join(DOCS, "openapi.version"), "w", encoding="utf-8").write(_fa.__version__ + "\n")        # the schema text varies with the FastAPI release that produced it
     open(os.path.join(DOCS, "API_Reference.md"), "w", encoding="utf-8").write("\n".join(out))
     return len(spec["paths"])
 

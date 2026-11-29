@@ -32,3 +32,13 @@ groups:
         for: 5m
         labels: {severity: page}
         annotations: {summary: "The last restore rehearsal failed"}
+      - alert: WebhookBacklog
+        expr: dueclock_webhook_pending > 50
+        for: 15m
+        labels: {severity: ticket}
+        annotations: {summary: "Webhook deliveries are piling up"}
+      - alert: ReminderSendsFailing
+        expr: dueclock_reminders_failed_24h > 25
+        for: 15m
+        labels: {severity: page}
+        annotations: {summary: "Many reminders failed to send in 24 hours"}

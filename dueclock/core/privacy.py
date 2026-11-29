@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 REQUEST_KINDS = ("access", "correction", "erasure", "withdraw")
 RESPONSE_DAYS = 30
 PURPOSES = {"payment_reminders": "Contact you about unpaid invoices"}
-RETENTION_DAYS = {"buyer_page_views": 365, "delivered_webhooks": 30, "dismissed_data_checks": 365}
+RETENTION_DAYS = {"buyer_page_views": 365, "delivered_webhooks": 30, "dead_webhooks": 90, "dismissed_data_checks": 365}
 KEPT_ON_ERASURE = ("invoice numbers, dates and amounts, the buyer's GSTIN, payment and bank-match records, evidence files (including files the buyer sent), accepted payment-terms agreements "
                    "(their exact text, the typed name and the phone ending that confirmed them) and the audit log: "
                    "accounting records and proof for the limitation period outrank an erasure request")
@@ -63,6 +63,7 @@ def run_retention(store, now: Optional[datetime] = None) -> Dict[str, int]:
     out = {
         "buyer_page_views": store.db.execute("DELETE FROM buyer_events WHERE tenant_id = ? AND kind = 'view' AND at < ?", (store.tid, cut(RETENTION_DAYS["buyer_page_views"]))),
         "delivered_webhooks": store.db.execute("DELETE FROM webhook_outbox WHERE tenant_id = ? AND status = 'sent' AND delivered_at < ?", (store.tid, cut(RETENTION_DAYS["delivered_webhooks"]))),
+        "dead_webhooks": store.db.execute("DELETE FROM webhook_outbox WHERE tenant_id = ? AND status = 'dead' AND created_at < ?", (store.tid, cut(RETENTION_DAYS["dead_webhooks"]))),
         "dismissed_data_checks": store.db.execute("DELETE FROM anomalies WHERE tenant_id = ? AND status = 'dismissed' AND dismissed_at < ?", (store.tid, cut(RETENTION_DAYS["dismissed_data_checks"]))),
     }
     if any(out.values()):

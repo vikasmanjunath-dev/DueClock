@@ -24,8 +24,17 @@ def _q(vals: List[float], q: float) -> float:
     return vals[min(len(vals) - 1, int(q * len(vals)))]
 
 
-def forecast(items: Sequence[Dict[str, Any]], model: P.Model, as_of: date, weeks: int = WEEKS, runs: int = RUNS) -> Dict[str, Any]:
-    """items: outstanding, due_date (date), overdue_days, buyer_id, promised_date (date or None)."""
+MIN_RUNS, WORK_BUDGET = 100, 400_000
+
+
+def adaptive_runs(n_items: int) -> int:
+    """400 simulated runs for ordinary books; fewer for very large ones so the page stays quick (work = invoices x runs <= 400,000, never below 100 runs)."""
+    return max(MIN_RUNS, min(RUNS, WORK_BUDGET // max(1, n_items)))
+
+
+def forecast(items: Sequence[Dict[str, Any]], model: P.Model, as_of: date, weeks: int = WEEKS, runs: Optional[int] = None) -> Dict[str, Any]:
+    """items: outstanding, due_date (date), overdue_days, buyer_id, promised_date (date or None). ``runs`` defaults to ``adaptive_runs(len(items))``."""
+    runs = runs or adaptive_runs(len(items))
     seed = int(hashlib.sha256(f"{as_of}|{len(items)}|{sum(i['outstanding'] for i in items):.2f}".encode()).hexdigest()[:12], 16)
     rng = random.Random(seed)
     totals = [[0.0] * weeks for _ in range(runs)]

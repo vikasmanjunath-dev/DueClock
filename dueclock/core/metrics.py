@@ -17,6 +17,8 @@ HELP = {
     "dueclock_scheduler_last_run_timestamp": ("gauge", "Unix time of the last scheduler run."),
     "dueclock_scheduler_interval_seconds": ("gauge", "Configured scheduler interval."),
     "dueclock_webhook_failures_total": ("counter", "Webhook deliveries that failed."),
+    "dueclock_webhook_pending": ("gauge", "Webhook deliveries still waiting after an hour, all customers."),
+    "dueclock_reminders_failed_24h": ("gauge", "Reminders that failed to send in the last 24 hours, all customers."),
 }
 Key = Tuple[str, Tuple[Tuple[str, str], ...]]
 
@@ -168,7 +170,7 @@ def aggregate(own: "Registry", folder: str, role: str, pid: int, now: Optional[f
 REGISTRY = Registry()
 
 # ---- SLOs: what "healthy" means, in one place (alert_rules_yaml renders the same numbers for Prometheus)
-SLO = {"availability_min_requests": 20, "max_5xx_ratio": 0.01, "p95_seconds": 1.0, "scheduler_stale_factor": 3.0, "max_reminder_error_ratio": 0.2, "backup_stale_factor": 2.0}
+SLO = {"availability_min_requests": 20, "max_5xx_ratio": 0.01, "p95_seconds": 1.0, "scheduler_stale_factor": 3.0, "max_reminder_error_ratio": 0.2, "backup_stale_factor": 2.0, "max_webhook_backlog": 50, "max_failed_reminders_24h": 25}
 
 
 def evaluate(reg: Registry, now: float) -> List[Dict[str, str]]:
@@ -192,6 +194,10 @@ def evaluate(reg: Registry, now: float) -> List[Dict[str, str]]:
         alerts.append({"name": "BackupStale", "severity": "page", "detail": "no successful encrypted backup" + (f" for {int((now - blast) // 3600)} hours" if blast else " yet") + f" (interval {int(bevery // 3600)} h)"})
     if reg.gauge("dueclock_backup_drill_ok") == 0:
         alerts.append({"name": "RestoreDrillFailing", "severity": "page", "detail": "the last restore rehearsal failed: the newest backup could not be restored and checked"})
+    if (reg.gauge("dueclock_webhook_pending") or 0) > SLO["max_webhook_backlog"]:
+        alerts.append({"name": "WebhookBacklog", "severity": "ticket", "detail": f"more than {SLO['max_webhook_backlog']} webhook deliveries have waited over an hour"})
+    if (reg.gauge("dueclock_reminders_failed_24h") or 0) > SLO["max_failed_reminders_24h"]:
+        alerts.append({"name": "ReminderSendsFailing", "severity": "page", "detail": f"more than {SLO['max_failed_reminders_24h']} reminders failed to send in 24 hours (provider or credentials?)"})
     return alerts
 
 
@@ -231,4 +237,14 @@ groups:
         for: 5m
         labels: {{severity: page}}
         annotations: {{summary: "The last restore rehearsal failed"}}
+      - alert: WebhookBacklog
+        expr: dueclock_webhook_pending > {SLO['max_webhook_backlog']}
+        for: 15m
+        labels: {{severity: ticket}}
+        annotations: {{summary: "Webhook deliveries are piling up"}}
+      - alert: ReminderSendsFailing
+        expr: dueclock_reminders_failed_24h > {SLO['max_failed_reminders_24h']}
+        for: 15m
+        labels: {{severity: page}}
+        annotations: {{summary: "Many reminders failed to send in 24 hours"}}
 """

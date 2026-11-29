@@ -108,9 +108,9 @@ def test_retention_deletes_only_old_technical_data(tmp_path):
     e.store.add_anomaly(iid, "DATE_CHANGED", "x", "r1"); e.store.dismiss_anomaly(e.store.list_anomalies()[0]["id"], "o")
     e.store.db.execute("UPDATE anomalies SET dismissed_at = ? WHERE tenant_id = ?", (old, e.store.tid))
     out = PV.run_retention(e.store)
-    assert out == {"buyer_page_views": 1, "delivered_webhooks": 0, "dismissed_data_checks": 1}
+    assert out == {"buyer_page_views": 1, "delivered_webhooks": 0, "dead_webhooks": 0, "dismissed_data_checks": 1}
     kinds = sorted(x["kind"] for x in e.store.events_for_invoice(iid))
-    assert kinds == ["promise", "view"] and PV.run_retention(e.store) == {"buyer_page_views": 0, "delivered_webhooks": 0, "dismissed_data_checks": 0}
+    assert kinds == ["promise", "view"] and PV.run_retention(e.store) == {"buyer_page_views": 0, "delivered_webhooks": 0, "dead_webhooks": 0, "dismissed_data_checks": 0}
 
 
 def test_breach_report_and_containment(tmp_path):
@@ -152,3 +152,17 @@ def test_owner_can_download_the_register(tmp_path):
 def test_one_formula_guard_covers_every_dangerous_start():
     from dueclock.core.csvsafe import cell
     assert [cell(x) for x in ("=1+1", "+1", "-2", "@SUM", "\tx", "\rx", "plain", "", 5, None, 1.5)] == ["'=1+1", "'+1", "'-2", "'@SUM", "'\tx", "'\rx", "plain", "", 5, None, 1.5]
+
+
+def test_retention_removes_dead_webhook_rows_after_ninety_days_only(tmp_path):
+    e = Env(tmp_path)
+    e.store.add_webhook_endpoint("https://hooks.example.com/dc", ["*"])
+    for _ in range(4):
+        e.store.emit("webhook.test", {})
+    rows = e.store.db.query("SELECT id FROM webhook_outbox WHERE tenant_id = ? ORDER BY id", (e.store.tid,))
+    old, recent = (datetime.now(timezone.utc) - timedelta(days=100)).isoformat(timespec="seconds"), (datetime.now(timezone.utc) - timedelta(days=10)).isoformat(timespec="seconds")
+    for (r, status, at) in zip(rows, ("dead", "dead", "pending", "sent"), (old, recent, old, old)):
+        e.store.db.execute("UPDATE webhook_outbox SET status = ?, created_at = ? WHERE id = ? AND tenant_id = ?", (status, at, r["id"], e.store.tid))
+    assert PV.run_retention(e.store)["dead_webhooks"] == 1
+    left = sorted(r["status"] for r in e.store.db.query("SELECT status FROM webhook_outbox WHERE tenant_id = ?", (e.store.tid,)))
+    assert left == ["dead", "pending", "sent"]                                  # the old dead one went; recent dead, old pending and old sent (not yet 30 d rule here) stay
