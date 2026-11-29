@@ -381,7 +381,8 @@ def settings_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     else:
         prev = '<p class="muted">Nothing is due to send right now (it depends on the time of day, consent and each invoice\'s schedule).</p>'
     sy = "".join(f'<tr><td>{e((s_["finished_at"] or "")[:16].replace("T", " "))}</td><td>{e(s_["status"])}</td><td class="n">{s_["records_received"]}</td><td class="n">{s_["errors"]}</td><td>{e(s_["connector_version"] or "")}</td><td>{e(s_["tally_version"] or "")}</td></tr>' for s_ in d["syncs"])
-    dg = (f'<div class="c"><h2>Daily digest</h2><p class="muted">One email a day, after 8 in the morning, to the business email in your profile: what is overdue and who to chase first. '
+    dg = ('<div class="c"><h2>Buyer contacts</h2><p class="muted">Many Tally companies have no buyer mobile numbers. <a href="/app/contacts">Paste a CSV of names, mobiles and emails</a> to fill them in (preview first).</p></div>'
+          f'<div class="c"><h2>Daily digest</h2><p class="muted">One email a day, after 8 in the morning, to the business email in your profile: what is overdue and who to chase first. '
           f'<a href="/app/receivables.csv">Download receivables as a spreadsheet (CSV)</a>.</p><form method="post" action="/app/settings/digest" class="row">{_csrf(csrf)}'
           f'<input type="hidden" name="on" value="{"no" if d.get("digest") else "yes"}"><span>The digest is <b>{"on" if d.get("digest") else "off"}</b>.</span><button class="alt" type="submit">{"Turn off" if d.get("digest") else "Turn on"}</button></form>'
           f'<form method="post" action="/app/settings/digest" class="row">{_csrf(csrf)}<input type="hidden" name="which" value="weekly"><input type="hidden" name="on" value="{"no" if d.get("weekly") else "yes"}">'
@@ -566,6 +567,27 @@ def users_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: 
             f'<div><label for="gr">Role</label><select id="gr" name="role">{"".join(f"<option>{r}</option>" for r in d.get("grant_roles", ()))}</select></div><button type="submit">Give access</button></div></form></div>'
             f'<p class="muted"><a href="/app/audit.csv">Download the audit log (CSV)</a></p>')
     return layout("Team", body, active="usr", csrf=csrf, seller=seller, flash=flash, err=err)
+
+
+def contacts_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
+    """Bulk mobile numbers and emails for buyers from a pasted CSV; preview first, nothing changes until Apply. Never opts a buyer in."""
+    p = d.get("plan")
+    res = ""
+    if p and p["error"]:
+        res = f'<div class="c" role="alert"><p>{e(p["error"])}</p></div>'
+    elif p:
+        c = p["counts"]
+        head = ", ".join(f"{n} {k}" for k, n in sorted(c.items())) or "nothing to do"
+        done = f'<p class="flash" role="status"><b>Applied: {d["updated"]} buyer(s) updated.</b></p>' if d.get("updated") is not None else ""
+        rows = "".join(f'<tr><td>{r["row"]}</td><td>{e(r["name"])}</td><td>{e(r["status"])}</td><td class="muted">{e(r["reason"] or ", ".join(f"{k} will change" for k in r["changes"]))}</td></tr>' for r in p["rows"][:500])
+        res = (f'<div class="c">{done}<h2>Preview</h2><p class="muted">{e(head)}.{" Only the first 2,000 rows were read." if p.get("truncated") else ""}</p>'
+               f'<table><tr><th>Row</th><th>Buyer</th><th>Result</th><th>Note</th></tr>{rows}</table></div>')
+    body = (f'<h1>Buyer contacts</h1><p class="muted">Paste a CSV with a buyer column and a mobile or email column (first row = headings). Names must match the buyers DueClock already has. '
+            f'Numbers and emails already on file stay unless you tick overwrite. This does not give anyone consent to be messaged: record that separately on each buyer.</p>'
+            f'<div class="c"><form method="post" action="/app/contacts">{_csrf(csrf)}<label for="ct">CSV</label><textarea id="ct" name="text" rows="8" required>{e(d.get("text", ""))}</textarea>'
+            f'<label><input type="checkbox" name="overwrite" value="yes"{" checked" if d.get("overwrite") else ""}> Replace numbers and emails already on file</label>'
+            f'<div class="row"><button type="submit" name="action" value="preview" class="alt">Preview</button><button type="submit" name="action" value="apply">Apply the changes shown</button></div></form></div>{res}')
+    return layout("Buyer contacts", body, active="set", csrf=csrf, seller=seller, flash=flash, err=err)
 
 
 def approvals_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:

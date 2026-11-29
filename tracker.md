@@ -45,6 +45,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-041 | M3 | Phone-code confirmation for privacy requests (F-048): code to the buyer's phone on file, owner sees confirmed/not confirmed | feat | P1 | 4 | ✅ | — | `test_privacy.py` (2 tests), `test_accessibility_new.py` (3 languages); PG 918 pass 1 | R-006,KR4.3 |
 | T-042 | M3 | Delete metric snapshot files of processes silent >25 h (F-049) | feat | P3 | 1 | ✅ | — | `test_observability.py::test_publishing_removes_snapshot_files_of_long_dead_processes` | KR3.1 |
 | T-043 | M3 | Hindi, Hinglish and Devanagari phrasings for Ask (F-037) mapped to existing intents | feat | P2 | 2 | ✅ | — | `test_questions.py::test_hindi_and_hinglish_phrasings_reach_the_same_intents` (12 phrasings + unknown stays unknown) | KR5.2,M3 |
+| T-044 | M3 | Bulk buyer contacts from CSV (API `POST /v1/buyers/contacts/import`, owner page `/app/contacts`): preview, overwrite opt-in, ambiguity never guessed, no consent given | feat | P1 | 4 | ✅ | — | `test_contacts_import.py` (3), `test_accessibility_new.py`, authz sweep and fuzz cover the new routes | KR2.3,A-001 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -55,7 +56,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 25/25 | 100% | 0 h open |
+| M3 | 26/26 | 100% | 0 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
@@ -72,6 +73,7 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
+- 2026-11-29: T-044 owners can load buyer mobiles/emails from a CSV (Tally often has none): preview then apply, audited.
 - 2026-11-29: T-043 Ask understands common Hindi/Hinglish phrasings (wording unreviewed, answers English).
 - 2026-11-29: T-041 privacy requests confirmed by phone code; T-042 stale metric files removed. Hindi/Kannada lines for the code page are unreviewed drafts (T-014).
 - 2026-11-29: T-040 restore timing measured (data step ≈ seconds; host-level RTO remains T-016).

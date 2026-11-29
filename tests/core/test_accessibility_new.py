@@ -45,3 +45,15 @@ def test_privacy_code_page_passes_the_automated_checks_in_every_language(tmp_pat
     for lang in ("en", "hi", "kn"):
         page = e.c.get(loc.split("&lang=")[0] + f"&lang={lang}").text
         assert 'name="code"' in page and a11y.check_html(page) == [], (lang, a11y.check_html(page))
+
+
+def test_buyer_contacts_page_with_a_preview_passes_the_automated_checks(tmp_path):
+    from tests.core.test_contacts_import import CSV, env_with_buyers
+    from urllib.parse import quote
+    e = env_with_buyers(tmp_path)
+    e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)
+    import re
+    csrf = re.search(r'name="csrf" value="([0-9a-f]+)"', e.c.get("/app/contacts").text).group(1)
+    assert a11y.check_html(e.c.get("/app/contacts").text) == []
+    prev = e.c.post("/app/contacts", content=f"csrf={csrf}&action=preview&text={quote(CSV)}", headers=FORM).text
+    assert "Preview" in prev and a11y.check_html(prev) == [], a11y.check_html(prev)

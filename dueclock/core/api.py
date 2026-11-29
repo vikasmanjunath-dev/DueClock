@@ -18,7 +18,7 @@ from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .i18n import norm_lang, t as _tr
 from .language_review import offered_languages
@@ -108,6 +108,12 @@ class ImpactIn(BaseModel):
 class AgreementIn(BaseModel):
     has_written_agreement: bool
     agreed_days: Optional[int] = None
+
+
+class ContactsImportIn(BaseModel):
+    text: str = Field(max_length=500_000)                         # CSV: buyer name, mobile, email
+    apply: bool = False                                            # false = preview only
+    overwrite: bool = False                                        # replace numbers and emails already on file
 
 
 class DisputeResolveIn(BaseModel):
@@ -1366,6 +1372,17 @@ def create_core_app(
         if not store.opt_out(buyer_id, now_fn().isoformat(timespec="seconds")):
             raise HTTPException(status_code=404, detail="buyer not found")
         return {"buyer_id": buyer_id, "opted_in": False}
+
+    @app.post("/v1/buyers/contacts/import")
+    def import_contacts(body: ContactsImportIn, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+        """Match a CSV of buyer names with mobile numbers and emails to known buyers. Preview by default; apply only with ``apply: true``. Never opts anyone in to reminders."""
+        from . import contacts_import as CI
+        p = CI.plan(body.text, store.list_buyer_contacts(), body.overwrite)
+        if p["error"]:
+            raise HTTPException(status_code=422, detail=p["error"])
+        updated = CI.apply(store, p, "api") if body.apply else 0
+        return {"applied": body.apply, "updated": updated, "counts": p["counts"], "truncated": p.get("truncated", False),
+                "rows": [{k: r[k] for k in ("row", "name", "status", "reason", "changes")} for r in p["rows"]]}
 
     @app.put("/v1/buyers/{buyer_id}/contact")
     def set_contact(buyer_id: str, body: ContactIn, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
