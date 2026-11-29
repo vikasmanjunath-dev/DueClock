@@ -122,3 +122,13 @@ def test_follow_up_questions_are_rewritten_into_full_questions_and_shown(env):
     env.c.post("/app/login", content="key=" + env.h["X-API-Key"], headers={"content-type": "application/x-www-form-urlencoded"})
     page = env.c.get("/app/ask", params={"q": "what about Orbit", "prev": "Who owes me over 45 days?"}).text
     assert "Read as: How much does Orbit Parts owe?" in page and 'name="prev" value="How much does Orbit Parts owe?"' in page
+
+
+def test_hindi_and_hinglish_phrasings_reach_the_same_intents(env):
+    cases = {"kitna baaki hai": "total_outstanding", "बकाया कितना है": "total_outstanding", "overdue kitna hai": "total_overdue", "कितना लेट": "total_overdue",
+             "sabse zyada kiska baaki hai": "top_buyers", "सबसे ज्यादा": "top_buyers", "byaj kitna laga": "interest", "ब्याज": "interest", "vivad wale bill": "disputed",
+             "kis kis ne wada kiya": "promised", "kaun kaun dega": "who_owes", "45 din se zyada late": "overdue_over"}
+    for text, intent in cases.items():
+        assert ask(env, text)["intent"] == intent, (text, ask(env, text)["intent"])
+    assert nums(ask(env, "45 din se zyada late")) == nums(ask(env, "Who owes me over 45 days?"))                   # same rows as the English question
+    assert ask(env, "kuch bhi random")["intent"] == "unknown"                                                       # no guessing

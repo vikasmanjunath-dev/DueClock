@@ -64,9 +64,29 @@ def answer(question: str, items: List[Dict[str, Any]], previous: Optional[str] =
     return first
 
 
+_HINGLISH = (
+    (r"(\d+)\s*(din|दिन)\s*(se|से)\s*(zyada|jyada|ज्यादा|अधिक)\s*(late|overdue|देर|लेट)?", r"who owes me over \1 days"),
+    (r"kitna\s+(baaki|bakaya|bakaaya|pending)|(baaki|bakaya|bakaaya)\s+kitna|कुल बकाया|कितना बकाया|बकाया कितना|कितना बाकी|बाकी कितना", "how much is outstanding"),
+    (r"(late|overdue|der)\s+kitna|kitna\s+(late|overdue)|कितना\s*(देर|लेट|ओवरडू)", "how much is overdue"),
+    (r"sabse\s+(zyada|jyada|bada)|सबसे\s*(ज्यादा|ज़्यादा|बड़ा)", "top 5 buyers by outstanding"),
+    (r"\bbyaj\b|ब्याज|ब्याज कितना", "how much interest has accrued"),
+    (r"vivad|विवाद|dispute\s*wale", "which invoices are disputed"),
+    (r"\bwada\b|\bvaada\b|वादा|promise\s+kiya", "who promised to pay"),
+    (r"kaun\s+kaun|kis\s+kis\s+ne|कौन\s+कौन|किस\s+किस\s+ने", "who owes me"),
+)
+
+
+def _hinglish(q: str) -> str:
+    """Common Hindi, Hinglish and Devanagari phrasings rewritten to the English phrase the intents already understand. Unreviewed draft wording; answers stay in English."""
+    for rx, rep in _HINGLISH:
+        if re.search(rx, q):
+            return re.sub(rx, rep, q, count=1) if "\\1" in rep else rep
+    return q
+
+
 def _answer(question: str, items: List[Dict[str, Any]]) -> Dict[str, Any]:
     """items: one dict per invoice with outstanding > 0 (id, number, buyer, outstanding, overdue_days, days_remaining, interest, covered, status, promised)."""
-    q = " ".join((question or "").lower().split())[:300]
+    q = _hinglish(" ".join((question or "").lower().split())[:300])
     open_ = [i for i in items if i["outstanding"] > 0]
     od = [i for i in open_ if i["overdue_days"] > 0]
 
