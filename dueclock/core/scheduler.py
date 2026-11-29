@@ -30,7 +30,7 @@ class ReminderScheduler:
         self.workers = max(1, int(os.environ.get("DUECLOCK_SCHEDULER_WORKERS", "4")))
 
     def _run_tenant(self, t: Dict[str, Any]) -> Dict[str, int]:
-        out = {"sent": 0, "failed": 0, "errors": 0}
+        out = {"sent": 0, "failed": 0, "errors": 0, "webhook_stuck": 0, "failed_24h": 0}
         try:
             store = self.control.store_for(self.control.context_by_id(t["id"]))
             res = self.engine.run(store)
@@ -39,6 +39,13 @@ class ReminderScheduler:
                 deliver_due(store)
             except Exception:                                              # noqa: BLE001 - a webhook problem must not count as a reminder failure
                 log.exception(f"webhook delivery failed for tenant {t['id']}")
+            try:
+                from datetime import timedelta
+                now_utc = datetime.now(timezone.utc)
+                out["webhook_stuck"] = store.webhook_backlog((now_utc - timedelta(hours=1)).isoformat(timespec="seconds"))
+                out["failed_24h"] = store.failed_reminders_since((now_utc - timedelta(hours=24)).isoformat(timespec="seconds"))
+            except Exception:                                              # noqa: BLE001 - gauges are best effort
+                log.exception(f"queue gauges failed for tenant {t['id']}")
             try:
                 from .privacy import run_retention
                 run_retention(store)
@@ -95,6 +102,8 @@ class ReminderScheduler:
         M.set("dueclock_scheduler_last_run_timestamp", time.time())
         M.set("dueclock_scheduler_interval_seconds", self.interval_s)
         M.set("dueclock_scheduler_run_seconds", summary["seconds"])
+        M.set("dueclock_webhook_pending", sum(r.get("webhook_stuck", 0) for r in results))
+        M.set("dueclock_reminders_failed_24h", sum(r.get("failed_24h", 0) for r in results))
         self._backup(M)
         to = os.environ.get("DUECLOCK_ALERT_EMAIL")
         mail = getattr(self.engine, "channel_senders", {}).get("email")

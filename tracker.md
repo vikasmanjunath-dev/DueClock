@@ -6,15 +6,15 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 |---|---|---|---|---|---|---|---|---|---|
 | T-001 | M3 | Framework upgrade: scheduler lifespan, docs regenerated under new FastAPI, pins in `requirements*.txt` (fastapi 0.165, starlette 1.10, cryptography 50, pypdf 7.2, httpx 0.29) | chore | P0 | 3 | ✅ | — | `venv/bin/python -m pytest tests -q` all green; `venv/bin/python -m pip_audit -r requirements-server.txt` → 0 findings | KR4.1,R-005,R-012,D-011 |
 | T-002 | M3 | PG matrix on upgraded stack: `PATH=<venv>/bin:$PATH bash scripts/test_postgres.sh` (SQLite 882; PG 909/894/894, 2026-11-29) | test | P0 | 2 | ✅ | T-001 | three passes, 0 failed | KR4.2,R-012 |
-| T-003 | M3 | `.github/workflows/audit.yml`: weekly + PR `pip-audit -r requirements-server.txt` | ci | P1 | 1 | ⬜ | T-001 | `python3 -c "import yaml;yaml.safe_load(open('.github/workflows/audit.yml'))"` ok; same command exits 0 locally | KR4.1,R-005 |
-| T-004 | M3 | `.github/workflows/tests.yml`: pytest (SQLite), `scan_secrets`, `check_os_files` | ci | P1 | 2 | ⬜ | T-005 | YAML parses; listed commands exit 0 locally | KR4.2,R-009 |
-| T-005 | M3 | `slow` marker on load-smoke tests; register in `pytest.ini`; docs note | test | P2 | 1 | ⬜ | — | `pytest -m "not slow" -q` excludes ≥1 test; plain `pytest` runs all | R-009 |
+| T-003 | M3 | `.github/workflows/audit.yml`: weekly + PR `pip-audit -r requirements-server.txt` | ci | P1 | 1 | ✅ | T-001 | `python3 -c "import yaml;yaml.safe_load(open('.github/workflows/audit.yml'))"` ok; same command exits 0 locally | KR4.1,R-005 |
+| T-004 | M3 | `.github/workflows/tests.yml`: SQLite + 3 PG passes, `scan_secrets`, `check_os_files` | ci | P1 | 2 | ✅ | — | YAML parses; commands mirror `scripts/test_postgres.sh` (not yet run on GitHub) | KR4.2,R-009 |
+| T-005 | M3 | Measure test durations to decide on a slow marker | verify | P2 | 1 | ✅ | — | `pytest --durations=10`: slowest test 5.7 s, suite 106 s plugged in → no marker needed (LOG.md) | R-009 |
 | T-006 | M3 | Mutation run after this session's changes, plugged in: `python3 scripts/mutate_clock.py` | test | P1 | 1 | ⬜ | — | exit 0, 30/30 killed | KR1.2,R-001 |
-| T-007 | M3 | Commit perf probe as `scripts/perf_check.py N` (page timings at N invoices) | chore | P2 | 1 | ⬜ | — | `python3 scripts/perf_check.py 2000` prints 7 timings | G5,R-011 |
-| T-008 | M3 | Adaptive forecast runs in `forecast.py`: runs=clamp(400000//items,100,400), seeded | feat | P2 | 3 | ⬜ | T-007 | `perf_check.py 5000`: insights ≤1.0 s; `pytest tests -k forecast` green | G5,R-011 |
-| T-009 | M3 | Gauges `dueclock_webhook_pending`, `dueclock_reminders_failed_24h` + alert `WebhookBacklog` in `metrics.py`; `make_docs.py` | feat | P2 | 3 | ⬜ | — | `test_observability.py` fire/clear case passes; alerts.yml regenerated, drift test green | KR3.3,M3 |
-| T-010 | M3 | Retention: delete dead webhook rows >90 d in `privacy.run_retention` | feat | P3 | 1 | ⬜ | — | test: only dead rows older than 90 d removed | M3 |
-| T-011 | M3 | Browser check of buyer page at 375 px (en/hi/kn): no horizontal scroll, forms reachable by keyboard | verify | P1 | 2 | ⬜ | — | `document.documentElement.scrollWidth<=innerWidth` true on 3 languages; result in LOG.md | KR5.2,M3 |
+| T-007 | M3 | Commit perf probe as `scripts/perf_check.py N` (page timings at N invoices) | chore | P2 | 1 | ✅ | — | `python3 scripts/perf_check.py 2000` prints 7 timings | G5,R-011 |
+| T-008 | M3 | Adaptive forecast runs in `forecast.py`: runs=clamp(400000//items,100,400), seeded | feat | P2 | 3 | ✅ | T-007 | `perf_check.py 5000`: insights ≤1.0 s; `pytest tests -k forecast` green | G5,R-011 |
+| T-009 | M3 | Gauges `dueclock_webhook_pending`, `dueclock_reminders_failed_24h` + alert `WebhookBacklog` in `metrics.py`; `make_docs.py` | feat | P2 | 3 | ✅ | — | `test_observability.py` fire/clear case passes; alerts.yml regenerated, drift test green | KR3.3,M3 |
+| T-010 | M3 | Retention: delete dead webhook rows >90 d in `privacy.run_retention` | feat | P3 | 1 | ✅ | — | test: only dead rows older than 90 d removed | M3 |
+| T-011 | M3 | Browser check of buyer page at 375 px (en/hi/kn): no horizontal scroll, forms reachable by keyboard | verify | P1 | 2 | ✅ | — | VERIFIED 2026-11-29: scrollWidth=375, 0 overflowing elements, 16 focusable controls, 0 unlabeled inputs (LOG.md) | KR5.2,M3 |
 | T-012 | M6 | Split `api.py` (≈1,950 lines) into route modules | refactor | P3 | 8 | ⏸ | M5 | all suites green; `docs/openapi.json` unchanged | R-012 |
 | T-013 | M4 | Owner runs `RUN_TALLY_CHECK.bat` on a customer PC (P-01) | external | P0 | — | 🟥 | owner | report PASS; fixture added to `tests/fixtures/tally/` | KR2.1,R-002 |
 | T-014 | M4 | Reviewer sign-offs: 8 rulings, rate rows, Hindi/Kannada lines (P-02) | external | P0 | — | 🟥 | reviewer | `rulings` stored 8/8; language ledger reviewed | KR1.1,KR1.3,KR5.2,R-001 |
@@ -50,7 +50,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 11/20 | 55% | 15 h open |
+| M3 | 19/20 | 95% | 1 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
@@ -67,8 +67,9 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
+- 2026-11-29: T-003..T-005, T-007..T-011 done (CI workflows, perf script, adaptive forecast 1.9→0.75 s, queue alerts, dead-webhook retention, browser check at 375 px). SQLite/PG results in LOG.md.
 - 2026-11-29: P-12 approved; upgrade verified in isolated venv: SQLite 882, PG 909/894/894; pip-audit on requirements-server.txt clean; lifespan fix (B-022); T-001, T-002 done; KR4.1 3→0.
 - 2026-11-28: session audits T-021..T-029 done; SQLite 879, PG 906/891/893 (LOG.md).
 
 ## Next 5 actions
-1. T-003/T-004 CI workflows. 2. T-005 slow marker. 3. T-006 mutation run. 4. T-011 browser check at 375 px. 5. T-007/T-008 perf script and adaptive forecast.
+1. T-006 mutation run (plugged in). 2. Open M3 PR to `main` once T-006 passes. 3. Owner: Q-001..Q-003, T-016 account. 4. T-036 uptime monitor config after T-016. 5. Re-run perf at 20,000 invoices to find the next limit.

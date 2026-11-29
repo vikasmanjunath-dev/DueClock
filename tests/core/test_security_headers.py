@@ -36,7 +36,12 @@ def test_generated_reference_docs_are_up_to_date(tmp_path, monkeypatch):
     spec.loader.exec_module(M)
     monkeypatch.setattr(M, "DOCS", str(tmp_path))
     M.api_reference(); M.data_model(); M.cli_and_config()
-    for name in ("openapi.json", "API_Reference.md", "Data_Model.md", "CLI_and_Config.md"):
+    assert (tmp_path / "openapi.version").exists()
+    import fastapi
+    names = ["API_Reference.md", "Data_Model.md", "CLI_and_Config.md"]
+    if open(os.path.join(root, "docs", "openapi.version"), encoding="utf-8").read().strip() == fastapi.__version__:
+        names.insert(0, "openapi.json")                                   # the schema text differs between FastAPI releases: compared only with the release that wrote it
+    for name in names:
         assert open(tmp_path / name, encoding="utf-8").read() == open(os.path.join(root, "docs", name), encoding="utf-8").read(), f"docs/{name} is stale: run python3 scripts/make_docs.py"
     from dueclock.core import metrics
     assert open(os.path.join(root, "deploy", "alerts.yml"), encoding="utf-8").read() == metrics.alert_rules_yaml(), "deploy/alerts.yml is stale: run python3 scripts/make_docs.py"

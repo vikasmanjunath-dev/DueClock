@@ -87,3 +87,13 @@ def test_api_predictions_forecast_and_pages(tmp_path):
     assert "Expected collections, next 13 weeks" in page
     wl = c.get("/v1/worklist", headers=h).json()["items"]
     assert any("usually pays about" in " ".join(x["why"]) for x in wl)
+
+
+def test_run_count_shrinks_for_large_books_without_changing_the_answer_materially():
+    assert [FC.adaptive_runs(n) for n in (0, 1, 1000, 2000, 4000, 5000, 100000)] == [400, 400, 400, 200, 100, 100, 100]
+    m = P.Model([P.Obs(f"b{i % 20}", (i * 7) % 60) for i in range(200)])
+    big = [dict(outstanding=1000.0 + i, due_date=AS_OF - timedelta(days=i % 90), overdue_days=i % 90, buyer_id=f"b{i % 20}", promised_date=None) for i in range(1500)]
+    auto, full = FC.forecast(big, m, AS_OF), FC.forecast(big, m, AS_OF, runs=400)
+    assert any("266 simulated runs" in a for a in auto["assumptions"]) and any("400 simulated runs" in a for a in full["assumptions"])
+    drift = abs(auto["expected_within_horizon"] - full["expected_within_horizon"]) / full["expected_within_horizon"]
+    assert drift < 0.02, drift                                                          # the expected total moves by under 2% when the run count drops by a third

@@ -1156,6 +1156,13 @@ class TenantStore:
     def due_webhooks(self, now_iso_: str, limit: int = 50) -> List[Dict[str, Any]]:
         return self.db.query("SELECT * FROM webhook_outbox WHERE tenant_id = ? AND status = 'pending' AND next_attempt_at <= ? ORDER BY created_at LIMIT ?", (self.tid, now_iso_, limit))
 
+    def webhook_backlog(self, older_than_iso: str) -> int:
+        """Webhook deliveries still waiting although they were queued before ``older_than_iso``: a receiver that never answers or a stalled worker."""
+        return int(self.db.one("SELECT COUNT(*) AS n FROM webhook_outbox WHERE tenant_id = ? AND status = 'pending' AND created_at < ?", (self.tid, older_than_iso))["n"])
+
+    def failed_reminders_since(self, since_iso: str) -> int:
+        return int(self.db.one("SELECT COUNT(*) AS n FROM reminder_events WHERE tenant_id = ? AND status = 'failed' AND sent_at >= ?", (self.tid, since_iso))["n"])
+
     def finish_webhook(self, row_id: str, status: str, attempts: int, error: str, delivered_at: Optional[str], next_at: Optional[str] = None) -> None:
         self.db.execute("UPDATE webhook_outbox SET status = ?, attempts = ?, last_error = ?, delivered_at = ?, next_attempt_at = COALESCE(?, next_attempt_at) WHERE tenant_id = ? AND id = ?",
                         (status, attempts, error[:200], delivered_at, next_at, self.tid, row_id))

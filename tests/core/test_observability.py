@@ -202,3 +202,35 @@ def test_metrics_endpoint_combines_processes_only_when_switched_on(tmp_path, mon
     assert "dueclock_scheduler_last_run_timestamp 1234" not in e.c.get("/v1/metrics", headers=hdr).text
     monkeypatch.setenv("DUECLOCK_METRICS_MULTIPROC", "1")
     assert "dueclock_scheduler_last_run_timestamp 1234" in e.c.get("/v1/metrics", headers=hdr).text
+
+
+def test_queue_gauges_fire_and_clear_the_backlog_alerts():
+    now = time.time()
+    REGISTRY.set("dueclock_webhook_pending", 50)
+    REGISTRY.set("dueclock_reminders_failed_24h", 25)
+    assert evaluate(REGISTRY, now) == []                                                           # at the limit is fine
+    REGISTRY.set("dueclock_webhook_pending", 51)
+    assert [a["name"] for a in evaluate(REGISTRY, now)] == ["WebhookBacklog"]
+    REGISTRY.set("dueclock_reminders_failed_24h", 26)
+    assert [a["name"] for a in evaluate(REGISTRY, now)] == ["WebhookBacklog", "ReminderSendsFailing"]
+    REGISTRY.set("dueclock_webhook_pending", 0)
+    REGISTRY.set("dueclock_reminders_failed_24h", 0)
+    assert evaluate(REGISTRY, now) == []
+    assert "alert: WebhookBacklog" in M.alert_rules_yaml() and "alert: ReminderSendsFailing" in M.alert_rules_yaml()
+
+
+def test_a_scheduler_pass_publishes_the_queue_gauges_from_the_database(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from dueclock.core.scheduler import ReminderScheduler
+    e = Env(tmp_path, records=[rec(1, date_="2026-12-10")])
+    e.store.add_webhook_endpoint("https://hooks.example.com/dc", ["*"])
+    e.store.emit("webhook.test", {})
+    old = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat(timespec="seconds")
+    future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(timespec="seconds")
+    e.store.db.execute("UPDATE webhook_outbox SET created_at = ?, next_attempt_at = ? WHERE tenant_id = ?", (old, future, e.store.tid))   # queued 3 h ago, not due: stays pending
+    e.store.db.execute("INSERT INTO reminder_events (id, tenant_id, invoice_id, step, channel, status, sent_at, detail) VALUES ('x', ?, 'i1', 'S1', 'whatsapp', 'failed', ?, 'boom')",
+                       (e.store.tid, datetime.now(timezone.utc).isoformat(timespec="seconds")))
+    REGISTRY.reset()
+    ReminderScheduler(e.app.state.control, e.app.state.engine, first_delay_s=0).run_once()
+    assert REGISTRY.gauge("dueclock_webhook_pending") == 1 and REGISTRY.gauge("dueclock_reminders_failed_24h") >= 1
+    REGISTRY.reset()

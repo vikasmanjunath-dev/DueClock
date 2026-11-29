@@ -1,0 +1,37 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python scripts/scan_secrets.py
+      - run: python scripts/check_os_files.py --check
+      - run: python -m pytest tests -q -p no:cacheprovider
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      pg:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: pw, POSTGRES_DB: postgres}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: pw
+      DUECLOCK_TEST_PG_URL: postgresql://postgres:pw@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install -r requirements-dev.txt
+      - run: psql -h 127.0.0.1 -U postgres -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;"
+      - name: pass 1, one database per tenant
+        run: python -m pytest tests -q -p no:cacheprovider
+      - name: pass 2, one shared schema
+        run: DUECLOCK_TEST_PG_SHARED=1 python -m pytest tests -q -p no:cacheprovider
+      - name: pass 3, shared schema and control plane in PostgreSQL
+        run: DUECLOCK_TEST_PG_SHARED=1 DUECLOCK_TEST_PG_CONTROL=1 python -m pytest tests -q -p no:cacheprovider
