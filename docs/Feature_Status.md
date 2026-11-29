@@ -42,7 +42,7 @@ Generated 2026-11-29 by scripts/export_tracker_md.py from scripts/make_roadmap_t
 | F-034 | P2 | P2 | DONE | Tally anomaly detection | Built 2026-11-19: changed amount, reversed payment, changed date/number/buyer, future-dated, late entry, duplicate suspects and reused numbers; deduplicated fin |
 | F-035 | P2 | P3 | IN_PROGRESS | Guard-railed message drafting | Not built: a language-model drafter; languages other than English; checks for subtle tone problems a person would see (these are word lists, not understanding). |
 | F-036 | P2 | P3 | IN_PROGRESS | Document extraction | Built 2026-11-23 (API and invoice screen), text only, no OCR and no model: purchase orders, challans, agreements and proof-of-delivery papers uploaded as text f |
-| F-037 | P2 | P3 | IN_PROGRESS | Natural-language questions | Not built: free-form questions beyond the intent list, follow-ups that combine filters, Hindi or Kannada phrasing, voice. |
+| F-037 | P2 | P3 | IN_PROGRESS | Natural-language questions | Not built: free-form questions beyond the intent list, follow-ups that combine filters, Kannada phrasing, voice. |
 | F-038 | P2 | P2 | IN_PROGRESS | Plain-language explanation of every calculation | Not built: review of the wording by an accountant (acceptance asks for 15 reviewed lines); translations. |
 | F-039 | P3 | P2 | TODO | More accounting connectors | 3 connectors pass the conformance suite. |
 | F-040 | P3 | P2 | IN_PROGRESS | Connector SDK and conformance suite | Not built: a second real connector verified against a real export; a connector marketplace; the stated one-day goal is untested with an outside developer. |
