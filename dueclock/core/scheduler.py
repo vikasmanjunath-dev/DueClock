@@ -223,7 +223,18 @@ def attach(app: Any, env: Any) -> Optional[ReminderScheduler]:
     def start() -> None:
         log.info(f"reminder scheduler started: first run in {s.first_delay_s}s, then every {s.interval_s // 60} min")
         s.start()
-    app.add_event_handler("startup", start)
-    app.add_event_handler("shutdown", s.stop)
+    # start with the server and stop with it. Starlette 1.x removed add_event_handler, so wrap the app's lifespan instead (works on older versions too)
+    from contextlib import asynccontextmanager
+    inner = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(a):
+        start()
+        try:
+            async with inner(a) as state:
+                yield state
+        finally:
+            s.stop()
+    app.router.lifespan_context = lifespan
     app.state.scheduler = s
     return s

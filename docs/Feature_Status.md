@@ -1,6 +1,6 @@
-# TRACKER
+# Feature status
 
-Generated 2026-11-28 by scripts/export_tracker_md.py from scripts/make_roadmap_tracker.py. Do not edit by hand.
+Generated 2026-11-29 by scripts/export_tracker_md.py from scripts/make_roadmap_tracker.py. Do not edit by hand.
 
 ## Features
 
