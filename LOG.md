@@ -41,3 +41,5 @@ Format: date | what | test result | commit
 2026-11-29 | T-011 VERIFIED in the built-in browser at 375x812 against a live local server (new stack): buyer page en/hi/kn: scrollWidth == viewport (375), 0 overflowing elements, 16 keyboard-reachable controls, 0 unlabeled inputs; screenshot checked (amount, due date, tax note, UPI button readable)
 2026-11-29 | batch T-003..T-005, T-007..T-011 verified on upgraded stack: SQLite 887 passed/20 skipped; PG 914/899/899; the docs-drift test now compares openapi.json only with the FastAPI release that wrote it (docs/openapi.version), so older installs do not fail | committed
 2026-11-29 | T-006 mutation run on upgraded stack: score 100% (30/30 killed, 0 not applied) | evidence | committed
+2026-11-29 | Audit: suite run with -W default on upgraded stack: only finding = unclosed upload files (B-023) fixed; SQLite run below | see next line
+2026-11-29 | after B-023 fix: SQLite 887 passed (venv); PG unaffected (no DB code touched) | committed

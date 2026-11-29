@@ -1930,16 +1930,16 @@ def create_core_app(
         if not cl.isdigit() or int(cl) > BUYER_FILE_MAX + 65536:          # a chunked upload with no declared size would be spooled to disk unbounded: refuse it
             return bad()
         try:
-            form = await request.form()
-            up = form.get("file")
-            data = await up.read(BUYER_FILE_MAX + 1) if up is not None and hasattr(up, "read") else b""
-            name, _ctype = _ev.validate("OTHER", getattr(up, "filename", "") or "", data)
-            if not name.lower().endswith(BUYER_FILE_TYPES) or len(data) > BUYER_FILE_MAX:
-                raise ValueError("type or size")
-            if sum(1 for x in store.list_evidence(row["id"]) if x["kind"] == "BUYER") >= BUYER_FILE_COUNT:
-                raise OverflowError("too many")
-            note = str(form.get("note") or "")[:300]
-            ev = store.add_evidence(row["id"], "BUYER", name, _ctype, data, note, "buyer", _ev.MAX_FILES_PER_INVOICE)
+            async with request.form() as form:                          # closes the spooled upload file when done (it leaked a file handle per upload before)
+                up = form.get("file")
+                data = await up.read(BUYER_FILE_MAX + 1) if up is not None and hasattr(up, "read") else b""
+                name, _ctype = _ev.validate("OTHER", getattr(up, "filename", "") or "", data)
+                if not name.lower().endswith(BUYER_FILE_TYPES) or len(data) > BUYER_FILE_MAX:
+                    raise ValueError("type or size")
+                if sum(1 for x in store.list_evidence(row["id"]) if x["kind"] == "BUYER") >= BUYER_FILE_COUNT:
+                    raise OverflowError("too many")
+                note = str(form.get("note") or "")[:300]
+                ev = store.add_evidence(row["id"], "BUYER", name, _ctype, data, note, "buyer", _ev.MAX_FILES_PER_INVOICE)
         except (ValueError, OverflowError):
             return bad()
         store.add_event(row["id"], link["id"], "dispute_file", {"filename": name, "sha256": ev["sha256"]}, at=now_fn().isoformat(timespec="seconds"))

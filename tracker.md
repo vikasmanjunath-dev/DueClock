@@ -40,6 +40,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-034 | M5 | Pilot run: 3 businesses synced | external | P0 | 6 | ⬜ | T-013,T-015,T-018,T-019 | KR2.3 met; zero double sends in `reminder_events` | KR2.3,KR3.3 |
 | T-038 | M5 | Review pilot data checks, fix parser gaps found | fix | P0 | 6 | ⬜ | T-034 | each data-check kind seen in pilot has a fixture or a documented ordinary explanation | K1,KR2.1 |
 | T-035 | M5 | Enable production language gate after reviews | chore | P0 | 1 | ⬜ | T-014 | `language_review` ledger shows 100% of shown lines reviewed | KR5.2,R-008 |
+| T-039 | M3 | Close multipart uploads (B-023) found by running the suite with `-W default` on the new stack | fix | P1 | 1 | ✅ | T-001 | `pytest tests/core/test_disputes.py -W default` shows 0 `Unclosed` warnings | KR4.3,R-012 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -50,7 +51,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 20/20 | 100% | 0 h open |
+| M3 | 21/21 | 100% | 0 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
@@ -67,6 +68,7 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
+- 2026-11-29: T-039 file-handle leak on buyer uploads fixed (B-023).
 - 2026-11-29: T-006 mutation 30/30 killed; M3 complete (all tasks ✅).
 - 2026-11-29: T-003..T-005, T-007..T-011 done (CI workflows, perf script, adaptive forecast 1.9→0.75 s, queue alerts, dead-webhook retention, browser check at 375 px). SQLite/PG results in LOG.md.
 - 2026-11-29: P-12 approved; upgrade verified in isolated venv: SQLite 882, PG 909/894/894; pip-audit on requirements-server.txt clean; lifespan fix (B-022); T-001, T-002 done; KR4.1 3→0.
