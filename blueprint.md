@@ -61,7 +61,7 @@ Worst path 1: provider or webhook receiver hangs → timeout, failed event, fall
 | NFR | Target | Measured now [F] |
 |---|---|---|
 | Availability | ≥99.5% per 30 d (KR3.1) | no host yet |
-| RPO / RTO | ≤24 h / ≤30 min (KR3.2) | weekly rehearsal; RTO unmeasured |
+| RPO / RTO | ≤24 h / ≤30 min (KR3.2) | data step measured locally: 100 customers × 2,000 invoices (87 MB) backup 1.8 s, restore 0.3 s (`scripts/restore_timing.py`); full RTO on a host still unmeasured (T-016) |
 | Owner page p95 | ≤1.0 s; insights/report ≤2.5 s at 5,000 invoices (G5) | 0.4 s; 1.9–2.0 s |
 | Scheduler pass | 1,000 tenants ≤10 min, ≤2 s each | 23 s, p95 0.12 s (mock sender) |
 | Interest precision | ≤0.01 Rs vs exact Decimal | within 0.01 (`test_money_precision.py`) |

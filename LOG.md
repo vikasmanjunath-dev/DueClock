@@ -43,3 +43,4 @@ Format: date | what | test result | commit
 2026-11-29 | T-006 mutation run on upgraded stack: score 100% (30/30 killed, 0 not applied) | evidence | committed
 2026-11-29 | Audit: suite run with -W default on upgraded stack: only finding = unclosed upload files (B-023) fixed; SQLite run below | see next line
 2026-11-29 | after B-023 fix: SQLite 887 passed (venv); PG unaffected (no DB code touched) | committed
+2026-11-29 | T-040 restore timing: 20x1000 -> 11.9 MB data, 3.0 MB archive, backup 0.3 s; 100x2000 -> 86.9 MB, 27.5 MB archive, backup 1.8 s, verify 0.2 s, restore 0.3 s (local SQLite, new stack). Data step is not the RTO risk; provisioning/DNS/steps are (T-016) | committed
