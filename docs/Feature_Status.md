@@ -13,7 +13,7 @@ Generated 2026-11-29 by scripts/export_tracker_md.py from scripts/make_roadmap_t
 | F-005 | P0 | P0 | BLOCKED | Always-on host, backups, restore drill | Server up 30 days; one restore from backup rehearsed and timed. |
 | F-006 | P0 | P0 | DONE | Independent interest cross-check | 3,000 random cases agree per run (hypothesis); a planted pro-rata mutant is caught. |
 | F-007 | P0 | P0 | DONE | Secret hygiene | Built 2026-11-19: scoped keys (connector/read/full) with expiry and revoke, log redaction, secret scanner and CI workflow; all tested. CI workflow not yet run o |
-| F-008 | P0 | P1 | IN_PROGRESS | Day-1 onboarding wizard | Built 2026-11-19: onboarding.py checklist computed from real state (GET /v1/onboarding, /app/start, dashboard banner). Still needed: a timed test with a new cus |
+| F-008 | P0 | P1 | IN_PROGRESS | Day-1 onboarding wizard | Built 2026-11-19: onboarding.py checklist computed from real state (GET /v1/onboarding, /app/start, dashboard banner). Buyer mobiles and emails can now be loade |
 | F-009 | P0 | P0 | TODO | Windows installer build, sign, smoke test, auto-update | Clean-PC install, run, update and uninstall pass; SMOKE_TEST.md all green. |
 | F-010 | P0 | P0 | IN_PROGRESS | Language and tax-text review workflow | Built 2026-11-19: review ledger tied to a hash of the exact text, production gate for buyer pages and WhatsApp, reviewer sheet export. Needs native and tax sign |
 | F-011 | P1 | P1 | DONE | Evidence vault | Built 2026-11-19: upload (API base64 or owner screen), 5 MB and type limits with magic-byte check, dedupe by hash, audit entries, zip bundle with hashed manifes |

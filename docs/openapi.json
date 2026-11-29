@@ -162,6 +162,30 @@
     "title": "ContactIn",
     "type": "object"
    },
+   "ContactsImportIn": {
+    "properties": {
+     "apply": {
+      "default": false,
+      "title": "Apply",
+      "type": "boolean"
+     },
+     "overwrite": {
+      "default": false,
+      "title": "Overwrite",
+      "type": "boolean"
+     },
+     "text": {
+      "maxLength": 500000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "ContactsImportIn",
+    "type": "object"
+   },
    "DisputeResolveIn": {
     "properties": {
      "note": {
@@ -967,6 +991,39 @@
      }
     },
     "summary": "Clients Open"
+   }
+  },
+  "/app/contacts": {
+   "get": {
+    "operationId": "contacts_view_app_contacts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Contacts View"
+   },
+   "post": {
+    "description": "Paste a CSV of buyer names, mobiles and emails: preview what would change, then apply. Consent to reminders is a separate step.",
+    "operationId": "contacts_post_app_contacts_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Contacts Post"
    }
   },
   "/app/credits/import": {
@@ -3823,6 +3880,65 @@
      }
     },
     "summary": "Benchmarks Sharing"
+   }
+  },
+  "/v1/buyers/contacts/import": {
+   "post": {
+    "description": "Match a CSV of buyer names with mobile numbers and emails to known buyers. Preview by default; apply only with ``apply: true``. Never opts anyone in to reminders.",
+    "operationId": "import_contacts_v1_buyers_contacts_import_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-api-key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Api-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContactsImportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Import Contacts V1 Buyers Contacts Import Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Contacts"
    }
   },
   "/v1/buyers/{buyer_id}/agreement": {

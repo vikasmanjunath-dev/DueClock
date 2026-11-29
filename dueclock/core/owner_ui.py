@@ -22,7 +22,7 @@ from . import rbac
 from . import oidc
 from .csvsafe import cell as _csv_cell
 from .store import SIGNED_IN_ACTOR
-from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
+from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
 from .buyer_page import fmt_date
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
 from .tokens import SessionSigner, TokenSigner
@@ -804,6 +804,25 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         q = (request.query_params.get("q") or "")[:300]
         prev = (request.query_params.get("prev") or "")[:300]
         return page(request, ask_page, lambda s: {"q": q, "examples": EXAMPLES, "result": answer(q, u.question_items(s, u.today_fn()), prev or None) if q.strip() else None})
+
+    @app.get("/app/contacts", response_class=HTMLResponse)
+    def contacts_view(request: Request):
+        return page(request, contacts_page, lambda s: {"plan": None, "text": "", "overwrite": False, "updated": None})
+
+    @app.post("/app/contacts")
+    async def contacts_post(request: Request):
+        """Paste a CSV of buyer names, mobiles and emails: preview what would change, then apply. Consent to reminders is a separate step."""
+        g = await guarded(request)
+        if isinstance(g, (HTMLResponse, RedirectResponse)):
+            return g
+        store, ctx, csrf, f = g
+        from . import contacts_import as CI
+        text, overwrite = f.get("text", ""), f.get("overwrite") == "yes"
+        p = CI.plan(text, store.list_buyer_contacts(), overwrite)
+        updated = None
+        if f.get("action") == "apply" and not p["error"]:
+            updated = CI.apply(store, p, request.state.actor)
+        return html(contacts_page({"plan": p, "text": text, "overwrite": overwrite, "updated": updated}, csrf, ctx.name))
 
     @app.get("/app/insights", response_class=HTMLResponse)
     def insights(request: Request):

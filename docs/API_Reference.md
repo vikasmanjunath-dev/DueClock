@@ -54,6 +54,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/app/invoices/{invoice_id}/pause` | Act Pause | - | - |
 | `POST` | `/app/invoices/{invoice_id}/terms` | Act Terms Offer | - | - |
 | `POST` | `/app/invoices/{invoice_id}/terms/withdraw` | Act Terms Withdraw | - | - |
+| `POST` | `/v1/buyers/contacts/import` | Match a CSV of buyer names with mobile numbers and emails to known buyers. Preview by default; apply only with ``apply: true``. Never opts anyone in to reminders. | `text`*, `apply`, `overwrite` | - |
 | `PUT` | `/v1/buyers/{buyer_id}/agreement` | Set Agreement | `has_written_agreement`*, `agreed_days` | - |
 | `PUT` | `/v1/buyers/{buyer_id}/contact` | Email address, preferred reminder channel and the channels the buyer agreed to (sms, email). WhatsApp consent is the existing opt-in. | `email`, `preferred_channel`, `consent_channels` | - |
 | `GET` | `/v1/buyers/{buyer_id}/filing-pack` | Zip dossier of a buyer's overdue invoices for a practitioner (NOT the official application form): calculations, evidence, reminders, activity, readiness checklist, hashes. | - | - |
@@ -163,6 +164,8 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/app/clients/bulk` | Pause or resume reminders for several clients at once. The only bulk action: it sends nothing and changes nothing but the reminder switch, and every client's | - | - |
 | `POST` | `/app/clients/leave` | Clients Leave | - | - |
 | `POST` | `/app/clients/{tenant_id}/open` | Clients Open | - | - |
+| `GET` | `/app/contacts` | Contacts View | - | - |
+| `POST` | `/app/contacts` | Paste a CSV of buyer names, mobiles and emails: preview what would change, then apply. Consent to reminders is a separate step. | - | - |
 | `GET` | `/app/insights` | Insights | - | - |
 | `GET` | `/app/insights.csv` | Insights Csv | - | - |
 | `GET` | `/app/login` | Login Form | - | - |
@@ -239,6 +242,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `GET` | `/app/clients` |
 | `GET` | `/app/clients.csv` |
 | `GET` | `/app/clients/invoices.csv` |
+| `GET` | `/app/contacts` |
 | `GET` | `/app/evidence/{evidence_id}/download` |
 | `GET` | `/app/icon-192.png` |
 | `GET` | `/app/icon-512.png` |
@@ -278,6 +282,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/app/clients/bulk` |
 | `POST` | `/app/clients/leave` |
 | `POST` | `/app/clients/{tenant_id}/open` |
+| `POST` | `/app/contacts` |
 | `POST` | `/app/credits/import` |
 | `POST` | `/app/credits/{credit_id}/ignore` |
 | `POST` | `/app/credits/{credit_id}/manual` |

@@ -853,6 +853,24 @@ class TenantStore:
         )
         return bid
 
+    def list_buyer_contacts(self) -> List[Dict[str, Any]]:
+        """Every buyer with decrypted mobile and email, for matching an import."""
+        rows = self.db.query("SELECT id, name, name_key, gstin, mobile, email FROM buyers WHERE tenant_id = ?", (self.tid,))
+        for r in rows:
+            r["mobile"], r["email"] = self._dec("buyers.mobile", r.get("mobile")), self._dec("buyers.email", r.get("email"))
+        return rows
+
+    def set_buyer_contact_fields(self, buyer_id: str, mobile: Optional[str], email: Optional[str]) -> bool:
+        """Replace a buyer's mobile and/or email (only the fields given). Does not touch consent."""
+        sets, args = [], []
+        for col, val in (("mobile", mobile), ("email", email)):
+            if val:
+                sets.append(f"{col} = ?")
+                args.append(self._enc(f"buyers.{col}", val))
+        if not sets:
+            return False
+        return bool(self.db.execute(f"UPDATE buyers SET {', '.join(sets)} WHERE id = ? AND tenant_id = ?", (*args, buyer_id, self.tid)))
+
     def get_buyer(self, buyer_id: str) -> Optional[Dict[str, Any]]:
         return self.db.one("SELECT * FROM buyers WHERE id = ? AND tenant_id = ?", (buyer_id, self.tid))
 
