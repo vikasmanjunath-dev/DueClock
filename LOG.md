@@ -48,3 +48,4 @@ Format: date | what | test result | commit
 2026-11-29 | F-037 Ask: Hindi/Hinglish/Devanagari phrasings -> existing intents (questions.py _hinglish) | targeted 5 passed; full SQLite run in progress at commit; PG 918/903/903 confirmed for the previous commit | committed
 2026-11-29 | PG for commit 8bf9cc6 (privacy code, metrics cleanup): 918 / 903 / 903 passed, 0 failed
 2026-11-29 | T-044 contacts import (contacts_import.py, store.list_buyer_contacts/set_buyer_contact_fields, API + /app/contacts) | targeted 24 passed (authz sweep over the new routes, fuzz, a11y, docs drift, planning gate); full SQLite + PG running at commit, results appended below | committed
+2026-11-29 | Full results for commit e750b02 (contacts import) and the Ask/privacy/metrics commits before it: SQLite 896 passed/20 skipped; PostgreSQL 923 / 908 / 908 passed, 0 failed
