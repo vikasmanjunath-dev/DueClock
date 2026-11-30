@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -128,6 +129,24 @@ def verify(path: str, vault: Vault) -> Dict[str, Any]:
     return _check(path, vault)
 
 
+_BLOCK = re.compile(r"^pg_restore: error:", re.M)
+
+
+def _blocks(stderr: str) -> list:
+    starts = [m.start() for m in _BLOCK.finditer(stderr)]
+    return [stderr[a:b].strip() for a, b in zip(starts, starts[1:] + [len(stderr)])]
+
+
+def real_errors(stderr: str) -> list:
+    """Errors from pg_restore that matter. A dump made by NEWER client tools than the server can start with settings the server does not know (e.g. `SET transaction_timeout = 0` from
+    PostgreSQL 17 tools restored into a 16 server); those lines are harmless and ignored, every other error is real."""
+    return [b for b in _blocks(stderr) if not ("unrecognized configuration parameter" in b and "Command was: SET " in b)]
+
+
+def benign_only(stderr: str) -> bool:
+    return bool(_blocks(stderr)) and not real_errors(stderr)
+
+
 def restore(path: str, target_url: str, vault: Vault) -> Dict[str, Any]:
     """pg_restore into an empty database (or empty schema). Refuses a target that already holds tables: restoring over live data is a decision for a person."""
     from .store import Database
@@ -141,7 +160,8 @@ def restore(path: str, target_url: str, vault: Vault) -> Dict[str, Any]:
         dump = os.path.join(d, "dump")
         with open(dump, "wb") as f:
             meta = _check(path, vault, sink=f)
-        r = subprocess.run([_tool("pg_restore"), "--no-owner", "--no-privileges", "--exit-on-error", "--dbname", dsn, dump], capture_output=True)
-        if r.returncode != 0:
-            raise BackupError("pg_restore failed: " + r.stderr.decode("utf-8", "ignore")[:300])
+        r = subprocess.run([_tool("pg_restore"), "--no-owner", "--no-privileges", "--dbname", dsn, dump], capture_output=True)
+        bad = real_errors(r.stderr.decode("utf-8", "ignore"))
+        if bad or (r.returncode != 0 and "error" in r.stderr.decode("utf-8", "ignore").lower() and not benign_only(r.stderr.decode("utf-8", "ignore"))):
+            raise BackupError("pg_restore failed (drop the target and retry): " + (bad[0] if bad else r.stderr.decode("utf-8", "ignore"))[:300])
     return meta
