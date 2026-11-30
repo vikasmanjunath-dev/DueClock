@@ -194,6 +194,7 @@ class Database:
             self.kind = "pg"
             clean, self.schema = split_schema_param(url)
             self._dsn = clean
+            self._stmt_ms = max(0, int(os.environ.get("DUECLOCK_DB_STATEMENT_TIMEOUT_MS", "60000")))   # per transaction, so it also works through a transaction pooler; 0 = off
             self.conn = psycopg2.connect(clean)
             self._cursor_factory = psycopg2.extras.RealDictCursor
             if self.schema:                                  # shared database: all customers live in one dedicated schema
@@ -229,10 +230,10 @@ class Database:
         return self.conn.cursor(cursor_factory=self._cursor_factory) if self.kind == "pg" else self.conn.cursor()
 
     def _prefix(self) -> str:
-        """First statement of a PostgreSQL transaction carries `SET LOCAL search_path` (same round trip, simple-query protocol)."""
-        if self.kind == "pg" and self.schema and not self._tx_open:
+        """First statement of a PostgreSQL transaction carries `SET LOCAL search_path` and `statement_timeout` (same round trip, simple-query protocol). A runaway query is cancelled instead of holding a shared connection for every customer."""
+        if self.kind == "pg" and not self._tx_open:
             self._tx_open = True
-            return f'SET LOCAL search_path TO "{self.schema}"; '
+            return (f'SET LOCAL search_path TO "{self.schema}"; ' if self.schema else "") + (f"SET LOCAL statement_timeout = {self._stmt_ms}; " if self._stmt_ms else "")
         return ""
 
     def close_idle(self) -> bool:

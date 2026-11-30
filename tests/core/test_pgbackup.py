@@ -1,0 +1,111 @@
+import os
+import shutil
+import uuid
+
+import pytest
+
+from dueclock.core import pgbackup as PB
+from dueclock.core.backup import BackupError
+from dueclock.core.vault import Vault, generate_key
+
+PG = os.environ.get("DUECLOCK_TEST_PG_URL")
+pytestmark = pytest.mark.skipif(not PG or not shutil.which("pg_dump"), reason="needs PostgreSQL and its client tools (DUECLOCK_TEST_PG_URL, pg_dump)")
+K1, K2 = generate_key("k1"), generate_key("k2")
+
+
+def vault(k=K1):
+    return Vault.from_env({"DUECLOCK_MASTER_KEYS": k})
+
+
+def _db_url(name):
+    from urllib.parse import urlparse, urlunparse
+    return urlunparse(urlparse(PG)._replace(path="/" + name, query=""))
+
+
+@pytest.fixture
+def two_databases():
+    import psycopg2
+    src, dst = "dcbk_" + uuid.uuid4().hex[:10], "dcbk_" + uuid.uuid4().hex[:10]
+    admin = psycopg2.connect(PG)
+    admin.autocommit = True
+    for n in (src, dst):
+        admin.cursor().execute(f'CREATE DATABASE "{n}"')
+    yield _db_url(src), _db_url(dst)
+    for n in (src, dst):
+        admin.cursor().execute(f'DROP DATABASE IF EXISTS "{n}" WITH (FORCE)')
+    admin.close()
+
+
+def _fill(url, rows=3000, noisy=False):
+    from dueclock.core.store import Database
+    db = Database(url)
+    db.execute("CREATE TABLE buyers (id INTEGER PRIMARY KEY, name TEXT, note TEXT)")
+    db.execute("INSERT INTO buyers SELECT g, 'Buyer ' || g, %s FROM generate_series(1, %d) g" % ("repeat(md5(random()::text || g::text), 8)" if noisy else "repeat('x', 400)", rows))       # a few hundred KB: more than one frame is not needed, tampering still is
+    return db
+
+
+def test_round_trip_into_an_empty_database_and_every_kind_of_damage_is_refused(tmp_path, two_databases):
+    from dueclock.core.store import Database
+    src, dst = two_databases
+    _fill(src)
+    out = str(tmp_path / "b.dcpg")
+    m = PB.create(src, out, vault())
+    assert m["frames"] >= 1 and m["bytes"] > 1000 and oct(os.stat(out).st_mode)[-3:] == "600" and PB.verify(out, vault())["sha256"] == m["sha256"]
+    assert b"Buyer 1" not in open(out, "rb").read()                                              # sealed: no readable data in the file
+    with pytest.raises(BackupError, match="cannot decrypt"):
+        PB.verify(out, vault(K2))                                                                # wrong master key
+    raw = open(out, "rb").read()
+    for name, bad in (("cut", raw[:-40]), ("flipped", raw[:200] + bytes([raw[200] ^ 1]) + raw[201:]), ("junk", b"hello")):
+        p = str(tmp_path / name)
+        open(p, "wb").write(bad)
+        with pytest.raises(BackupError):
+            PB.verify(p, vault())
+    p = str(tmp_path / "extra")
+    open(p, "wb").write(raw + b"\x00\x00\x00")
+    with pytest.raises(BackupError):
+        PB.verify(p, vault())
+    PB.restore(out, dst, vault())
+    assert Database(dst).one("SELECT COUNT(*) AS n FROM buyers")["n"] == 3000
+    with pytest.raises(BackupError, match="already holds tables"):
+        PB.restore(out, dst, vault())                                                            # never over live data
+    with pytest.raises(BackupError, match="no master key"):
+        PB.create(src, str(tmp_path / "x"), Vault.from_env({}))
+    assert not os.path.exists(str(tmp_path / "x")) and not os.path.exists(out + ".part")
+
+
+def test_several_frames_are_chained_and_cannot_be_reordered(tmp_path, two_databases, monkeypatch):
+    src, dst = two_databases
+    _fill(src, 20000, noisy=True)
+    monkeypatch.setattr(PB, "FRAME", 64 * 1024)                                                  # force many frames
+    out = str(tmp_path / "b.dcpg")
+    m = PB.create(src, out, vault())
+    assert m["frames"] > 3
+    import struct
+    raw = open(out, "rb").read()
+    pos, frames = len(PB.MAGIC), []
+    while pos < len(raw):
+        (n,) = struct.unpack(">I", raw[pos:pos + 4])
+        frames.append(raw[pos:pos + 4 + n])
+        pos += 4 + n
+    swapped = PB.MAGIC + b"".join([frames[1], frames[0]] + frames[2:])
+    p = str(tmp_path / "swapped")
+    open(p, "wb").write(swapped)
+    with pytest.raises(BackupError):
+        PB.verify(p, vault())                                                                    # frame numbers are bound into the encryption
+    PB.restore(out, dst, vault())
+
+
+def test_command_line_round_trip(tmp_path, two_databases):
+    import subprocess
+    import sys
+    src, dst = two_databases
+    _fill(src, 500)
+    env = {**os.environ, "DUECLOCK_MASTER_KEYS": K1, "DUECLOCK_DATA_DIR": str(tmp_path / "d")}
+    out = str(tmp_path / "cli.dcpg")
+    run = lambda *a: subprocess.run([sys.executable, "-m", "dueclock.core.cli", *a], env=env, capture_output=True, text=True)
+    r = run("pg-backup-create", out, "--db-url", src)
+    assert r.returncode == 0 and "backup written" in r.stdout, r.stderr
+    assert "backup is intact" in run("pg-backup-verify", out).stdout
+    assert "restored a backup" in run("pg-backup-restore", out, "--db-url", dst).stdout
+    bad = run("pg-backup-verify", str(tmp_path / "missing"))
+    assert bad.returncode != 0

@@ -21,6 +21,7 @@ The server is one container: `Dockerfile` (python 3.12, non-root, `requirements-
 | `DUECLOCK_BENCH_RELEASE` | `monthly` (default in production) freezes sector benchmark figures per calendar month; `live` recomputes hourly | no |
 | `DUECLOCK_METRICS_MULTIPROC` | `1` combines web workers and the scheduler worker in `/v1/metrics` | no |
 | `DUECLOCK_DB_CONNECTIONS_PER_URL`, `DUECLOCK_MAX_OPEN_DBS` | PostgreSQL connections: customers in one database share this many connections (default 4); with separate databases per customer, idle connections beyond the second number (default 50) are closed and reopen on use | no |
+| `DUECLOCK_DB_STATEMENT_TIMEOUT_MS` | PostgreSQL statement timeout per transaction (default 60000; `0` turns it off) | no |
 | Separate worker | Run `python -m dueclock.core.worker` as its own process (same environment) and leave `DUECLOCK_SCHEDULER` unset on the web servers. `--once` for a cron job; `--check` exits 1 when the last pass is older than two intervals (use it as the worker's health check) | no |
 | `DUECLOCK_WA_MODE=cloud`, `DUECLOCK_WA_PHONE_NUMBER_ID`, `DUECLOCK_WA_TOKEN`, `DUECLOCK_WA_APP_SECRET`, `DUECLOCK_WA_VERIFY_TOKEN` | WhatsApp Cloud API (not live until set: reminders use a mock sender and nothing reaches buyers) | token, app secret, verify token: **yes** |
 

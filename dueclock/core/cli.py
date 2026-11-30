@@ -47,7 +47,7 @@ def _explain_db_error(e: Exception) -> str:
 
 def main() -> None:
     p = argparse.ArgumentParser(prog="dueclock-core")
-    p.add_argument("command", choices=["create-tenant", "list-tenants", "rotate-key", "serve", "send-reminders", "db-check", "migrate-control", "deactivate-tenant", "preflight", "create-key", "list-keys", "revoke-key", "audit-verify", "create-sandbox", "vault-keygen", "vault-status", "rekey", "migrate-status", "breach-report", "contain-tenant", "retention-run", "create-adviser", "synthetic-check", "backup-create", "backup-verify", "backup-restore", "backup-drill"])
+    p.add_argument("command", choices=["create-tenant", "list-tenants", "rotate-key", "serve", "send-reminders", "db-check", "migrate-control", "deactivate-tenant", "preflight", "create-key", "list-keys", "revoke-key", "audit-verify", "create-sandbox", "vault-keygen", "vault-status", "rekey", "migrate-status", "breach-report", "contain-tenant", "retention-run", "create-adviser", "synthetic-check", "backup-create", "pg-backup-create", "pg-backup-verify", "pg-backup-restore", "backup-verify", "backup-restore", "backup-drill"])
     p.add_argument("name", nargs="?", help="customer name (create-tenant) or tenant id (rotate-key)")
     p.add_argument("--data-dir", default=os.environ.get("DUECLOCK_DATA_DIR", "./data"))
     p.add_argument("--port", type=int, default=8100)
@@ -96,6 +96,31 @@ def main() -> None:
             sys.exit(2)
         print(json.dumps(res, indent=2))
         sys.exit(0 if res["ok"] else 1)
+    if a.command in ("pg-backup-create", "pg-backup-verify", "pg-backup-restore"):
+        from . import pgbackup as PB
+        from .backup import BackupError as _BE
+        from .vault import Vault
+        try:
+            if not a.name:
+                p.error("usage: pg-backup-create OUT.dcpg --db-url URL | pg-backup-verify FILE | pg-backup-restore FILE --db-url EMPTY_DATABASE_URL")
+            vt = Vault.from_env()
+            if a.command == "pg-backup-verify":
+                m = PB.verify(a.name, vt)
+                print(f"backup is intact: {m['frames']} frames, {m['bytes']} bytes, made {m['created_at']}")
+            else:
+                url = a.db_url or os.environ.get("DUECLOCK_TENANT_DB_URL") or os.environ.get("DUECLOCK_CONTROL_DB_URL")
+                if not url:
+                    p.error("--db-url (or DUECLOCK_TENANT_DB_URL) is required")
+                if a.command == "pg-backup-create":
+                    m = PB.create(url, a.name, vt)
+                    print(f"backup written: {m['frames']} frames, {m['bytes']} bytes, key {m['key_id']}")
+                else:
+                    m = PB.restore(a.name, url, vt)
+                    print(f"restored a backup made {m['created_at']}")
+        except _BE as ex:
+            print(f"pg backup: {ex}", file=sys.stderr)
+            sys.exit(2)
+        sys.exit(0)
     if a.command in ("backup-create", "backup-verify", "backup-restore", "backup-drill"):
         from . import backup as BK
         from .vault import Vault
