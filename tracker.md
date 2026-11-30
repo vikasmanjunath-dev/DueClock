@@ -66,13 +66,14 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 T-013..T-019: owner/reviewer/partner inputs (see plan.md critical path). Owner's own Python still has the old packages: run `python3 -m pip install -r requirements-dev.txt` (or use a venv) or the docs-drift test fails there (openapi.json differs per FastAPI version).
 
 ## Decisions pending (owner)
-Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot businesses · Q-004 push `build/autonomous-loop` and open a PR to `main` (remote `origin` exists; nothing pushed without your yes).
+Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot businesses · Q-004 resolved 2026-11-30: pushed and PR #1 opened (https://github.com/vikasmanjunath-dev/DueClock/pull/1); merge is the owner's call.
 
 ## Risk log
 Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20), R-002 (16), R-003 (16).
 
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
+- 2026-11-30: owner approved push; PR #1 opened; first GitHub run of tests.yml, audit.yml, secrets.yml pending (workflows were validated locally only).
 - 2026-11-29: T-044 owners can load buyer mobiles/emails from a CSV (Tally often has none): preview then apply, audited.
 - 2026-11-29: T-043 Ask understands common Hindi/Hinglish phrasings (wording unreviewed, answers English).
 - 2026-11-29: T-041 privacy requests confirmed by phone code; T-042 stale metric files removed. Hindi/Kannada lines for the code page are unreviewed drafts (T-014).
