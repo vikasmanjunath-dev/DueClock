@@ -93,7 +93,7 @@ Envs: dev (SQLite), prod (PostgreSQL, `DUECLOCK_ENV=production` preflight blocks
 Layers/targets: `docs/Testing.md`. Release gate (KR4.2): SQLite + 3 PG passes green, `scan_secrets` clean, docs drift test, mutation 30/30 after clock changes. Not coverable without outside: live providers, installer on clean PC, real bank statements.
 
 ## 13 Repo layout
-`dueclock/core` app · `dueclock/connector` agent · `sdk/` · `tests/{core,connector,fixtures}` · `scripts/` (make_docs, mutate_clock, test_postgres, scan_secrets, export_tracker_md, check_os_files) · `docs/` · `deploy/` · `packaging/windows` · `blueprint/` (xlsx roadmap, reviewer pack). Conventions: store is the only SQL; engine pure; every new route is covered automatically by the authz sweep and fuzz tests.
+`dueclock/core` app (public buyer routes in `buyer_routes.py`, owner screen in `owner_ui.py`, the rest in `api.py`) · `dueclock/connector` agent · `sdk/` · `tests/{core,connector,fixtures}` · `scripts/` (make_docs, mutate_clock, test_postgres, scan_secrets, export_tracker_md, check_os_files) · `docs/` · `deploy/` · `packaging/windows` · `blueprint/` (xlsx roadmap, reviewer pack). Conventions: store is the only SQL; engine pure; every new route is covered automatically by the authz sweep and fuzz tests.
 
 ## 14 ADR log
 | ID | Decision | Consequence / reversibility | Revisit |
