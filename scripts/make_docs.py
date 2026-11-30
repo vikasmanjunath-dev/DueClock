@@ -92,8 +92,9 @@ def data_model():
 def cli_and_config():
     import argparse
     envs = {}
-    for d, _, fs in os.walk(os.path.join(ROOT, "dueclock")):
-        for f in fs:
+    for d, dirs, fs in sorted(os.walk(os.path.join(ROOT, "dueclock"))):
+        dirs.sort()                                                  # directory listing order differs between file systems (macOS vs Linux): the "defined in" file must not
+        for f in sorted(fs):
             if f.endswith(".py"):
                 for ln, line in enumerate(open(os.path.join(d, f), encoding="utf-8"), 1):
                     for m in re.finditer(r"DUECLOCK_[A-Z_]+|CRON_SECRET|\bPGPASSWORD\b", line):
