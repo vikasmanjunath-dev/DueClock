@@ -279,3 +279,18 @@ def test_save_profile_without_config_says_run_setup_first(tmp_path, capsys):
         code = cli.main(["tally-check", "--config", str(tmp_path / "missing.json"), "--out-dir", str(tmp_path / "o"), "--save-profile"])
     err = capsys.readouterr().err
     assert "setup" in err and "Nothing saved" in err and not (tmp_path / "missing.json").exists()
+
+
+def test_console_with_a_legacy_code_page_never_crashes_on_hindi_names(monkeypatch, capsys):
+    """A Windows console in cp437 or ASCII cannot show Devanagari: the connector prints a placeholder instead of dying with UnicodeEncodeError."""
+    import io
+    import sys
+    from dueclock.connector import cli as connector_cli
+    legacy = io.TextIOWrapper(io.BytesIO(), encoding="ascii", errors="strict")
+    monkeypatch.setattr(sys, "stdout", legacy)
+    with pytest.raises(UnicodeEncodeError):
+        print("दुकान")                                                                    # what used to happen
+    connector_cli._safe_console()
+    print("दुकान Zenith Tooling")                                                          # now a replacement character
+    legacy.flush()
+    assert legacy.buffer.getvalue().decode("ascii").strip() == "????? Zenith Tooling"

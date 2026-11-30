@@ -101,7 +101,18 @@ def _task(a) -> int:
     return 0
 
 
+def _safe_console() -> None:
+    """A Windows console often uses a legacy code page (cp437, cp1252): printing a Hindi or Kannada company or buyer name would raise UnicodeEncodeError and end a run. Replace what
+    cannot be shown instead of failing; the data itself is never changed."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 def main(argv=None) -> int:
+    _safe_console()
     p = argparse.ArgumentParser(prog="dueclock-connector")
     p.add_argument("command", choices=["probe", "diagnose", "run-once", "import-export", "status", "serve", "setup", "install-task", "remove-task", "version", "doctor", "tally-check", "tally-fixture"])
     p.add_argument("file", nargs="?", help="import-export: the export file; tally-fixture: the capture to turn into a test fixture")
