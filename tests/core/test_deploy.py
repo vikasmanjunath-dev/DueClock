@@ -101,8 +101,17 @@ def test_ready_endpoint_reflects_the_control_database(tmp_path):
     app = create_core_app(str(tmp_path))
     c = TestClient(app)
     assert c.get("/v1/health").json()["status"] == "ok" and c.get("/v1/ready").json() == {"status": "ready"}
-    app.state.control.db.close()
+    db = app.state.control.db
+    good_dsn = getattr(db, "_dsn", None)
+    db.close()
+    if db.kind == "pg":
+        assert c.get("/v1/ready").status_code == 200                      # a dropped PostgreSQL connection is replaced on its own (B-024): still ready
+        db.close()
+        db._dsn = "postgresql://nobody@127.0.0.1:1/none"                 # a real outage: the reconnect itself fails
     assert c.get("/v1/ready").status_code == 503
+    if good_dsn:
+        db._dsn = good_dsn
+        assert c.get("/v1/ready").json() == {"status": "ready"}          # and it recovers once the database is back
 
 
 def test_serve_passes_host_port_and_proxy_settings(monkeypatch):

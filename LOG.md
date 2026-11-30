@@ -52,3 +52,5 @@ Format: date | what | test result | commit
 2026-11-30 | Pushed build/autonomous-loop; PR #1 opened against main; CI on GitHub: 1 passing, 4 pending at open time
 2026-11-30 | T-045 PDF bank statement import (bank_import.parse_pdf_text/parse_pdf, API format=pdf, /app/credits/import-pdf) | targeted 16 passed; full runs green (below) | committed
 2026-11-30 | T-045 full results: SQLite 898 passed/20 skipped; PG 925 / 910 / 910 passed | committed and pushed to PR #1
+2026-11-30 | T-046 PG reconnect (store.Database._lost/_reconnect; execute, query, insert_unique): new PG-only test passes in 3 modes, fails on old code | full runs below | committed
+2026-11-30 | T-046 results: SQLite 898 passed/21 skipped; PG 926 / 911 / 910 passed + 1 failure in pass 3 (test_ready_endpoint expected 503 after closing the control connection; with auto-reconnect the database is reachable, so the test now simulates a real outage and checks recovery); fixed test passes in all three PG modes | committed

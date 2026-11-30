@@ -192,6 +192,7 @@ class Database:
             import psycopg2.extras
             self.kind = "pg"
             clean, self.schema = split_schema_param(url)
+            self._dsn = clean
             self.conn = psycopg2.connect(clean)
             self._cursor_factory = psycopg2.extras.RealDictCursor
             if self.schema:                                  # shared database: all customers live in one dedicated schema
@@ -216,6 +217,8 @@ class Database:
         return sql.replace("%", "%%").replace("?", "%s") if self.kind == "pg" else sql
 
     def _cur(self):
+        if self.kind == "pg" and self.conn.closed and self._depth == 0:       # psycopg2 already knows the connection is gone
+            self._reconnect()
         return self.conn.cursor(cursor_factory=self._cursor_factory) if self.kind == "pg" else self.conn.cursor()
 
     def _prefix(self) -> str:
@@ -224,6 +227,23 @@ class Database:
             self._tx_open = True
             return f'SET LOCAL search_path TO "{self.schema}"; '
         return ""
+
+    def _lost(self, e: BaseException) -> bool:
+        """PostgreSQL only: the server or a pooler dropped our connection (restart, idle timeout, failover)."""
+        if self.kind != "pg":
+            return False
+        import psycopg2
+        return isinstance(e, (psycopg2.OperationalError, psycopg2.InterfaceError))
+
+    def _reconnect(self) -> None:
+        """Open a fresh connection after the old one was lost. Only ever called outside a transaction (a lost transaction cannot be resumed)."""
+        import psycopg2
+        try:
+            self.conn.close()
+        except Exception:                                  # noqa: BLE001 - the old connection is already dead
+            pass
+        self.conn = psycopg2.connect(self._dsn)
+        self._tx_open = False
 
     def _commit(self) -> None:
         self.conn.commit()
@@ -275,7 +295,14 @@ class Database:
             cur = self._cur()
             if self.kind == "pg":
                 import psycopg2.errors
-                cur.execute(self._prefix() + "SAVEPOINT dc_unique")
+                try:
+                    cur.execute(self._prefix() + "SAVEPOINT dc_unique")
+                except Exception as e:
+                    if not (self._depth == 0 and self._lost(e)):
+                        raise
+                    self._reconnect()                                          # dropped connection before anything was written: reconnect once
+                    cur = self._cur()
+                    cur.execute(self._prefix() + "SAVEPOINT dc_unique")
                 try:
                     cur.execute(self._sql(sql), params)
                 except psycopg2.errors.UniqueViolation:
@@ -304,10 +331,15 @@ class Database:
             cur = self._cur()
             try:
                 cur.execute(self._prefix() + self._sql(sql), params)
-            except Exception:
-                if self._depth == 0 and self.kind == "pg":
-                    self._rollback()                      # never leave the connection in an aborted transaction
-                raise
+            except Exception as e:
+                if self._depth == 0 and self._lost(e):          # dropped connection, nothing committed yet: reconnect once and run the statement again
+                    self._reconnect()
+                    cur = self._cur()
+                    cur.execute(self._prefix() + self._sql(sql), params)
+                else:
+                    if self._depth == 0 and self.kind == "pg":
+                        self._rollback()                      # never leave the connection in an aborted transaction
+                    raise
             if self._depth == 0:
                 self._commit()
             return cur.rowcount
@@ -316,8 +348,16 @@ class Database:
         with self.lock:
             cur = self._cur()
             try:
-                cur.execute(self._prefix() + self._sql(sql), params)
-                rows = [{k: _plain(v) for k, v in dict(r).items()} for r in cur.fetchall()]
+                try:
+                    cur.execute(self._prefix() + self._sql(sql), params)
+                    rows = [{k: _plain(v) for k, v in dict(r).items()} for r in cur.fetchall()]
+                except Exception as e:
+                    if not (self._depth == 0 and self._lost(e)):
+                        raise
+                    self._reconnect()                                  # dropped connection: reconnect once and read again (reads are safe to repeat)
+                    cur = self._cur()
+                    cur.execute(self._prefix() + self._sql(sql), params)
+                    rows = [{k: _plain(v) for k, v in dict(r).items()} for r in cur.fetchall()]
             except Exception:
                 if self._depth == 0 and self.kind == "pg":
                     self._rollback()

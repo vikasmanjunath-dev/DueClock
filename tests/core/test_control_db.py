@@ -155,3 +155,30 @@ def test_a_hosted_control_database_refuses_to_put_customer_data_on_local_disk(tm
         assert real_create(cp, "Fine")                                       # the environment variable is honoured
     else:
         assert cp.create_tenant("Local")                                     # SQLite control database: local files remain the default
+
+
+@pytest.mark.skipif(not PG, reason="needs PostgreSQL (DUECLOCK_TEST_PG_URL)")
+def test_a_dropped_postgres_connection_is_replaced_outside_transactions_and_not_inside_them():
+    """Hosted databases restart and poolers time out idle connections: the app must recover on its own instead of failing until the process is restarted."""
+    from dueclock.core.store import Database
+    db, admin = Database(PG), Database(PG)
+    pid = db.one("SELECT pg_backend_pid() AS p")["p"]
+    admin.query("SELECT pg_terminate_backend(%s)" % pid)
+    assert db.one("SELECT 1 AS n")["n"] == 1                                   # a read after the drop reconnects and succeeds
+    db.execute("CREATE TEMP TABLE IF NOT EXISTS dc_t (n INTEGER)")
+    pid2 = db.one("SELECT pg_backend_pid() AS p")["p"]
+    assert pid2 != pid
+    admin.query("SELECT pg_terminate_backend(%s)" % pid2)
+    assert db.execute("SELECT 1") is not None                                  # a write-type statement reconnects too (nothing was committed before the drop)
+    pid3 = db.one("SELECT pg_backend_pid() AS p")["p"]
+    admin.query("SELECT pg_terminate_backend(%s)" % pid3)
+    assert db.insert_unique("CREATE TEMP TABLE IF NOT EXISTS dc_u (id TEXT PRIMARY KEY)") in (True, False)
+    pid4 = db.one("SELECT pg_backend_pid() AS p")["p"]
+    with pytest.raises(Exception):
+        with db.transaction():
+            db.query("SELECT 1")
+            admin.query("SELECT pg_terminate_backend(%s)" % pid4)
+            db.query("SELECT 1")                                               # inside a transaction a lost connection is an error, never a silent restart
+    assert db.one("SELECT 1 AS n")["n"] == 1                                   # and the next use recovers
+    db.conn.close()
+    assert db.one("SELECT 2 AS n")["n"] == 2                                   # a connection psycopg2 already knows is closed is replaced before use
