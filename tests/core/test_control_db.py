@@ -223,4 +223,26 @@ def test_customers_in_one_postgres_database_share_a_few_connections_and_idle_one
     cp._stores.clear(); cp._dbs.clear(); made.clear()
     cp.store_for(ctx(1, "sqlite:///" + str(tmp_path / "a.db")))
     cp.store_for(ctx(2, "sqlite:///" + str(tmp_path / "b.db")))
-    assert len(made) == 2 and not cp._dbs                                                              # SQLite files are never shared
+    assert len(made) == 2 and len(cp._dbs) == 2                                                        # SQLite files are tracked for eviction but never shared
+
+
+@pytest.mark.skipif(bool(PG or os.environ.get("DUECLOCK_TENANT_DB_URL") or os.environ.get("DUECLOCK_CONTROL_DB_URL")), reason="SQLite customers only")
+def test_idle_sqlite_connections_are_closed_beyond_the_limit_and_reopen_on_use(tmp_path, monkeypatch):
+    """Without a cap every customer's SQLite file stays open: a process runs out of file handles near 1,000 customers."""
+    from dueclock.core.store import ControlPlane
+    monkeypatch.setenv("DUECLOCK_MAX_OPEN_DBS", "5")
+    cp = ControlPlane(str(tmp_path))
+    keys = []
+    for i in range(20):
+        tid, key = cp.create_tenant(f"Customer {i}")
+        keys.append(key)
+    stores = [cp.store_for(cp.authenticate(k)) for k in keys]
+    open_now = lambda: sum(1 for st in stores if st.db.conn is not None)
+    assert open_now() <= 6 and open_now() >= 1                                                         # evicted down to the cap (the newest are open)
+    assert [st.db.one("SELECT COUNT(*) AS n FROM buyers WHERE tenant_id = ?", (st.tid,))["n"] for st in stores] == [0] * 20   # every store still works: closed ones reopen on use
+    mem = ControlPlane.__new__(ControlPlane)
+    from dueclock.core.store import Database
+    m = Database("sqlite:///:memory:")
+    m.execute("CREATE TABLE t (n INTEGER)")
+    m.execute("INSERT INTO t VALUES (1)")
+    assert m.close_idle() is False and m.one("SELECT n FROM t")["n"] == 1                              # an in-memory database is never closed: it would lose its data
