@@ -182,3 +182,45 @@ def test_a_dropped_postgres_connection_is_replaced_outside_transactions_and_not_
     assert db.one("SELECT 1 AS n")["n"] == 1                                   # and the next use recovers
     db.conn.close()
     assert db.one("SELECT 2 AS n")["n"] == 2                                   # a connection psycopg2 already knows is closed is replaced before use
+
+
+def test_customers_in_one_postgres_database_share_a_few_connections_and_idle_ones_can_be_closed(tmp_path, monkeypatch):
+    """1,000 customers must not open 1,000 PostgreSQL connections. Uses a stand-in Database so it needs no server."""
+    from dueclock.core import store as S
+    made, closed = [], []
+
+    class FakeDB:
+        kind = "pg"
+
+        def __init__(self, url):
+            made.append(url)
+            self.url = url
+
+        def close_idle(self):
+            closed.append(self.url)
+            return True
+    monkeypatch.setattr(S, "Database", FakeDB)
+    monkeypatch.setattr(S, "TenantStore", lambda db, tid: (db, tid))
+    cp = S.ControlPlane.__new__(S.ControlPlane)
+    import threading
+    from collections import OrderedDict
+    cp._stores, cp._dbs, cp._lock = {}, OrderedDict(), threading.Lock()
+    ctx = lambda i, url: S.TenantContext(tenant_id=f"t{i}", name="n", db_url=url) if hasattr(S, "TenantContext") else None
+    stores = [cp.store_for(ctx(i, "postgresql://u@h/db?schema=shared")) for i in range(200)]
+    assert len(made) == 4 and len({id(db) for db, _ in stores}) == 4                                  # 200 customers, 4 connections
+    assert cp.store_for(ctx(7, "postgresql://u@h/db?schema=shared")) is cp._stores["t7"]
+    monkeypatch.setenv("DUECLOCK_DB_CONNECTIONS_PER_URL", "2")
+    made.clear()
+    cp._stores.clear(); cp._dbs.clear()
+    for i in range(50):
+        cp.store_for(ctx(i, "postgresql://u@h/other"))
+    assert len(made) == 2
+    cp._stores.clear(); cp._dbs.clear(); made.clear()
+    monkeypatch.setenv("DUECLOCK_MAX_OPEN_DBS", "3")
+    for i in range(6):
+        cp.store_for(ctx(i, f"postgresql://u@h/db{i}"))                                               # separate databases: more than 3 open, the oldest are asked to close
+    assert len(made) == 6 and closed and closed[0] == "postgresql://u@h/db0"
+    cp._stores.clear(); cp._dbs.clear(); made.clear()
+    cp.store_for(ctx(1, "sqlite:///" + str(tmp_path / "a.db")))
+    cp.store_for(ctx(2, "sqlite:///" + str(tmp_path / "b.db")))
+    assert len(made) == 2 and not cp._dbs                                                              # SQLite files are never shared
