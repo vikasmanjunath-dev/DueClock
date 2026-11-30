@@ -51,7 +51,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_SMS_SENDER` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMS_TEMPLATE_IDS` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMS_URL` | `dueclock/core/channels.py` |
-| `DUECLOCK_SMS_WEBHOOK_SECRET` | `dueclock/core/api.py` |
+| `DUECLOCK_SMS_WEBHOOK_SECRET` | `dueclock/core/reminder_routes.py` |
 | `DUECLOCK_SMTP_FROM` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMTP_HOST` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMTP_PASSWORD` | `dueclock/core/channels.py` |
