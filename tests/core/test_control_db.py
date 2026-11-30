@@ -246,3 +246,25 @@ def test_idle_sqlite_connections_are_closed_beyond_the_limit_and_reopen_on_use(t
     m.execute("CREATE TABLE t (n INTEGER)")
     m.execute("INSERT INTO t VALUES (1)")
     assert m.close_idle() is False and m.one("SELECT n FROM t")["n"] == 1                              # an in-memory database is never closed: it would lose its data
+
+
+@pytest.mark.skipif(not PG, reason="needs PostgreSQL (DUECLOCK_TEST_PG_URL)")
+def test_a_runaway_postgres_query_is_cancelled_and_the_connection_stays_usable(monkeypatch):
+    """Connections are shared between customers now: one slow query must not hold everyone's connection for minutes."""
+    import time
+    import psycopg2
+    from dueclock.core.store import Database
+    monkeypatch.setenv("DUECLOCK_DB_STATEMENT_TIMEOUT_MS", "400")
+    db = Database(PG)
+    t = time.time()
+    with pytest.raises(psycopg2.errors.QueryCanceled):
+        db.query("SELECT pg_sleep(5)")
+    assert time.time() - t < 3
+    assert db.one("SELECT 1 AS n")["n"] == 1                                    # rolled back: the connection works again
+    with pytest.raises(psycopg2.errors.QueryCanceled):
+        with db.transaction():
+            db.query("SELECT 1")
+            db.query("SELECT pg_sleep(5)")                                     # inside a transaction the same limit applies
+    assert db.one("SELECT 2 AS n")["n"] == 2
+    monkeypatch.setenv("DUECLOCK_DB_STATEMENT_TIMEOUT_MS", "0")
+    assert Database(PG).one("SELECT pg_sleep(0.6), 3 AS n")["n"] == 3           # 0 switches the limit off

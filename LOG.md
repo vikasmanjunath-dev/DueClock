@@ -56,3 +56,5 @@ Format: date | what | test result | commit
 2026-11-30 | T-046 results: SQLite 898 passed/21 skipped; PG 926 / 911 / 910 passed + 1 failure in pass 3 (test_ready_endpoint expected 503 after closing the control connection; with auto-reconnect the database is reachable, so the test now simulates a real outage and checks recovery); fixed test passes in all three PG modes | committed
 2026-11-30 | T-047 bounded PG connections (ControlPlane._database_for, Database.close_idle) + docs regenerated (2 new env vars) | SQLite 899 passed/21 skipped; PG 927 / 912 / 912 passed (note: test_postgres.sh stops after a failing pass, so a failure in pass 1 hides passes 2-3) | committed and pushed
 2026-11-30 | T-048 SQLite idle eviction (Database.close_idle for sqlite, lazy reopen) | SQLite 900 passed/21 skipped; PG 927 / 912 / 912 passed (new test skipped on PG modes) | committed and pushed
+2026-11-30 | T-049 PG statement_timeout via SET LOCAL (store._prefix) | covered by the same full runs | committed and pushed
+2026-11-30 | T-050 pgbackup.py + CLI pg-backup-*; docs regenerated | targeted: 3 tests x 3 PG modes pass; full run below | pending commit

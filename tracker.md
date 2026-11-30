@@ -50,6 +50,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-046 | M3 | Reconnect after a dropped PostgreSQL connection (B-024) | fix | P0 | 3 | ✅ | — | PG test terminates the backend: reads, writes and the claim savepoint recover outside transactions, error inside one; old code fails it | R-003,KR3.1 |
 | T-047 | M3 | Bounded PostgreSQL connections: customers share a small pool per database; idle per-customer connections closed (B-025) | fix | P0 | 3 | ✅ | T-046 | unit test (stand-in Database); full suite on PG modes 2 and 3 (shared) green: 927/912/912 | R-003,KR3.1,F-051 |
 | T-048 | M3 | Evict idle SQLite connections beyond a cap (B-026) | fix | P2 | 2 | ✅ | T-047 | test: 20 customers, cap 5: ≤6 open, every store still works; in-memory DB never closed | R-003,F-051 |
+| T-049 | M3 | PostgreSQL statement timeout per transaction (B-027) | fix | P1 | 1 | ✅ | T-047 | PG test: 5 s sleep cancelled at 0.4 s limit, connection usable after, 0 disables | R-003,KR3.1 |
+| T-050 | M3 | Streaming encrypted PostgreSQL backup: `pg-backup-create/verify/restore` (pg_dump in 1 MiB sealed frames, trailer with count and SHA-256, empty-target-only restore) | feat | P1 | 5 | ✅ | T-047 | `test_pgbackup.py` (3 tests incl. wrong key, cut, flipped, extra bytes, reordered frames, CLI) in all 3 PG modes | KR3.2,R-003,F-050 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -60,7 +62,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 30/30 | 100% | 0 h open |
+| M3 | 32/32 | 100% | 0 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
@@ -78,6 +80,8 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
 - 2026-11-30: owner approved push; PR #1 opened; first GitHub run of tests.yml, audit.yml, secrets.yml pending (workflows were validated locally only).
+- 2026-11-30: T-050 PostgreSQL customers can be backed up encrypted without loading the database into memory (the SQLite archive still does; fine at pilot size).
+- 2026-11-30: T-049 runaway PostgreSQL queries are cancelled after 60 s (configurable).
 - 2026-11-30: T-048 idle SQLite connections evicted beyond a cap (file-handle limit).
 - 2026-11-30: T-047 connection count no longer grows with customers (200 customers → 4 connections per database).
 - 2026-11-30: T-046 app now survives a PostgreSQL restart/idle drop without a process restart (B-024).
