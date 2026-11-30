@@ -1,6 +1,6 @@
 # Feature status
 
-Generated 2026-11-29 by scripts/export_tracker_md.py from scripts/make_roadmap_tracker.py. Do not edit by hand.
+Generated 2026-11-30 by scripts/export_tracker_md.py from scripts/make_roadmap_tracker.py. Do not edit by hand.
 
 ## Features
 
@@ -24,7 +24,7 @@ Generated 2026-11-29 by scripts/export_tracker_md.py from scripts/make_roadmap_t
 | F-016 | P1 | P1 | DONE | What-if and settlement calculator | Built 2026-11-19: settlement.py, POST /v1/invoices/{id}/settlement and an owner What-if page: full settlement with interest waiver and early-payment discount, p |
 | F-017 | P1 | P1 | IN_PROGRESS | Part payments, credit notes, advances, TDS | Built 2026-11-19: owner-screen form to add, replace and remove adjustments with real dates (guessed Tally dates flagged); dated adjustments (bank matches exact, |
 | F-018 | P1 | P1 | DONE | Per-invoice UPI payment link and QR | Built 2026-11-19: upi.py: payment link with reference (DCxxxxxx) in the note and transaction reference, inline QR (decodes back to the link), and the matcher re |
-| F-019 | P1 | P1 | IN_PROGRESS | Bank statement auto-match | Benchmark met on synthetic credits (99% top-1, 0 wrong auto-confirms over 5 seeds). Still open: real bank statements, PDF statements. |
+| F-019 | P1 | P1 | IN_PROGRESS | Bank statement auto-match | Benchmark met on synthetic credits (99% top-1, 0 wrong auto-confirms over 5 seeds). PDF statements with a text layer added 2026-11-30 (running-balance direction |
 | F-020 | P1 | P2 | TODO | Account Aggregator bank feed | Sandbox feed reconciles a test account. |
 | F-021 | P1 | P1 | IN_PROGRESS | Multi-channel cadence | Built 2026-11-19: SMS and email senders, per-buyer preferred channel and channel consent, fallback to the next channel after a permanent failure, one message pe |
 | F-022 | P1 | P2 | IN_PROGRESS | Send-time and tone optimiser | Built 2026-11-19: read-time capture from WhatsApp receipts, learned preferred hour per buyer, 50/50 holdout by buyer and a report comparing the two groups. Whet |

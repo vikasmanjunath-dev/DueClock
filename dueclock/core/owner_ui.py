@@ -1191,6 +1191,34 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     async def act_import(request: Request):
         return await pay_action(request, lambda s, f: reconcile.import_credits(s, parse_csv(f.get("text", ""))), "imported")
 
+    @app.post("/app/credits/import-pdf")
+    async def act_import_pdf(request: Request):
+        """A bank statement PDF (with a text layer) uploaded from the payments page. Credits are read, debits ignored; rows it cannot classify are listed, not guessed."""
+        a = auth(request)
+        if a is None:
+            return RedirectResponse("/app/login", status_code=303)
+        store, _ctx, csrf = a
+        try:
+            async with request.form() as fm:
+                if not hmac.compare_digest(str(fm.get("csrf", "")), csrf):
+                    return html(not_found_page().replace("Not found", "Request not allowed"), 403)
+                up = fm.get("file")
+                data = await up.read(5 * 1024 * 1024 + 1) if up is not None and hasattr(up, "read") else b""
+        except Exception:                                                          # noqa: BLE001 - a malformed upload is a user error, not a server error
+            return back("/app/payments", err="invalid")
+        if not data.startswith(b"%PDF") or len(data) > 5 * 1024 * 1024:
+            return back("/app/payments", err="invalid")
+        from .bank_import import parse_pdf
+        parsed = parse_pdf(data)
+        if parsed.errors and not parsed.credits:
+            return back("/app/payments", err="invalid")
+        try:
+            reconcile.import_credits(store, parsed)
+        except reconcile.ReconError as e:
+            return back("/app/payments", err="invalid" if e.status == 422 else "conflict")
+        store.audit(request.state.actor, "credits.import_pdf", f"{len(parsed.credits)} credit(s), {parsed.ignored_debits} debit(s) ignored, {len(parsed.errors)} row(s) not read")
+        return back("/app/payments", "imported")
+
     @app.post("/app/matches/{match_id}/{verb}")
     async def act_match(match_id: str, verb: str, request: Request):
         fns = {"confirm": (lambda s, f: reconcile.confirm(s, match_id, "owner screen", u.now_fn().isoformat(timespec="seconds")), "confirmed"),

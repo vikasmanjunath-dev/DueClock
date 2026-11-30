@@ -114,11 +114,12 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | Method | Path | What | Body fields (* required) | Query |
 |---|---|---|---|---|
 | `POST` | `/app/credits/import` | Act Import | - | - |
+| `POST` | `/app/credits/import-pdf` | A bank statement PDF (with a text layer) uploaded from the payments page. Credits are read, debits ignored; rows it cannot classify are listed, not guessed. | - | - |
 | `POST` | `/app/credits/{credit_id}/ignore` | Act Ignore | - | - |
 | `POST` | `/app/credits/{credit_id}/manual` | Act Manual | - | - |
 | `GET` | `/app/payments` | Payments | - | - |
 | `GET` | `/v1/credits` | List Credits | - | `status` |
-| `POST` | `/v1/credits/import` | Import Credits | `format`, `text`, `rows` | - |
+| `POST` | `/v1/credits/import` | Import Credits | `format`, `text`, `content_base64`, `rows` | - |
 | `GET` | `/v1/credits/{credit_id}` | Get Credit | - | - |
 | `POST` | `/v1/credits/{credit_id}/ignore` | Ignore | - | - |
 | `POST` | `/v1/credits/{credit_id}/manual` | Manual Match | `allocations`* | - |
@@ -284,6 +285,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/app/clients/{tenant_id}/open` |
 | `POST` | `/app/contacts` |
 | `POST` | `/app/credits/import` |
+| `POST` | `/app/credits/import-pdf` |
 | `POST` | `/app/credits/{credit_id}/ignore` |
 | `POST` | `/app/credits/{credit_id}/manual` |
 | `POST` | `/app/evidence/{evidence_id}/delete` |
