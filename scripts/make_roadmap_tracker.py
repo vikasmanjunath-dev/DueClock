@@ -65,7 +65,7 @@ F = [
  ("F-018","P1","Collections","Per-invoice UPI payment link and QR","UPI intent and QR with the invoice reference; reconcile when money arrives.","Shortens the last mile.","F-019",
   "M","P1","Done","Built 2026-11-19: upi.py: payment link with reference (DCxxxxxx) in the note and transaction reference, inline QR (decodes back to the link), and the matcher resolves credits by that reference. Real bank-app behaviour with tr/tn not yet checked.","Reference handling differs by bank app.","None"),
  ("F-019","P1","Collections","Bank statement auto-match","Ingest CSV/PDF statements; fuzzy match by amount, reference, buyer; propose mark-paid with confidence.","Removes manual reconciliation.","",
-  "L","P1","In progress","Benchmark met on synthetic credits (99% top-1, 0 wrong auto-confirms over 5 seeds). Still open: real bank statements, PDF statements.","Messy narrations.","None"),
+  "L","P1","In progress","Benchmark met on synthetic credits (99% top-1, 0 wrong auto-confirms over 5 seeds). PDF statements with a text layer added 2026-11-30 (running-balance direction, no guessing; unverified on real bank PDFs; no OCR). Still open: real bank statements.","Messy narrations.","None"),
  ("F-020","P1","Collections","Account Aggregator bank feed","Consented bank data via a licensed AA partner for hands-free reconciliation.","No uploads.","F-019",
   "L","P2","Not started","Sandbox feed reconciles a test account.","Partner onboarding.","AA partner"),
  ("F-021","P1","Collections","Multi-channel cadence","WhatsApp, email, SMS and voice IVR with per-buyer preferred channel and fallback.","Reach the buyer where they respond.","",

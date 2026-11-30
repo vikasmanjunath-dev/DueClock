@@ -329,7 +329,10 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
                       f'<form method="post" action="/app/credits/{e(cr["id"])}/ignore" style="margin-top:6px">{_csrf(csrf)}<button class="alt" type="submit">Ignore this credit</button></form>')
         cards.append(f'<div class="c">{head}{ms}{manual}</div>')
     imp = (f'<div class="c"><h2>Import a bank statement</h2><form method="post" action="/app/credits/import">{_csrf(csrf)}<label for="t">Paste the CSV (with the header row)</label>'
-           f'<textarea id="t" name="text" rows="5" required></textarea><p><button type="submit">Import and suggest matches</button></p></form></div>')
+           f'<textarea id="t" name="text" rows="5" required></textarea><p><button type="submit">Import and suggest matches</button></p></form>'
+           f'<form method="post" action="/app/credits/import-pdf" enctype="multipart/form-data">{_csrf(csrf)}<label for="pf">Or a statement as a PDF (with selectable text; scans cannot be read)</label>'
+           f'<input id="pf" name="file" type="file" accept=".pdf,application/pdf" required><p class="muted">Credits are read from the running balance; anything it cannot classify is skipped, never guessed. Check each suggested match as usual.</p>'
+           f'<p><button type="submit" class="alt">Import the PDF</button></p></form></div>')
     cr_s = s["credits"]
     sumtxt = ", ".join(f'{k}: {v["count"]}' for k, v in sorted(cr_s.items())) or "no credits yet"
     mn = s["matched_not_yet_in_tally"]

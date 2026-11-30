@@ -50,3 +50,5 @@ Format: date | what | test result | commit
 2026-11-29 | T-044 contacts import (contacts_import.py, store.list_buyer_contacts/set_buyer_contact_fields, API + /app/contacts) | targeted 24 passed (authz sweep over the new routes, fuzz, a11y, docs drift, planning gate); full SQLite + PG running at commit, results appended below | committed
 2026-11-29 | Full results for commit e750b02 (contacts import) and the Ask/privacy/metrics commits before it: SQLite 896 passed/20 skipped; PostgreSQL 923 / 908 / 908 passed, 0 failed
 2026-11-30 | Pushed build/autonomous-loop; PR #1 opened against main; CI on GitHub: 1 passing, 4 pending at open time
+2026-11-30 | T-045 PDF bank statement import (bank_import.parse_pdf_text/parse_pdf, API format=pdf, /app/credits/import-pdf) | targeted 16 passed; full runs green (below) | committed
+2026-11-30 | T-045 full results: SQLite 898 passed/20 skipped; PG 925 / 910 / 910 passed | committed and pushed to PR #1

@@ -123,8 +123,9 @@ class DisputeResolveIn(BaseModel):
 
 
 class ImportIn(BaseModel):
-    format: str = "csv"                      # csv | rows
+    format: str = "csv"                      # csv | rows | pdf
     text: Optional[str] = None
+    content_base64: Optional[str] = Field(default=None, max_length=8_000_000)      # pdf: a bank statement with a text layer (no OCR)
     rows: Optional[List[Dict[str, Any]]] = None
 
 
@@ -1303,8 +1304,18 @@ def create_core_app(
             parsed = parse_csv(body.text)
         elif body.format == "rows":
             parsed = parse_rows(body.rows or [], "rows")
+        elif body.format == "pdf":
+            import base64 as _b64
+            from .bank_import import parse_pdf
+            try:
+                raw = _b64.b64decode(body.content_base64 or "", validate=True)
+            except Exception:                                                  # noqa: BLE001
+                raise HTTPException(status_code=422, detail="content_base64 must be valid base64")
+            if not raw.startswith(b"%PDF") or len(raw) > 5 * 1024 * 1024:
+                raise HTTPException(status_code=422, detail="a PDF of at most 5 MB is required")
+            parsed = parse_pdf(raw)
         else:
-            raise HTTPException(status_code=422, detail="format must be csv or rows")
+            raise HTTPException(status_code=422, detail="format must be csv, rows or pdf")
         if len(parsed.credits) > MAX_RECORDS:
             raise HTTPException(status_code=413, detail=f"max {MAX_RECORDS} credits per import")
         return reconcile.import_credits(store, parsed, auto_confirm_at=auto_confirm_at)

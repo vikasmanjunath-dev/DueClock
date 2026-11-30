@@ -98,3 +98,92 @@ def parse_csv(text: str, source: str = "csv") -> ImportResult:
         return r
     reader = csv.DictReader(io.StringIO("\n".join(lines[start:])))
     return parse_rows([dict(r) for r in reader], source)
+
+
+# ---- PDF statements (text layer only; no OCR). Layout differs per bank, so the reader leans on the one thing every statement has: a running balance.
+_PDF_DATE = re.compile(r"^\s*(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{1,2}[ \-][A-Za-z]{3}[ \-]\d{2,4})\b")
+_PDF_AMT = re.compile(r"(?<![\w/.])(\d{1,3}(?:,\d{2,3})*\.\d{2}|\d+\.\d{2})(?:\s*(Cr|Dr|CR|DR))?(?![\w/])")
+_PDF_SKIP = re.compile(r"\b(page \d|statement of account|account (no|number)|customer id|opening balance|closing balance|total|brought forward|carried forward|ifsc|branch)\b", re.I)
+
+
+def _pdf_money(tok: str) -> float:
+    return float(tok.replace(",", ""))
+
+
+def parse_pdf_text(text: str, source: str = "pdf") -> ImportResult:
+    """Reads statement text (one transaction per dated line, balance last). A line is a credit when the balance rose by its amount, a debit when it fell; with no usable
+    balance the row is reported and skipped, never guessed. Continuation lines are joined to the narration. Layouts are unverified against real bank PDFs."""
+    out = ImportResult()
+    opening = None
+    m = re.search(r"opening balance[^0-9\-]{0,30}(\d[\d,]*\.\d{2})", text, re.I)
+    if m:
+        opening = _pdf_money(m.group(1))
+    txns: List[Dict[str, Any]] = []
+    for ln in text.splitlines():
+        dm = _PDF_DATE.match(ln)
+        if dm:
+            rest = ln[dm.end():]
+            amts = list(_PDF_AMT.finditer(rest))
+            if not amts:
+                txns.append({"date": dm.group(1), "narr": rest.strip(), "amts": [], "tags": [], "line": ln})
+                continue
+            narr = rest[:amts[0].start()].strip()
+            txns.append({"date": dm.group(1), "narr": re.sub(r"^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\s+", "", narr), "amts": [_pdf_money(a.group(1)) for a in amts], "tags": [(a.group(2) or "").upper() for a in amts], "line": ln})
+        elif txns and ln.strip() and not _PDF_SKIP.search(ln) and len(ln) < 160:
+            amts = list(_PDF_AMT.finditer(ln))
+            if amts and not txns[-1]["amts"]:                      # the amounts sit on the wrapped second line of a transaction
+                txns[-1]["narr"] = (txns[-1]["narr"] + " " + ln[:amts[0].start()].strip())[:300].strip()
+                txns[-1]["amts"], txns[-1]["tags"] = [_pdf_money(x.group(1)) for x in amts], [(x.group(2) or "").upper() for x in amts]
+            elif amts and not re.search(r"[A-Za-z]", ln) and len(txns[-1]["amts"]) < 3:      # a wrapped line holding only the next amount(s), e.g. the balance
+                txns[-1]["amts"] += [_pdf_money(x.group(1)) for x in amts]
+                txns[-1]["tags"] += [(x.group(2) or "").upper() for x in amts]
+            elif not amts:
+                txns[-1]["narr"] = (txns[-1]["narr"] + " " + ln.strip())[:300]
+    prev = opening
+    for i, t in enumerate(txns, start=1):
+        if not t["amts"]:
+            out.errors.append(f"row {i}: no amount found")
+            continue
+        if len(t["amts"]) == 1:
+            amount, balance = t["amts"][0], None
+        else:
+            balance, rest = t["amts"][-1], [a for a in t["amts"][:-1] if a > 0]
+            amount = rest[-1] if rest else 0.0
+        direction = None
+        if balance is not None and prev is not None and amount:
+            if abs(balance - prev - amount) < 0.011:
+                direction = "credit"
+            elif abs(prev - balance - amount) < 0.011:
+                direction = "debit"
+        if direction is None and len(t["amts"]) == 1 and t["tags"][0] in ("CR", "DR"):
+            direction = "credit" if t["tags"][0] == "CR" else "debit"
+        if balance is not None:
+            prev = balance
+        if direction is None:
+            out.errors.append(f"row {i}: could not tell credit from debit (no usable balance): not imported")
+            continue
+        if direction == "debit":
+            out.ignored_debits += 1
+            continue
+        sub = parse_rows([{"date": t["date"], "narration": t["narr"], "credit": f"{amount:.2f}"}], source)
+        for c in sub.credits:
+            out.credits.append(c)
+        out.errors.extend(f"row {i}: {e}" for e in sub.errors)
+    # the same dedupe numbering as parse_rows, across the whole statement
+    seen: Dict[str, int] = {}
+    for c in out.credits:
+        base = c["dedupe_key"].rsplit("#", 1)[0]
+        seen[base] = seen.get(base, 0) + 1
+        c["dedupe_key"] = f"{base}#{seen[base]}"
+    return out
+
+
+def parse_pdf(data: bytes, source: str = "pdf") -> ImportResult:
+    """A bank statement PDF with a text layer. Scans (no text) are refused with a plain reason: there is no OCR."""
+    from .extract import to_text
+    try:
+        return parse_pdf_text(to_text(data, "statement.pdf"), source)
+    except ValueError as e:
+        r = ImportResult()
+        r.errors.append(str(e))
+        return r

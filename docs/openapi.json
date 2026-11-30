@@ -303,6 +303,18 @@
    },
    "ImportIn": {
     "properties": {
+     "content_base64": {
+      "anyOf": [
+       {
+        "maxLength": 8000000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Content Base64"
+     },
      "format": {
       "default": "csv",
       "title": "Format",
@@ -1040,6 +1052,23 @@
      }
     },
     "summary": "Act Import"
+   }
+  },
+  "/app/credits/import-pdf": {
+   "post": {
+    "description": "A bank statement PDF (with a text layer) uploaded from the payments page. Credits are read, debits ignored; rows it cannot classify are listed, not guessed.",
+    "operationId": "act_import_pdf_app_credits_import_pdf_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Act Import Pdf"
    }
   },
   "/app/credits/{credit_id}/ignore": {
