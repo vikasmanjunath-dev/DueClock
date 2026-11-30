@@ -13,7 +13,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | Variable | First seen in |
 |---|---|
 | `CRON_SECRET` | `dueclock/core/api.py` |
-| `DUECLOCK_ALERT_EMAIL` | `dueclock/core/scheduler.py` |
+| `DUECLOCK_ALERT_EMAIL` | `dueclock/core/alerting.py` |
 | `DUECLOCK_ALLOW_UNREVIEWED_LANGS` | `dueclock/core/language_review.py` |
 | `DUECLOCK_API_KEY` | `dueclock/connector/config.py` |
 | `DUECLOCK_API_RATE_PER_MIN` | `dueclock/core/api.py` |
@@ -23,17 +23,17 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_BACKUP_HOURS` | `dueclock/core/scheduler.py` |
 | `DUECLOCK_BACKUP_KEEP` | `dueclock/core/scheduler.py` |
 | `DUECLOCK_BENCH_RELEASE` | `dueclock/core/benchmarks.py` |
-| `DUECLOCK_CONTROL_DB_URL` | `dueclock/core/store.py` |
+| `DUECLOCK_CONTROL_DB_URL` | `dueclock/core/cli.py` |
 | `DUECLOCK_CRON_SECRET` | `dueclock/core/api.py` |
-| `DUECLOCK_DATA_DIR` | `dueclock/core/worker.py` |
+| `DUECLOCK_DATA_DIR` | `dueclock/core/api.py` |
 | `DUECLOCK_DB_CONNECTIONS_PER_URL` | `dueclock/core/store.py` |
 | `DUECLOCK_DB_STATEMENT_TIMEOUT_MS` | `dueclock/core/store.py` |
-| `DUECLOCK_ENV` | `dueclock/core/language_review.py` |
+| `DUECLOCK_ENV` | `dueclock/core/benchmarks.py` |
 | `DUECLOCK_FLAGS` | `dueclock/core/flags.py` |
 | `DUECLOCK_LANG_REVIEWS_FILE` | `dueclock/core/language_review.py` |
-| `DUECLOCK_MASTER_KEYS` | `dueclock/core/store.py` |
+| `DUECLOCK_MASTER_KEYS` | `dueclock/core/backup.py` |
 | `DUECLOCK_MAX_OPEN_DBS` | `dueclock/core/store.py` |
-| `DUECLOCK_METRICS_MULTIPROC` | `dueclock/core/worker.py` |
+| `DUECLOCK_METRICS_MULTIPROC` | `dueclock/core/api.py` |
 | `DUECLOCK_METRICS_TOKEN` | `dueclock/core/api.py` |
 | `DUECLOCK_NOTICE_APPROVALS` | `dueclock/core/notices.py` |
 | `DUECLOCK_OIDC_CLIENT_ID` | `dueclock/core/oidc.py` |
@@ -43,9 +43,9 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_OIDC_NAME` | `dueclock/core/oidc.py` |
 | `DUECLOCK_PUBLIC_URL` | `dueclock/core/api.py` |
 | `DUECLOCK_RATES_FILE` | `dueclock/core/rate_feed.py` |
-| `DUECLOCK_RULINGS_FILE` | `dueclock/core/rulings.py` |
-| `DUECLOCK_SCHEDULER` | `dueclock/core/worker.py` |
-| `DUECLOCK_SCHEDULER_MINUTES` | `dueclock/core/worker.py` |
+| `DUECLOCK_RULINGS_FILE` | `dueclock/core/review_pack.py` |
+| `DUECLOCK_SCHEDULER` | `dueclock/core/main.py` |
+| `DUECLOCK_SCHEDULER_MINUTES` | `dueclock/core/main.py` |
 | `DUECLOCK_SCHEDULER_WORKERS` | `dueclock/core/scheduler.py` |
 | `DUECLOCK_SMS_AUTH` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMS_SENDER` | `dueclock/core/channels.py` |
@@ -59,15 +59,15 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_SMTP_STARTTLS` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMTP_USER` | `dueclock/core/channels.py` |
 | `DUECLOCK_TALLY_EXPORT` | `dueclock/core/api.py` |
-| `DUECLOCK_TENANT_DB_URL` | `dueclock/core/store.py` |
-| `DUECLOCK_TOKEN_SECRET` | `dueclock/core/tokens.py` |
+| `DUECLOCK_TENANT_DB_URL` | `dueclock/core/cli.py` |
+| `DUECLOCK_TOKEN_SECRET` | `dueclock/core/breach.py` |
 | `DUECLOCK_TRUST_PROXY` | `dueclock/core/cli.py` |
 | `DUECLOCK_WA_API_VERSION` | `dueclock/core/messaging.py` |
 | `DUECLOCK_WA_APP_SECRET` | `dueclock/core/api.py` |
 | `DUECLOCK_WA_BASE_URL` | `dueclock/core/messaging.py` |
-| `DUECLOCK_WA_MODE` | `dueclock/core/preflight.py` |
-| `DUECLOCK_WA_PHONE_NUMBER_ID` | `dueclock/core/preflight.py` |
-| `DUECLOCK_WA_TOKEN` | `dueclock/core/preflight.py` |
+| `DUECLOCK_WA_MODE` | `dueclock/core/messaging.py` |
+| `DUECLOCK_WA_PHONE_NUMBER_ID` | `dueclock/core/messaging.py` |
+| `DUECLOCK_WA_TOKEN` | `dueclock/core/messaging.py` |
 | `DUECLOCK_WA_VERIFY_TOKEN` | `dueclock/core/api.py` |
 | `DUECLOCK_WEBHOOKS_ALLOW_HTTP` | `dueclock/core/webhooks.py` |
 | `PGPASSWORD` | `dueclock/core/cli.py` |
