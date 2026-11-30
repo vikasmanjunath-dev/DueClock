@@ -208,16 +208,22 @@ class Database:
             path = url.replace("sqlite:///", "")
             if path != ":memory:":
                 os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-            self.conn = sqlite3.connect(path, check_same_thread=False)
-            self.conn.row_factory = sqlite3.Row
-            self.conn.execute("PRAGMA foreign_keys=ON")
+            self._path = path
+            self._open_sqlite()
             self._cursor_factory = None
+
+    def _open_sqlite(self) -> None:
+        self.conn = sqlite3.connect(self._path, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys=ON")
 
     def _sql(self, sql: str) -> str:
         # psycopg2 treats every % as a parameter marker: literal percent signs (LIKE patterns) must be doubled first.
         return sql.replace("%", "%%").replace("?", "%s") if self.kind == "pg" else sql
 
     def _cur(self):
+        if self.kind == "sqlite" and self.conn is None:                       # closed while idle to save a file handle: reopen
+            self._open_sqlite()
         if self.kind == "pg" and self.conn.closed and self._depth == 0:       # psycopg2 already knows the connection is gone
             self._reconnect()
         return self.conn.cursor(cursor_factory=self._cursor_factory) if self.kind == "pg" else self.conn.cursor()
@@ -230,15 +236,21 @@ class Database:
         return ""
 
     def close_idle(self) -> bool:
-        """PostgreSQL only: close this connection if nobody is using it (it reopens by itself on next use). Returns whether it was closed."""
-        if self.kind != "pg" or self._depth != 0 or not self.lock.acquire(blocking=False):
+        """Close this connection if nobody is using it; it reopens by itself on next use (PostgreSQL, and SQLite files; never an in-memory database). Returns whether it was closed."""
+        if self._depth != 0 or (self.kind == "sqlite" and (self._path == ":memory:" or self.conn is None)) or not self.lock.acquire(blocking=False):
             return False
         try:
-            if self._depth == 0 and not self.conn.closed:
+            if self._depth != 0:
+                return False
+            if self.kind == "pg":
+                if self.conn.closed:
+                    return False
                 self.conn.close()
                 self._tx_open = False
-                return True
-            return False
+            else:
+                self.conn.close()
+                self.conn = None
+            return True
         finally:
             self.lock.release()
 
@@ -813,12 +825,13 @@ class ControlPlane:
     def _database_for(self, url: str, tenant_id: str) -> "Database":
         """One connection per customer does not scale (1,000 customers would open 1,000 PostgreSQL connections, far above a typical limit of 100). Customers that live in the same
         PostgreSQL database share a small fixed set of connections (DUECLOCK_DB_CONNECTIONS_PER_URL, default 4, chosen by customer); SQLite files each keep their own. When customers
-        have separate PostgreSQL databases, idle connections beyond DUECLOCK_MAX_OPEN_DBS (default 50) are closed, least recently used first; a closed connection reopens on next use."""
-        if not url.startswith(("postgres://", "postgresql://")):
-            return Database(url)
-        import zlib
-        per = max(1, int(os.environ.get("DUECLOCK_DB_CONNECTIONS_PER_URL", "4")))
-        key = (url, zlib.crc32(tenant_id.encode()) % per)
+        have separate PostgreSQL databases or SQLite files, idle connections beyond DUECLOCK_MAX_OPEN_DBS (default 50) are closed, least recently used first (a SQLite process otherwise runs out of file handles near 1,000 customers); a closed connection reopens on next use."""
+        if url.startswith(("postgres://", "postgresql://")):
+            import zlib
+            per = max(1, int(os.environ.get("DUECLOCK_DB_CONNECTIONS_PER_URL", "4")))
+            key = (url, zlib.crc32(tenant_id.encode()) % per)
+        else:
+            key = (url, -1)                                            # a SQLite file belongs to one customer: tracked for eviction, never shared
         db = self._dbs.get(key)
         if db is None:
             db = self._dbs[key] = Database(url)
