@@ -9,7 +9,7 @@ from dueclock.core.backup import BackupError
 from dueclock.core.vault import Vault, generate_key
 
 PG = os.environ.get("DUECLOCK_TEST_PG_URL")
-pytestmark = pytest.mark.skipif(not PG or not shutil.which("pg_dump"), reason="needs PostgreSQL and its client tools (DUECLOCK_TEST_PG_URL, pg_dump)")
+needs_pg = pytest.mark.skipif(not PG or not shutil.which("pg_dump"), reason="needs PostgreSQL and its client tools (DUECLOCK_TEST_PG_URL, pg_dump)")
 K1, K2 = generate_key("k1"), generate_key("k2")
 
 
@@ -44,6 +44,7 @@ def _fill(url, rows=3000, noisy=False):
     return db
 
 
+@needs_pg
 def test_round_trip_into_an_empty_database_and_every_kind_of_damage_is_refused(tmp_path, two_databases):
     from dueclock.core.store import Database
     src, dst = two_databases
@@ -73,6 +74,7 @@ def test_round_trip_into_an_empty_database_and_every_kind_of_damage_is_refused(t
     assert not os.path.exists(str(tmp_path / "x")) and not os.path.exists(out + ".part")
 
 
+@needs_pg
 def test_several_frames_are_chained_and_cannot_be_reordered(tmp_path, two_databases, monkeypatch):
     src, dst = two_databases
     _fill(src, 20000, noisy=True)
@@ -95,6 +97,7 @@ def test_several_frames_are_chained_and_cannot_be_reordered(tmp_path, two_databa
     PB.restore(out, dst, vault())
 
 
+@needs_pg
 def test_command_line_round_trip(tmp_path, two_databases):
     import subprocess
     import sys
@@ -109,3 +112,16 @@ def test_command_line_round_trip(tmp_path, two_databases):
     assert "restored a backup" in run("pg-backup-restore", out, "--db-url", dst).stdout
     bad = run("pg-backup-verify", str(tmp_path / "missing"))
     assert bad.returncode != 0
+
+
+def test_settings_from_newer_client_tools_are_ignored_but_real_errors_are_not():
+    """CI found it: PostgreSQL 17 tools write `SET transaction_timeout = 0`, which a 16 server rejects. Needs no server."""
+    benign = ('pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter "transaction_timeout"\n'
+              'Command was: SET transaction_timeout = 0;\n')
+    real = ('pg_restore: error: could not execute query: ERROR:  relation "buyers" already exists\nCommand was: CREATE TABLE public.buyers (id integer);\n')
+    assert PB.real_errors(benign) == [] and PB.benign_only(benign)
+    assert len(PB.real_errors(real)) == 1 and not PB.benign_only(real)
+    mixed = benign + real
+    assert len(PB.real_errors(mixed)) == 1 and PB.real_errors(mixed)[0].startswith("pg_restore: error: could not execute query: ERROR:  relation")
+    assert PB.real_errors("") == [] and not PB.benign_only("")
+    assert len(PB.real_errors('pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter "x"\nCommand was: CREATE TABLE y();\n')) == 1      # only SET lines are excused
