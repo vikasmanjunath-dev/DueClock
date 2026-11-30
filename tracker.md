@@ -97,4 +97,4 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 - 2026-11-28: session audits T-021..T-029 done; SQLite 879, PG 906/891/893 (LOG.md).
 
 ## Next 5 actions
-1. M3 exit review (all M3 tasks done) → Q-004 push/PR decision. 2. Owner inputs Q-001..Q-003. 3. T-016 hosting account (owner). 4. T-036 uptime monitor config after T-016. 5. Re-run perf at 20,000 invoices to find the next limit.
+1. Read GitHub CI results for PR #1 (auto-fix watches). 2. Owner inputs: Q-001..Q-003, T-016 hosting account. 3. T-036 uptime monitor after T-016. 4. Perf probe at larger books and SQLite-archive streaming (memory) if pilots exceed ~100 customers. 5. T-012 split `api.py` after M5.

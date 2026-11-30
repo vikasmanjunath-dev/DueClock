@@ -58,3 +58,4 @@ Format: date | what | test result | commit
 2026-11-30 | T-048 SQLite idle eviction (Database.close_idle for sqlite, lazy reopen) | SQLite 900 passed/21 skipped; PG 927 / 912 / 912 passed (new test skipped on PG modes) | committed and pushed
 2026-11-30 | T-049 PG statement_timeout via SET LOCAL (store._prefix) | covered by the same full runs | committed and pushed
 2026-11-30 | T-050 pgbackup.py + CLI pg-backup-*; docs regenerated | targeted: 3 tests x 3 PG modes pass; full run below | pending commit
+2026-11-30 | STATUS (T-039..T-050): done 12 tasks (upload handle leak, restore timing, privacy code, Ask Hinglish, contacts import, PDF statements, PG reconnect, bounded connections, SQLite eviction, statement timeout, PG streaming backup, metrics cleanup); in progress none; blocked T-013..T-019 (owner/reviewer/partner); bugs open 0 (B-001..B-027 fixed); next: owner inputs, CI read, T-036 after hosting
