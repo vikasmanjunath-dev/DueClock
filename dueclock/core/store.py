@@ -16,6 +16,7 @@ import re
 import secrets
 import sqlite3
 import threading
+from collections import OrderedDict
 import time
 import uuid
 from contextlib import contextmanager
@@ -227,6 +228,19 @@ class Database:
             self._tx_open = True
             return f'SET LOCAL search_path TO "{self.schema}"; '
         return ""
+
+    def close_idle(self) -> bool:
+        """PostgreSQL only: close this connection if nobody is using it (it reopens by itself on next use). Returns whether it was closed."""
+        if self.kind != "pg" or self._depth != 0 or not self.lock.acquire(blocking=False):
+            return False
+        try:
+            if self._depth == 0 and not self.conn.closed:
+                self.conn.close()
+                self._tx_open = False
+                return True
+            return False
+        finally:
+            self.lock.release()
 
     def _lost(self, e: BaseException) -> bool:
         """PostgreSQL only: the server or a pooler dropped our connection (restart, idle timeout, failover)."""
@@ -481,6 +495,7 @@ class ControlPlane:
             self.db.init(CONTROL_SCHEMA)
             self.db.lock_down()
         self._stores: Dict[str, "TenantStore"] = {}
+        self._dbs: "OrderedDict[Tuple[str, int], Database]" = OrderedDict()
         self._lock = threading.Lock()
 
     def create_tenant(self, name: str, db_url: Optional[str] = None) -> Tuple[str, str]:
@@ -795,11 +810,30 @@ class ControlPlane:
     def list_tenants(self) -> List[Dict[str, Any]]:
         return self.db.query("SELECT id, name, active, created_at FROM tenants ORDER BY created_at")
 
+    def _database_for(self, url: str, tenant_id: str) -> "Database":
+        """One connection per customer does not scale (1,000 customers would open 1,000 PostgreSQL connections, far above a typical limit of 100). Customers that live in the same
+        PostgreSQL database share a small fixed set of connections (DUECLOCK_DB_CONNECTIONS_PER_URL, default 4, chosen by customer); SQLite files each keep their own. When customers
+        have separate PostgreSQL databases, idle connections beyond DUECLOCK_MAX_OPEN_DBS (default 50) are closed, least recently used first; a closed connection reopens on next use."""
+        if not url.startswith(("postgres://", "postgresql://")):
+            return Database(url)
+        import zlib
+        per = max(1, int(os.environ.get("DUECLOCK_DB_CONNECTIONS_PER_URL", "4")))
+        key = (url, zlib.crc32(tenant_id.encode()) % per)
+        db = self._dbs.get(key)
+        if db is None:
+            db = self._dbs[key] = Database(url)
+        self._dbs.move_to_end(key)
+        limit = max(1, int(os.environ.get("DUECLOCK_MAX_OPEN_DBS", "50")))
+        if len(self._dbs) > limit:
+            for k in list(self._dbs)[:len(self._dbs) - limit]:
+                self._dbs[k].close_idle()
+        return db
+
     def store_for(self, ctx: TenantContext) -> "TenantStore":
         with self._lock:
             st = self._stores.get(ctx.tenant_id)
             if st is None:
-                st = TenantStore(Database(ctx.db_url), ctx.tenant_id)
+                st = TenantStore(self._database_for(ctx.db_url, ctx.tenant_id), ctx.tenant_id)
                 self._stores[ctx.tenant_id] = st
             return st
 

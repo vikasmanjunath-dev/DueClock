@@ -26,10 +26,12 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_CONTROL_DB_URL` | `dueclock/core/store.py` |
 | `DUECLOCK_CRON_SECRET` | `dueclock/core/api.py` |
 | `DUECLOCK_DATA_DIR` | `dueclock/core/worker.py` |
+| `DUECLOCK_DB_CONNECTIONS_PER_URL` | `dueclock/core/store.py` |
 | `DUECLOCK_ENV` | `dueclock/core/language_review.py` |
 | `DUECLOCK_FLAGS` | `dueclock/core/flags.py` |
 | `DUECLOCK_LANG_REVIEWS_FILE` | `dueclock/core/language_review.py` |
 | `DUECLOCK_MASTER_KEYS` | `dueclock/core/store.py` |
+| `DUECLOCK_MAX_OPEN_DBS` | `dueclock/core/store.py` |
 | `DUECLOCK_METRICS_MULTIPROC` | `dueclock/core/worker.py` |
 | `DUECLOCK_METRICS_TOKEN` | `dueclock/core/api.py` |
 | `DUECLOCK_NOTICE_APPROVALS` | `dueclock/core/notices.py` |
