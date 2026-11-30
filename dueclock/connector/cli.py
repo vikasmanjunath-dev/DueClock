@@ -57,6 +57,7 @@ def _tally_check(a) -> int:
     from .tally_check import render_text, run_check, save_profile
     from .tally_client import TallyClient
     host, port, bills_tpl = "127.0.0.1", 9000, None
+    no_config = not os.path.exists(a.config)
     try:
         cfg = ConnectorConfig.load(a.config)
         host, port = cfg.tally_host, cfg.tally_port
@@ -69,7 +70,9 @@ def _tally_check(a) -> int:
     rep = run_check(TallyClient(host, port, 30.0), company=a.company, out_dir=out, redact=not a.no_redact, bills_template=bills_tpl)
     print(render_text(rep))
     print("report folder:", out)
-    if a.save_profile and rep["profile"]:
+    if a.save_profile and no_config:
+        print(f"Nothing saved: there is no config at {a.config} yet. Run 'dueclock-connector setup' first, then run this check again with --save-profile.", file=sys.stderr)
+    elif a.save_profile and rep["profile"]:
         try:
             save_profile(a.config, rep["profile"])
             print("saved working request variants to", a.config, rep["profile"])
@@ -98,7 +101,18 @@ def _task(a) -> int:
     return 0
 
 
+def _safe_console() -> None:
+    """A Windows console often uses a legacy code page (cp437, cp1252): printing a Hindi or Kannada company or buyer name would raise UnicodeEncodeError and end a run. Replace what
+    cannot be shown instead of failing; the data itself is never changed."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 def main(argv=None) -> int:
+    _safe_console()
     p = argparse.ArgumentParser(prog="dueclock-connector")
     p.add_argument("command", choices=["probe", "diagnose", "run-once", "import-export", "status", "serve", "setup", "install-task", "remove-task", "version", "doctor", "tally-check", "tally-fixture"])
     p.add_argument("file", nargs="?", help="import-export: the export file; tally-fixture: the capture to turn into a test fixture")

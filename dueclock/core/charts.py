@@ -1,0 +1,39 @@
+"""Inline SVG charts (no scripts, no external files, so the strict Content-Security-Policy stays intact). Styling uses attributes only."""
+from __future__ import annotations
+
+from html import escape as e
+from typing import List, Sequence, Tuple
+
+
+def interest_clock_svg(points: Sequence[Tuple[int, float]], today_offset: int, rest_offsets: Sequence[int], title: str = "Interest since the due date") -> str:
+    """points: (days after the due date, interest in rupees). A line that steps up at each monthly rest, a dot for today, ticks at every rest."""
+    if len(points) < 2:
+        return ""
+    W, H, L, R, T, B = 560, 230, 64, 16, 28, 34
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    x0, x1, y1 = min(xs), max(xs) or 1, max(ys) or 1.0
+    sx = lambda x: L + (x - x0) / max(1, x1 - x0) * (W - L - R)
+    sy = lambda y: H - B - y / y1 * (H - T - B)
+    line = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in points)
+    ticks = "".join(f'<line x1="{sx(r):.1f}" y1="{T}" x2="{sx(r):.1f}" y2="{H - B}" stroke="#d9dde3" stroke-dasharray="3 3"/>'
+                    f'<text x="{sx(r):.1f}" y="{H - B + 14}" font-size="10" text-anchor="middle" fill="#555">{r}d</text>' for r in rest_offsets if x0 <= r <= x1)
+    ycap = f"Rs {y1:,.0f}"
+    cur = next((y for x, y in points if x >= today_offset), points[-1][1])
+    dot = (f'<circle cx="{sx(today_offset):.1f}" cy="{sy(cur):.1f}" r="5" fill="#c62828"/>'
+           f'<text x="{min(sx(today_offset) + 8, W - 90):.1f}" y="{max(sy(cur) - 8, T + 10):.1f}" font-size="11" fill="#c62828">today: Rs {cur:,.0f}</text>') if x0 <= today_offset <= x1 else ""
+    return (f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{e(title)}" xmlns="http://www.w3.org/2000/svg">'
+            f'<title>{e(title)}</title><rect x="0" y="0" width="{W}" height="{H}" fill="#fff"/>'
+            f'<line x1="{L}" y1="{H - B}" x2="{W - R}" y2="{H - B}" stroke="#888"/><line x1="{L}" y1="{T}" x2="{L}" y2="{H - B}" stroke="#888"/>'
+            f'<text x="{L - 6}" y="{T + 4}" font-size="10" text-anchor="end" fill="#555">{e(ycap)}</text><text x="{L - 6}" y="{H - B}" font-size="10" text-anchor="end" fill="#555">0</text>'
+            f'{ticks}<polyline points="{line}" fill="none" stroke="#0b5cad" stroke-width="2.5"/>{dot}'
+            f'<text x="{W / 2:.0f}" y="{H - 4}" font-size="11" text-anchor="middle" fill="#555">days after the due date (dashed lines: monthly rests)</text></svg>')
+
+
+def clock_series(evaluate_at, due, today, horizon: int = 60, max_points: int = 70) -> Tuple[List[Tuple[int, float]], int, List[int]]:
+    """evaluate_at(date) -> interest. Samples from the due date to ``horizon`` days past today. Returns (points, today offset, rest offsets)."""
+    from datetime import timedelta
+    last = max(1, (today - due).days + horizon)
+    step = max(1, -(-last // max_points))
+    offs = sorted(set(list(range(0, last + 1, step)) + [last] + [d for d in range(30, last + 1, 30)] + [max(0, (today - due).days)]))
+    pts = [(o, evaluate_at(due + timedelta(days=o))) for o in offs]
+    return pts, max(0, (today - due).days), list(range(30, last + 1, 30))

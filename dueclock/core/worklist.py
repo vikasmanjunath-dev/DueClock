@@ -1,0 +1,64 @@
+"""Daily collection worklist (F-030): which invoices deserve a person's attention today, in order, with a one-line reason each.
+
+Rules, not a model (a prediction model is F-029). Priority = what is at stake x how late it is, plus interest accruing each day and
+year-end exposure, then scaled by what is blocking progress: a broken promise is urgent, a pending promise or an open dispute is not
+(waiting or resolving, not chasing). Every item lists the parts of its score so the owner can see why it ranks where it does.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Dict, List, Sequence
+
+
+def _score(it: Dict[str, Any]) -> Dict[str, Any]:
+    out, od = it["outstanding"], it["overdue_days"]
+    base = out * (1 + min(od, 120) / 30.0)
+    interest_pts = 30.0 * it["daily_interest"]
+    ye_pts = 0.5 * out if it.get("year_end_risk") else 0.0
+    reasons = [f"Rs {out:,.0f} outstanding" + (f", {od} days overdue" if od > 0 else ", not yet due")]
+    if it["daily_interest"] >= 1:
+        reasons.append(f"interest growing about Rs {it['daily_interest']:,.0f} a day")
+    if ye_pts:
+        reasons.append("will be past the payment limit on 31 March")
+    if it.get("pattern"):
+        reasons.append(it["pattern"])
+    if it.get("promise_note"):
+        reasons.append(it["promise_note"])
+    today, promised = it["today"], it.get("promised_date")
+    dec = it.get("decision") or {}
+    if it["status"] == "DISPUTED":
+        dd = it.get("dispute_days")
+        nf = it.get("dispute_files") or 0
+        files = f"; the buyer added {nf} file(s): read them" if nf else ""
+        action, mult = (f"Resolve the dispute (open {dd} days): reminders are on hold{files}" if dd is not None and dd >= 7 else f"Resolve the dispute: reminders are on hold{files}"), (1.0 if (dd or 0) >= 21 else 0.8 if (dd or 0) >= 7 else 0.6)
+    elif promised and promised < today:
+        action, mult = f"Promise for {promised.isoformat()} was not kept: call the buyer", 1.5
+    elif promised and promised >= today:
+        action, mult = f"Wait: the buyer promised to pay on {promised.isoformat()}", 0.15
+    elif not it["covered"] and od > 0:
+        action, mult = "Follow up (not on the statutory clock)", 0.3
+    elif od > 0 and not it["opted_in"]:
+        action, mult = "Record the buyer's consent so reminders can start, or call", 0.9
+    elif dec.get("action") == "send":
+        action, mult = f"Reminder {dec.get('step')} is due and goes out on the next run", 1.0
+    elif dec.get("action") == "wait":
+        action, mult = f"Reminder {dec.get('step')} is queued ({str(dec.get('reason')).replace('_', ' ').lower()})", 0.8
+    elif od > 0:
+        action, mult = "Call the buyer: every reminder has been sent", 1.2
+    elif ye_pts:
+        action, mult = "Heading past the payment limit by 31 March: ask for payment before then", 0.7
+    elif it["days_remaining"] <= 3:
+        action, mult = f"Due in {it['days_remaining']} day(s): the heads-up goes out automatically", 0.3
+    else:
+        return {}
+    raw = base + interest_pts + ye_pts
+    return {"invoice": it["invoice"], "invoice_id": it["invoice_id"], "buyer": it["buyer"], "outstanding": out, "overdue_days": od, "action": action,
+            "score": round(raw * mult, 1), "blocked": action.startswith(("Wait", "Resolve")), "why": reasons, "year_end_risk": bool(ye_pts)}
+
+
+def build(items: Sequence[Dict[str, Any]], limit: int = 15) -> Dict[str, Any]:
+    ranked = [s for s in (_score(i) for i in items) if s]
+    ranked.sort(key=lambda s: (s["blocked"], -s["score"], -s["outstanding"], s["invoice"]))        # actionable first; waiting and disputes after
+    for n, s in enumerate(ranked, 1):
+        s["rank"] = n
+    return {"count": len(ranked), "items": ranked[:max(1, limit)], "attention_amount": round(sum(s["outstanding"] for s in ranked if not s["action"].startswith("Wait")), 2)}

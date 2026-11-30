@@ -171,7 +171,7 @@ def test_dispute_flow_sync_safety_and_resolution(env):
     env.c.post("/v1/connector/sync", json={"connector_version": "0.1", "records": [dict(REC[0], pending_amount=100000)]}, headers=env.h)
     assert env.status() == "DISPUTED"                                                   # a Tally sync must not clear a dispute
     page = env.get(t).text
-    assert "A dispute has been raised" in page and "I will pay on a date" not in page and 'action="/p/' not in page
+    assert "A dispute has been raised" in page and "I will pay on a date" not in page and page.count('action="/p/') == 1 and "/dispute/file" in page   # the only form left is adding a file
     assert env.c.post(f"/p/{t}/dispute", content="reason=Other", headers=FORM).status_code == 303
     assert env.c.put(f"/v1/invoices/{env.ids['INV/1']}/dispute", json={"resolved": True}, headers=env.h).json() == {"resolved": True}
     assert env.status() == "PENDING"

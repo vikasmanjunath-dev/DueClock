@@ -5,6 +5,8 @@ the Claims sheet: computed for CA review, never a threat or a promise of outcome
 """
 from __future__ import annotations
 
+import contextvars
+
 import base64
 import hashlib
 import re
@@ -13,25 +15,29 @@ from datetime import date
 from html import escape as e
 
 from .i18n import LANGS, LANG_NAMES, norm_lang, reason_label, t
-from typing import Dict, Optional
+from typing import List, Dict, Optional
 from urllib.parse import quote, urlencode
 
+BIG: "contextvars.ContextVar" = contextvars.ContextVar("buyer_big", default=False)      # per request: the buyer chose larger text
 MAX_PAGE_BYTES = 50_000
 PROMISE_MAX_DAYS = 60
 DISPUTE_REASONS = ("Goods not received", "Quality issue", "Wrong amount", "Already paid", "Other")
 _VPA = re.compile(r"^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$")
 
 CSS = (
-    "body{font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f6f7f9;color:#111}"
-    "main{max-width:560px;margin:0 auto;padding:16px}h1{font-size:20px;margin:8px 0}h2{font-size:17px;margin:0 0 8px}"
+    ".qr{display:block;width:200px;height:200px;max-width:100%;margin:8px auto}.qrbox{background:#fff;text-align:center}"
+    "html.big{font-size:125%}.sr{position:absolute;left:-9999px}"
+    "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f6f7f9;color:#111}"
+    "main{max-width:560px;margin:0 auto;padding:16px}h1{font-size:1.25rem;margin:8px 0}h2{font-size:1.062rem;margin:0 0 8px}"
     ".c{background:#fff;border:1px solid #d9dde3;border-radius:10px;padding:14px;margin:12px 0}"
-    ".amt{font-size:30px;font-weight:700}.st{font-weight:600}.warn{border-color:#c77d00;background:#fff8e6}.ok{border-color:#2e7d32;background:#eef8ee}"
-    "table{width:100%;border-collapse:collapse}td{padding:4px 0;vertical-align:top}td:first-child{color:#555;width:42%}"
+    ".amt{font-size:1.875rem;font-weight:700}.st{font-weight:600}.warn{border-color:#c77d00;background:#fff8e6}.ok{border-color:#2e7d32;background:#eef8ee}"
+    "table{width:100%;border-collapse:collapse}td,th{padding:4px 0;vertical-align:top;text-align:left}td:first-child,th[scope=row]{color:#555;width:42%}th[scope=row]{font-weight:400}"
     "a.b,button{display:block;width:100%;box-sizing:border-box;text-align:center;background:#0b5cad;color:#fff;border:0;border-radius:8px;"
     "padding:12px;font:inherit;font-weight:600;text-decoration:none;margin-top:8px}"
     "input,select,textarea{width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid #888;border-radius:6px;margin:4px 0 4px}"
-    "label{font-weight:600}small,.s{color:#444;font-size:14px}footer{color:#444;font-size:13px;margin:16px 0}"
-    ".lg{font-size:14px;color:#444;margin:4px 0}.lg a{color:#0b5cad}"
+    "label{font-weight:600}small,.s{color:#444;font-size:0.875rem}footer{color:#444;font-size:0.8125rem;margin:16px 0}"
+    ".skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#111;padding:8px;z-index:9}:focus-visible{outline:3px solid #0b5cad;outline-offset:2px}"
+    ".lg{font-size:0.875rem;color:#444;margin:4px 0}.lg a{color:#0b5cad}"
 )
 CSS_HASH = "sha256-" + base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
 
@@ -68,11 +74,15 @@ def valid_vpa(vpa: Optional[str]) -> bool:
     return bool(vpa and _VPA.match(vpa))
 
 
-def upi_link(vpa: str, payee: str, amount: float, note: str) -> Optional[str]:
-    """UPI deep link to the seller's own account. We never hold or move money."""
+def upi_link(vpa: str, payee: str, amount: float, note: str, ref: str = "") -> Optional[str]:
+    """UPI deep link to the seller's own account. We never hold or move money. ``ref`` (DCxxxxxx) lets the bank credit be matched to this invoice."""
     if not valid_vpa(vpa) or amount <= 0:
         return None
-    return "upi://pay?" + urlencode({"pa": vpa, "pn": payee[:60], "am": f"{amount:.2f}", "cu": "INR", "tn": note[:50]}, quote_via=quote)
+    q = {"pa": vpa, "pn": payee[:60], "am": f"{amount:.2f}", "cu": "INR"}
+    if ref:
+        q["tr"] = ref
+    q["tn"] = (f"{note} {ref}".strip() if ref else note)[:50]
+    return "upi://pay?" + urlencode(q, quote_via=quote)
 
 
 @dataclass
@@ -99,23 +109,32 @@ class PageData:
     grievance_email: str = "support@dueclock.example"
     notice: str = ""
     lang: str = "en"
+    payref: str = ""
+    received_date: Optional[date] = None
+    dispute_on: Optional[date] = None          # when the buyer raised the latest dispute, its reason, and when the supplier closed it
+    dispute_reason: str = ""
+    dispute_closed: Optional[date] = None
+    languages: tuple = LANGS          # languages offered in the bar (production: reviewed ones only)
+    terms_offer: bool = False         # the seller has proposed credit terms for the buyer to accept
 
 
 def _shell(title: str, body: str, lang: str = "en") -> str:
-    return (f'<!doctype html><html lang="{norm_lang(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<meta name="robots" content="noindex,nofollow"><title>{e(title)}</title><style>{CSS}</style></head><body><main>{body}</main></body></html>')
+    return (f'<!doctype html><html lang="{norm_lang(lang)}"{' class="big"' if BIG.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<meta name="robots" content="noindex,nofollow"><title>{e(title)}</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a><main id="main">{body}</main></body></html>')
 
 
 def render_notice_page(title: str, message: str, lang: str = "en") -> str:
     return _shell(title, f'<h1>{e(title)}</h1><div class="c">{e(message)}</div>', lang)
 
 
-def lang_bar(token: str, current: str) -> str:
+def lang_bar(token: str, current: str, languages=LANGS) -> str:
     links = []
-    for code in LANGS:
+    for code in languages:
         name = e(LANG_NAMES[code])
         links.append(f"<b>{name}</b>" if code == current else f'<a href="/p/{e(token)}?lang={code}">{name}</a>')
-    return '<nav class="lg" aria-label="Language">' + " · ".join(links) + "</nav>"
+    big = BIG.get()
+    links.append(f'<a href="/p/{e(token)}?lang={current}&amp;size={"normal" if big else "large"}">{"A−" if big else "A+"}<span class="sr"> {"normal text" if big else "larger text"}</span></a>')
+    return '<nav class="lg" aria-label="Language and text size">' + " · ".join(links) + "</nav>"
 
 
 def render_invoice_page(d: PageData) -> str:
@@ -123,10 +142,12 @@ def render_invoice_page(d: PageData) -> str:
     q = f"?lang={L}"                                         # forms keep the chosen language through the redirect
     seller, inv = e(d.seller_name), e(d.invoice_number)
     title = t(L, "title", inv=d.invoice_number, seller=d.seller_name)
-    out = [lang_bar(d.token, L), f"<h1>{e(title)}</h1>"]
-    if d.notice in ("promise", "dispute"):
+    out = [lang_bar(d.token, L, d.languages), f"<h1>{e(title)}</h1>"]
+    if d.notice in ("promise", "dispute", "received", "recon", "dispute_file"):
         out.append(f'<div class="c ok" role="status">{e(t(L, "n_" + d.notice))}</div>')
 
+    if d.terms_offer and d.status != "PAID":
+        out.append(f'<div class="c"><b>{seller}</b> has proposed payment terms for you to accept. <a href="/p/{e(d.token)}/terms{q}">Review and accept</a></div>')    # English only until the wording is reviewed in each language
     if d.status == "PAID":
         out.append(f'<div class="c ok"><h2>{e(t(L, "settled_h"))}</h2>{e(t(L, "settled_b"))}</div>')
         return _shell(title, "".join(out) + _footer(d), L)
@@ -144,7 +165,7 @@ def render_invoice_page(d: PageData) -> str:
     rows = [(t(L, "r_supplier"), seller), (t(L, "r_number"), inv), (t(L, "r_date"), e(fmt_date(d.invoice_date, L))), (t(L, "r_amount"), e(inr(d.amount)))]
     if d.outstanding < d.amount:
         rows.append((t(L, "r_balance"), e(inr(d.outstanding))))
-    out.append('<div class="c"><table>' + "".join(f"<tr><td>{e(a)}</td><td>{b}</td></tr>" for a, b in rows) + "</table></div>")
+    out.append('<div class="c"><table>' + "".join(f'<tr><th scope="row">{e(a)}</th><td>{b}</td></tr>' for a, b in rows) + "</table></div>")
 
     if d.statutory_ok:
         if d.overdue_days > 0:
@@ -156,22 +177,36 @@ def render_invoice_page(d: PageData) -> str:
             extra = f"<br>{e(t(L, 'interest', amt=inr(d.interest)))}"
         out.append(f'<div class="c warn"><h2>{e(t(L, "tax_h"))}</h2>{msg}{extra}<br><small>{e(t(L, "tax_note"))}</small></div>')
 
-    link = upi_link(d.upi_vpa or "", d.seller_name, d.outstanding, f"Inv {d.invoice_number}")
+    out.append(f'<p class="s"><a href="/p/{e(d.token)}/statement{q}">{e(t(L, "stmt_link"))}</a> · <a href="/p/{e(d.token)}/privacy{q}">{e(t(L, "priv_link"))}</a></p>')
+    link = upi_link(d.upi_vpa or "", d.seller_name, d.outstanding, f"Inv {d.invoice_number}", d.payref)
     if link:
+        from .upi import qr_svg
         out.append(f'<div class="c"><h2>{e(t(L, "pay_h"))}</h2><a class="b" href="{e(link, quote=True)}">{e(t(L, "pay_btn", amt=inr(d.outstanding)))}</a>'
-                   f'<p class="s">{e(t(L, "pay_note", seller=d.seller_name, vpa=d.upi_vpa or ""))}</p></div>')
+                   f'<p class="s">{e(t(L, "pay_note", seller=d.seller_name, vpa=d.upi_vpa or ""))}</p>'
+                   f'<p class="s">{e(t(L, "scan_note"))}</p><div class="qrbox">{qr_svg(link, t(L, "scan_note"))}</div></div>')
     else:
         out.append(f'<div class="c"><h2>{e(t(L, "pay_h"))}</h2>{e(t(L, "pay_ask", seller=d.seller_name))}</div>')
 
     if d.status == "DISPUTED":
-        out.append(f'<div class="c">{e(t(L, "disputed"))}</div>')
+        more = f'<p class="s">{e(t(L, "dispute_status", date=fmt_date(d.dispute_on, L), reason=reason_label(L, d.dispute_reason) if d.dispute_reason in DISPUTE_REASONS else "-"))}</p>' if d.dispute_on else ""
+        out.append(f'<div class="c">{e(t(L, "disputed"))}{more}</div>')
+        out.append(f'<div class="c"><h2>{e(t(L, "dfile_h"))}</h2><form method="post" action="/p/{e(d.token)}/dispute/file{q}" enctype="multipart/form-data">'
+                   f'<label for="df">{e(t(L, "dfile_label"))}</label><input id="df" name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp,.txt">'
+                   f'<label for="dn">{e(t(L, "dispute_notes"))}</label><textarea id="dn" name="note" rows="2" maxlength="300"></textarea>'
+                   f'<button type="submit">{e(t(L, "dfile_btn"))}</button></form></div>')
     else:
+        if d.dispute_on and d.dispute_closed:
+            out.append(f'<div class="c"><p class="s">{e(t(L, "dispute_closed", date=fmt_date(d.dispute_closed, L)))}</p></div>')
         pd = f'<p class="s">{e(t(L, "promise_told", date=fmt_date(d.promised_date, L)))}</p>' if d.promised_date else ""
         maxd = date.fromordinal(d.today.toordinal() + PROMISE_MAX_DAYS)
         out.append(f'<div class="c"><h2>{e(t(L, "promise_h"))}</h2>{pd}<form method="post" action="/p/{e(d.token)}/promise{q}">'
                    f'<label for="d">{e(t(L, "promise_label"))}</label><input id="d" name="date" type="date" required '
                    f'min="{(date.fromordinal(d.today.toordinal() + 1)).isoformat()}" max="{maxd.isoformat()}">'
                    f'<button type="submit">{e(t(L, "promise_btn"))}</button></form></div>')
+        rd = f'<p class="s">{e(t(L, "recv_told", date=fmt_date(d.received_date, L)))}</p>' if d.received_date else ""
+        out.append(f'<div class="c"><h2>{e(t(L, "recv_h"))}</h2>{rd}<form method="post" action="/p/{e(d.token)}/received{q}">'
+                   f'<label for="rd">{e(t(L, "recv_label"))}</label><input id="rd" name="date" type="date" required min="{d.invoice_date.isoformat()}" max="{d.today.isoformat()}">'
+                   f'<button type="submit">{e(t(L, "recv_btn"))}</button></form></div>')
         opts = "".join(f'<option value="{e(r, quote=True)}">{e(reason_label(L, r))}</option>' for r in DISPUTE_REASONS)
         out.append(f'<div class="c"><h2>{e(t(L, "dispute_h"))}</h2><form method="post" action="/p/{e(d.token)}/dispute{q}">'
                    f'<label for="r">{e(t(L, "dispute_q"))}</label><select id="r" name="reason" required>{opts}</select>'
@@ -188,3 +223,114 @@ def _footer(d: PageData) -> str:
     privacy = f'<a href="{e(d.privacy_url, quote=True)}">{e(t(L, "privacy"))}</a>'
     text = e(t(L, "footer", seller=d.seller_name, privacy="\x00", email=d.grievance_email)).replace("\x00", privacy)
     return f"<footer>{text}</footer>"
+
+
+@dataclass
+class StatementRow:
+    invoice_number: str
+    invoice_date: date
+    due_date: date
+    outstanding: float
+    status: str          # OPEN | OVERDUE | PAID | DISPUTED
+    overdue_days: int = 0
+
+
+@dataclass
+class StatementData:
+    token: str
+    seller_name: str
+    buyer_name: str
+    rows: List[StatementRow]
+    lang: str = "en"
+    languages: tuple = LANGS
+    notice: str = ""
+
+
+def statement_csv(rows: List[StatementRow]) -> str:
+    import csv
+    import io
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["invoice", "invoice_date", "due_date", "outstanding_inr", "status", "overdue_days"])
+    for r in rows:
+        w.writerow([_csv_safe(r.invoice_number), r.invoice_date.isoformat(), r.due_date.isoformat(), f"{r.outstanding:.2f}", r.status, r.overdue_days])
+    return buf.getvalue()
+
+
+def _csv_safe(v: str) -> str:
+    return "'" + v if v and v[0] in "=+-@\t\r" else v          # no spreadsheet formula injection from an invoice number
+
+
+def render_statement_page(d: StatementData) -> str:
+    L = norm_lang(d.lang)
+    q = f"?lang={L}"
+    title = f"{t(L, 'stmt_h')}: {d.seller_name}"
+    out = [lang_bar(d.token, L, d.languages).replace(f"/p/{e(d.token)}?lang=", f"/p/{e(d.token)}/statement?lang="), f"<h1>{e(title)}</h1>"]
+    if d.notice == "recon":
+        out.append(f'<div class="c ok" role="status">{e(t(L, "n_recon"))}</div>')
+    label = {"OPEN": t(L, "st_open"), "PAID": t(L, "st_paid"), "DISPUTED": t(L, "st_disp")}
+    body = "".join(
+        f"<tr><td>{e(r.invoice_number)}</td><td>{e(fmt_date(r.invoice_date, L))}</td><td>{e(fmt_date(r.due_date, L))}</td><td>{e(inr(r.outstanding))}</td>"
+        f"<td>{e(t(L, 'st_over', n=r.overdue_days) if r.status == 'OVERDUE' else label.get(r.status, r.status))}</td></tr>" for r in d.rows)
+    total = sum(r.outstanding for r in d.rows if r.status != "PAID")
+    out.append(f'<div class="c"><table><tr><th>{e(t(L, "stmt_inv"))}</th><th>{e(t(L, "stmt_date"))}</th><th>{e(t(L, "stmt_due"))}</th><th>{e(t(L, "stmt_out"))}</th><th>{e(t(L, "stmt_status"))}</th></tr>{body}</table>'
+               f'<p class="amt">{e(t(L, "stmt_total"))}: {e(inr(total))}</p>'
+               f'<p class="s"><a href="/p/{e(d.token)}/statement.csv{q}">{e(t(L, "stmt_csv"))}</a> · <a href="/p/{e(d.token)}{q}">{e(t(L, "stmt_back"))}</a></p></div>')
+    out.append(f'<div class="c"><h2>{e(t(L, "recon_h"))}</h2><form method="post" action="/p/{e(d.token)}/recon{q}"><label for="rn">{e(t(L, "recon_label"))}</label>'
+               f'<input id="rn" name="note" maxlength="300"><button type="submit">{e(t(L, "recon_btn"))}</button></form></div>')
+    return _shell(title, "".join(out) + _footer(PageData(token=d.token, today=date.today(), seller_name=d.seller_name, invoice_number="", invoice_date=date.today(), amount=0, outstanding=0,
+                                                         due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
+
+
+def render_privacy_page(token: str, seller: str, lang: str = "en", languages: tuple = LANGS, notice: str = "") -> str:
+    L = norm_lang(lang)
+    q = f"?lang={L}"
+    title = t(L, "priv_h")
+    out = [lang_bar(token, L, languages).replace(f"/p/{e(token)}?lang=", f"/p/{e(token)}/privacy?lang="), f"<h1>{e(title)}</h1>"]
+    if notice in ("priv", "priv_withdraw", "priv_verified"):
+        out.append(f'<div class="c ok" role="status">{e(t(L, "n_" + notice))}</div>')
+    opts = "".join(f'<label style="display:block;margin:6px 0"><input type="radio" name="kind" value="{k}" required> {e(t(L, "priv_" + k))}</label>' for k in ("access", "correction", "erasure", "withdraw"))
+    out.append(f'<div class="c"><p>{e(t(L, "priv_intro", seller=seller))}</p><form method="post" action="/p/{e(token)}/privacy{q}">{opts}'
+               f'<label for="pn">{e(t(L, "priv_note"))}</label><input id="pn" name="note" maxlength="500"><button type="submit">{e(t(L, "priv_btn"))}</button></form>'
+               f'<p class="s"><a href="/p/{e(token)}{q}">{e(t(L, "stmt_back"))}</a></p></div>')
+    return _shell(title, "".join(out) + _footer(PageData(token=token, today=date.today(), seller_name=seller, invoice_number="", invoice_date=date.today(), amount=0, outstanding=0,
+                                                         due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
+
+
+def render_privacy_verify_page(token: str, rid: str, last4: str, seller: str, lang: str = "en", languages: tuple = LANGS, error: bool = False) -> str:
+    """Asks the person who made a privacy request for the code sent to the buyer's phone on file (never shows the number, only its last four digits)."""
+    L = norm_lang(lang)
+    q = f"?lang={L}"
+    title = t(L, "priv_verify_h")
+    err = f'<div class="c" role="alert">{e(t(L, "priv_code_bad"))}</div>' if error else ""
+    out = [lang_bar(token, L, languages).replace(f"/p/{e(token)}?lang=", f"/p/{e(token)}/privacy?lang="), f"<h1>{e(title)}</h1>{err}",
+           f'<div class="c"><p>{e(t(L, "priv_verify_b", last4=last4))}</p><form method="post" action="/p/{e(token)}/privacy/verify{q}"><input type="hidden" name="rid" value="{e(rid, quote=True)}">'
+           f'<label for="pc">{e(t(L, "priv_code_label"))}</label><input id="pc" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>'
+           f'<button type="submit">{e(t(L, "priv_verify_btn"))}</button></form>'
+           f'<form method="post" action="/p/{e(token)}/privacy/verify{q}"><input type="hidden" name="rid" value="{e(rid, quote=True)}"><input type="hidden" name="resend" value="1"><button class="alt" type="submit">{e(t(L, "priv_resend_btn"))}</button></form>'
+           f'<p class="s"><a href="/p/{e(token)}/privacy{q}&done=priv">{e(t(L, "priv_skip"))}</a></p></div>']
+    return _shell(title, "".join(out) + _footer(PageData(token=token, today=date.today(), seller_name=seller, invoice_number="", invoice_date=date.today(), amount=0, outstanding=0,
+                                                         due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
+
+
+def render_terms_page(token: str, seller: str, buyer: str, offer: Optional[Dict[str, Any]], accepted: Optional[Dict[str, Any]] = None, error: str = "", lang: str = "en", phone_end: str = "", code_sent: bool = False) -> str:
+    """The page where a buyer reads and accepts proposed credit terms. English only: legal wording must be reviewed per language before it is translated."""
+    back = f'<p class="s"><a href="/p/{e(token)}?lang={e(lang)}">Back to the invoice</a></p>'
+    if accepted:
+        body = (f'<h1>Terms accepted</h1><div class="c ok" role="status">Thank you. {e(accepted["accepted_name"])} accepted these terms for {e(buyer)} on {e(accepted["accepted_at"][:10])}. They apply to supplies on or after that date.</div>'
+                f'<div class="c"><p>{e(accepted["text"])}</p></div>{back}')
+    elif offer is None:
+        body = f'<h1>Payment terms</h1><div class="c">There are no payment terms waiting for your acceptance.</div>{back}'
+    else:
+        err = f'<div class="c warn" role="alert">{e(error)}</div>' if error else ""
+        otp = ""
+        if phone_end:
+            otp = (f'<div class="c"><p>To confirm it is you, we send a 6-digit code to the phone number ending {e(phone_end)}.</p><form method="post" action="/p/{e(token)}/terms/code?lang={e(lang)}">'
+                   f'<button type="submit">Send me a code</button></form>' + ('<p role="status">A code was sent. It works for 10 minutes.</p>' if code_sent else "") + '</div>')
+        code_field = '<label for="tc">The 6-digit code</label><input id="tc" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>' if phone_end else ""
+        body = (f'<h1>Payment terms from {e(seller)}</h1>{err}<div class="c"><p>{e(offer["text"])}</p></div>{otp}'
+                f'<div class="c"><form method="post" action="/p/{e(token)}/terms?lang={e(lang)}"><label for="tn">Your full name</label><input id="tn" name="name" maxlength="120" required autocomplete="name">{code_field}'
+                f'<label style="display:block;margin:10px 0"><input type="checkbox" name="agree" value="on" required> I accept these payment terms for the supplies {e(seller)} makes to {e(buyer)} on or after today. '
+                f'I am authorised to accept them for {e(buyer)}.</label><p class="s">We record the date and time, your name and a fingerprint of your network address and browser (not the address itself).</p>'
+                f'<button type="submit">I accept</button></form></div>{back}')
+    return _shell("Payment terms", body, lang)

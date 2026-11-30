@@ -35,6 +35,12 @@ def _pg_url_findings(name: str, url: str, out: List[Dict[str, str]]) -> None:
 def check_env(env: Mapping[str, str], probe_db: bool = False) -> List[Dict[str, str]]:
     """Return findings: level fail (must fix), warn (should fix), ok."""
     out: List[Dict[str, str]] = []
+    try:
+        from .vault import Vault
+        if not Vault.from_env(env).enabled:
+            out.append(_f("warn", "PII_NOT_ENCRYPTED", "DUECLOCK_MASTER_KEYS is not set: buyer phone numbers and emails, webhook secrets and evidence files are stored unencrypted. Generate a key with `vault-keygen`."))
+    except Exception as e:                                                  # noqa: BLE001
+        out.append(_f("fail", "MASTER_KEYS_INVALID", f"DUECLOCK_MASTER_KEYS is invalid: {e}"))
     pub = env.get("DUECLOCK_PUBLIC_URL", "")
     p = urlparse(pub)
     if not pub:
