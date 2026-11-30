@@ -214,7 +214,7 @@ class Database:
             self._cursor_factory = None
 
     def _open_sqlite(self) -> None:
-        self.conn = sqlite3.connect(self._path, check_same_thread=False)
+        self.conn = sqlite3.connect(self._path, check_same_thread=False, timeout=float(os.environ.get("DUECLOCK_SQLITE_BUSY_SECONDS", "30")))      # wait this long for another process's write lock (SQLite's default is 5 s)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys=ON")
 

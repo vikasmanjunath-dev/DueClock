@@ -58,6 +58,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_SMTP_PORT` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMTP_STARTTLS` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMTP_USER` | `dueclock/core/channels.py` |
+| `DUECLOCK_SQLITE_BUSY_SECONDS` | `dueclock/core/store.py` |
 | `DUECLOCK_TALLY_EXPORT` | `dueclock/core/api.py` |
 | `DUECLOCK_TENANT_DB_URL` | `dueclock/core/cli.py` |
 | `DUECLOCK_TOKEN_SECRET` | `dueclock/core/breach.py` |

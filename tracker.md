@@ -80,6 +80,7 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
 - 2026-11-30: owner approved push; PR #1 opened; first GitHub run of tests.yml, audit.yml, secrets.yml pending (workflows were validated locally only).
+- 2026-11-30: first GitHub runs found three environment-only defects, all fixed: docs order (B-028), pg_restore settings from newer tools (B-029), SQLite lock wait (B-030). CI is the real second environment.
 - 2026-11-30: T-050 PostgreSQL customers can be backed up encrypted without loading the database into memory (the SQLite archive still does; fine at pilot size).
 - 2026-11-30: T-049 runaway PostgreSQL queries are cancelled after 60 s (configurable).
 - 2026-11-30: T-048 idle SQLite connections evicted beyond a cap (file-handle limit).

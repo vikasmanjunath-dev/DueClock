@@ -268,3 +268,13 @@ def test_a_runaway_postgres_query_is_cancelled_and_the_connection_stays_usable(m
     assert db.one("SELECT 2 AS n")["n"] == 2
     monkeypatch.setenv("DUECLOCK_DB_STATEMENT_TIMEOUT_MS", "0")
     assert Database(PG).one("SELECT pg_sleep(0.6), 3 AS n")["n"] == 3           # 0 switches the limit off
+
+
+@pytest.mark.skipif(bool(PG or os.environ.get("DUECLOCK_TENANT_DB_URL") or os.environ.get("DUECLOCK_CONTROL_DB_URL")), reason="SQLite only")
+def test_sqlite_waits_thirty_seconds_for_another_writers_lock_by_default(tmp_path, monkeypatch):
+    """The default of 5 s made servers starting together fail with 'database is locked' on a slow machine (seen in CI)."""
+    from dueclock.core.store import Database
+    monkeypatch.delenv("DUECLOCK_SQLITE_BUSY_SECONDS", raising=False)
+    assert Database("sqlite:///" + str(tmp_path / "a.db")).conn.execute("PRAGMA busy_timeout").fetchone()[0] == 30000
+    monkeypatch.setenv("DUECLOCK_SQLITE_BUSY_SECONDS", "2")
+    assert Database("sqlite:///" + str(tmp_path / "b.db")).conn.execute("PRAGMA busy_timeout").fetchone()[0] == 2000
