@@ -21,6 +21,7 @@ from .cadence_plan import STEPS
 from . import rbac
 from . import oidc
 from .csvsafe import cell as _csv_cell
+from .envcfg import number
 from .store import SIGNED_IN_ACTOR
 from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
 from .buyer_page import fmt_date
@@ -195,7 +196,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     def _session(request: Request):
         """(tenant id, user or None, nonce) from the cookie; user is None for a tenant-key sign-in (full owner rights)."""
-        tok = u.sessions.verify(request.cookies.get(COOKIE), int(u.now_fn().timestamp()))
+        tok = u.sessions.verify(request.cookies.get(COOKIE), int(u.now_fn().timestamp()), idle_s=number("DUECLOCK_SESSION_IDLE_MINUTES") * 60)       # idle too long: sign in again
         if tok is None:
             return None
         tid, _, uid = tok[0].partition(":")
@@ -237,7 +238,12 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                 return RedirectResponse("/app/clients", status_code=303)
             if role is not None and not rbac.allowed(role, request.method, path):
                 return html(not_found_page().replace("Not found", "Not allowed for your role").replace("<p><a", f"<p>Your role is {role}. Ask an owner if you need this.</p><p><a", 1), 403)
-        return await call_next(request)
+        response = await call_next(request)
+        if path.startswith("/app") and path not in ("/app/login", "/app/logout") and request.cookies.get(COOKIE):
+            fresh = u.sessions.touch(request.cookies.get(COOKIE), int(u.now_fn().timestamp()))
+            if fresh and response.status_code < 500:                                  # activity keeps the session alive (up to its 12 h limit)
+                response.set_cookie(COOKIE, fresh, max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+        return response
 
     async def form(request: Request) -> Dict[str, str]:
         raw = (await request.body())[:300_000].decode("utf-8", "ignore")
@@ -306,7 +312,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             adv = u.control.sso_adviser(email)
         if hit is None and adv is None:
             return _sso_fail("You signed in, but there is no DueClock account for that email. Ask the business owner to add you.", ip, now, recent)
-        value = u.sessions.issue(hit[0].tenant_id + ":" + hit[1]["id"], exp) if hit else u.sessions.issue("-:adv_" + adv["id"], exp)
+        value = u.sessions.issue(hit[0].tenant_id + ":" + hit[1]["id"], exp, int(now)) if hit else u.sessions.issue("-:adv_" + adv["id"], exp, int(now))
         # a short page rather than a redirect: the session cookie is SameSite=Strict, and a navigation that began at the provider would not carry it
         r = HTMLResponse('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + ("/app" if hit else "/app/clients") + '"><title>Signing in</title></head><body><p><a href="' + ("/app" if hit else "/app/clients") + '">Continue</a></p></body></html>', headers=owner_headers())
         r.set_cookie(COOKIE, value, max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
@@ -332,7 +338,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                 adviser = u.control.authenticate_adviser(f.get("email", ""), f.get("password", ""))
                 if adviser:
                     r = RedirectResponse("/app/clients", status_code=303)
-                    r.set_cookie(COOKIE, u.sessions.issue("-:adv_" + adviser["id"], int(now) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+                    r.set_cookie(COOKIE, u.sessions.issue("-:adv_" + adviser["id"], int(now) + SESSION_HOURS * 3600, int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
                     return r
         else:
             ctx = u.control.authenticate(f.get("key", "").strip())
@@ -340,7 +346,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             attempts[ip] = recent + [now]
             return html(login_page(error=True), 401)
         r = RedirectResponse("/app", status_code=303)
-        r.set_cookie(COOKIE, u.sessions.issue(ctx.tenant_id + (":" + ctx_user["id"] if ctx_user else ""), int(now) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+        r.set_cookie(COOKIE, u.sessions.issue(ctx.tenant_id + (":" + ctx_user["id"] if ctx_user else ""), int(now) + SESSION_HOURS * 3600, int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
         return r
 
     @app.post("/app/logout")
@@ -376,7 +382,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     def _issue(adviser_id: str, tid: str, request: Request) -> RedirectResponse:
         r = RedirectResponse("/app" if tid != "-" else "/app/clients", status_code=303)
-        r.set_cookie(COOKIE, u.sessions.issue(f"{tid}:adv_{adviser_id}", int(u.now_fn().timestamp()) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+        r.set_cookie(COOKIE, u.sessions.issue(f"{tid}:adv_{adviser_id}", int(u.now_fn().timestamp()) + SESSION_HOURS * 3600, int(u.now_fn().timestamp())), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
         return r
 
     def _client_rows(a):

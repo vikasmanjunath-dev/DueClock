@@ -85,17 +85,38 @@ class SessionSigner:
     def _sig(self, msg: str) -> str:
         return _b64(hmac.new(self._k, msg.encode(), hashlib.sha256).digest())
 
-    def issue(self, tenant_id: str, expires_at: int) -> str:
-        body = _b64(json.dumps({"t": tenant_id, "e": int(expires_at), "n": secrets.token_hex(8)}, separators=(",", ":")).encode())
+    def issue(self, tenant_id: str, expires_at: int, active_at: Optional[int] = None) -> str:
+        """``active_at`` (epoch seconds) starts the idle clock: with ``verify(..., idle_s=...)`` the cookie dies after that long without a request."""
+        d = {"t": tenant_id, "e": int(expires_at), "n": secrets.token_hex(8)}
+        if active_at is not None:
+            d["i"] = int(active_at)
+        body = _b64(json.dumps(d, separators=(",", ":")).encode())
         return f"{body}.{self._sig(body)}"
 
-    def verify(self, value: Optional[str], now_epoch: int) -> Optional[tuple]:
+    def touch(self, value: Optional[str], now_epoch: int, min_gap_s: int = 60) -> Optional[str]:
+        """The same session (same expiry and nonce) with the idle clock restarted, or None when it needs no refresh yet or is not a valid idle-tracked cookie."""
+        try:
+            body, sig = (value or "").split(".")
+            if not hmac.compare_digest(sig, self._sig(body)):
+                return None
+            d = json.loads(_unb64(body))
+            if "i" not in d or now_epoch - int(d["i"]) < min_gap_s:
+                return None
+            d["i"] = int(now_epoch)
+            nb = _b64(json.dumps(d, separators=(",", ":")).encode())
+            return f"{nb}.{self._sig(nb)}"
+        except Exception:
+            return None
+
+    def verify(self, value: Optional[str], now_epoch: int, idle_s: Optional[int] = None) -> Optional[tuple]:
         try:
             body, sig = (value or "").split(".")
             if not hmac.compare_digest(sig, self._sig(body)):
                 return None
             d = json.loads(_unb64(body))
             if int(d["e"]) <= now_epoch:
+                return None
+            if idle_s is not None and "i" in d and now_epoch - int(d["i"]) > idle_s:
                 return None
             return str(d["t"]), str(d["n"])
         except Exception:

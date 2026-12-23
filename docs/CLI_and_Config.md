@@ -50,6 +50,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_SCHEDULER` | `dueclock/core/main.py` |
 | `DUECLOCK_SCHEDULER_MINUTES` | `dueclock/core/envcfg.py` |
 | `DUECLOCK_SCHEDULER_WORKERS` | `dueclock/core/envcfg.py` |
+| `DUECLOCK_SESSION_IDLE_MINUTES` | `dueclock/core/envcfg.py` |
 | `DUECLOCK_SMS_AUTH` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMS_SENDER` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMS_TEMPLATE_IDS` | `dueclock/core/channels.py` |
