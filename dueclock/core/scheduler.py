@@ -16,6 +16,8 @@ import sys
 import threading
 from typing import Any, Dict, Optional
 
+from .envcfg import number
+
 log = logging.getLogger("dueclock.scheduler")
 
 
@@ -27,7 +29,7 @@ class ReminderScheduler:
         self._thread: Optional[threading.Thread] = None
         self.last: Dict[str, Any] = {}
         self.holder = uuid.uuid4().hex                                    # who this server is, for the lease
-        self.workers = max(1, int(os.environ.get("DUECLOCK_SCHEDULER_WORKERS", "4")))
+        self.workers = number("DUECLOCK_SCHEDULER_WORKERS")
 
     def _run_tenant(self, t: Dict[str, Any]) -> Dict[str, int]:
         out = {"sent": 0, "failed": 0, "errors": 0, "webhook_stuck": 0, "failed_24h": 0}
@@ -121,7 +123,7 @@ class ReminderScheduler:
         folder = os.environ.get("DUECLOCK_BACKUP_DIR")
         if not folder or not hasattr(self.control, "data_dir"):
             return
-        every = int(float(os.environ.get("DUECLOCK_BACKUP_HOURS", "24")) * 3600)
+        every = int(number("DUECLOCK_BACKUP_HOURS") * 3600)
         M.set("dueclock_backup_interval_seconds", every)
         try:
             from . import backup as BK
@@ -129,7 +131,7 @@ class ReminderScheduler:
             names = BK._list(folder)
             if names and M.gauge("dueclock_backup_last_success_timestamp") is None:           # after a restart: believe the newest file on disk
                 M.set("dueclock_backup_last_success_timestamp", os.path.getmtime(os.path.join(folder, names[-1])))
-            r = BK.run_scheduled(self.control.data_dir, folder, Vault.from_env(), every, int(os.environ.get("DUECLOCK_BACKUP_KEEP", "7")), os.environ.get("DUECLOCK_BACKUP_COPY_DIR") or None)
+            r = BK.run_scheduled(self.control.data_dir, folder, Vault.from_env(), every, number("DUECLOCK_BACKUP_KEEP"), os.environ.get("DUECLOCK_BACKUP_COPY_DIR") or None)
             if r["ran"]:
                 M.set("dueclock_backup_last_success_timestamp", time.time())
                 M.inc("dueclock_backup_runs_total", {"result": "ok"})
@@ -142,7 +144,7 @@ class ReminderScheduler:
     def _rehearse(self, M: Any, folder: str, BK: Any, Vault: Any) -> None:
         """Restore rehearsal on a schedule (DUECLOCK_BACKUP_DRILL_DAYS, default 7; 0 turns it off): the newest backup is restored into a scratch folder and every customer's
         data is opened and its audit chain verified. A failure raises the RestoreDrillFailing alert; the marker file keeps the schedule across restarts."""
-        days = float(os.environ.get("DUECLOCK_BACKUP_DRILL_DAYS", "7"))
+        days = number("DUECLOCK_BACKUP_DRILL_DAYS")
         names = BK._list(folder)
         if days <= 0 or not names:
             return
@@ -224,7 +226,7 @@ def attach(app: Any, env: Any) -> Optional[ReminderScheduler]:
     """Wire the scheduler into an app's startup/shutdown when DUECLOCK_SCHEDULER=1 (DUECLOCK_SCHEDULER_MINUTES sets the interval, default 60)."""
     if str(env.get("DUECLOCK_SCHEDULER", "")).lower() not in ("1", "true", "yes"):
         return None
-    s = ReminderScheduler(app.state.control, app.state.engine, interval_s=int(env.get("DUECLOCK_SCHEDULER_MINUTES", "60")) * 60)
+    s = ReminderScheduler(app.state.control, app.state.engine, interval_s=number("DUECLOCK_SCHEDULER_MINUTES", env) * 60)
     s.digest_fn = getattr(app.state, "digest", None)
     s.worklist_fn = getattr(app.state, "worklist", None)
     _ensure_visible_logging()

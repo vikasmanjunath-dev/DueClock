@@ -54,10 +54,11 @@ def build(env: Any = None, app: Any = None):
     """The scheduler wired exactly as the web process would wire it, plus a heartbeat after every pass."""
     env = os.environ if env is None else env
     from .api import create_core_app
+    from .envcfg import number
     from .scheduler import ReminderScheduler, _ensure_visible_logging
     app = app or create_core_app()
     data_dir = env.get("DUECLOCK_DATA_DIR", "./data")
-    s = ReminderScheduler(app.state.control, app.state.engine, interval_s=int(env.get("DUECLOCK_SCHEDULER_MINUTES", "60")) * 60, first_delay_s=0)
+    s = ReminderScheduler(app.state.control, app.state.engine, interval_s=number("DUECLOCK_SCHEDULER_MINUTES", env) * 60, first_delay_s=0)
     s.digest_fn = getattr(app.state, "digest", None)
     s.worklist_fn = getattr(app.state, "worklist", None)
     inner = s.run_once
