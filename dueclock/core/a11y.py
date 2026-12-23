@@ -174,7 +174,7 @@ def contrast(fg: str, bg: str) -> float:
     return (a + 0.05) / (b + 0.05)
 
 
-def css_contrast_failures(css: str, minimum: float = 4.5, surfaces: Tuple[str, ...] = ("#ffffff", "#f6f7f9", "#f4f6f8", "#fff8e6", "#eef8ee", "#fdf1ef")) -> List[str]:
+def css_contrast_failures(css: str, minimum: float = 4.5, surfaces: Tuple[str, ...] = ("#ffffff", "#f6f7f9", "#f4f6f8", "#fff8e6", "#eef8ee", "#fdf1ef"), text: str = "#111111", on_button: str = "#ffffff") -> List[str]:
     """Every rule that sets a text colour: with its own background when it sets one, else against each surface the page uses. Returns the failing pairs."""
     bad: List[str] = []
     for sel, body in re.findall(r"([^{}@]+)\{([^{}]*)\}", css):
@@ -182,7 +182,7 @@ def css_contrast_failures(css: str, minimum: float = 4.5, surfaces: Tuple[str, .
         bg = re.search(r"background(?:-color)?:\s*(#[0-9a-fA-F]{3,6})", body)
         if not col and not bg:
             continue
-        fg = col.group(1) if col else ("#ffffff" if ("button" in sel or ".btn" in sel) else "#111111")        # button rules inherit the white text of the base button rule
+        fg = col.group(1) if col else (on_button if ("button" in sel or ".btn" in sel) else text)        # button rules inherit the white text of the base button rule
         header_bg = re.search(r"header\{[^}]*background:(#[0-9a-fA-F]{3,6})", css)
         on = [bg.group(1)] if bg else ([header_bg.group(1)] if sel.strip().startswith("header") and header_bg else list(surfaces))
         for s in on:

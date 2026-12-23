@@ -13,29 +13,32 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .buyer_page import fmt_date, inr
 from .packs import GENERAL_NOTES
+from .theme import BASE_CSS, ROOT_CSS
 
-CSS = (
-    ".skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#111;padding:8px;z-index:9}:focus-visible{outline:3px solid #0b5cad;outline-offset:2px}"
-    "@media print{header,form,.noprint,button{display:none!important}body{background:#fff}.c{border:0;border-bottom:1px solid #ccc}a{color:#000;text-decoration:none}}"
-    "html.big{font-size:125%}"
-    ".w100{width:100%}.inl{display:inline}.mt6{margin-top:6px}.nowrap{white-space:nowrap}.tr{text-align:right}"
-    "*{box-sizing:border-box}body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f6f8;color:#111}"
-    "header{background:#0b3a6f;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}"
-    "header b{font-size:1.062rem;margin-right:8px}header a{color:#dbe9ff;text-decoration:none;padding:4px 2px}header a.on{color:#fff;border-bottom:2px solid #fff}"
-    "header form{margin-left:auto}main{max-width:1000px;margin:0 auto;padding:14px}h1{font-size:1.312rem;margin:6px 0 10px}h2{font-size:1.062rem;margin:0 0 8px}"
-    ".c{background:#fff;border:1px solid #d9dde3;border-radius:10px;padding:12px;margin:10px 0;overflow-x:auto}"
-    ".tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.t{background:#fff;border:1px solid #d9dde3;border-radius:10px;padding:10px}"
-    ".t b{display:block;font-size:1.25rem}.t span{color:#555;font-size:0.8125rem}.t.bad{border-color:#c0392b;background:#fdf1ef}.t.warn{border-color:#c77d00;background:#fff8e6}"
-    "table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e8ebee;vertical-align:top}th{font-size:0.8125rem;color:#555}"
-    "td.n,th.n{text-align:right;white-space:nowrap}.badge{display:inline-block;font-size:0.75rem;padding:1px 7px;border-radius:10px;background:#e8ebee;margin:1px 2px 1px 0}"
-    ".badge.bad{background:#f8d7d3}.badge.warn{background:#ffeab8}.badge.ok{background:#d5efd8}"
-    ".btn,button{display:inline-block;background:#0b5cad;color:#fff;border:0;border-radius:7px;padding:7px 12px;font:inherit;text-decoration:none;cursor:pointer}"
-    "button.alt,.btn.alt{background:#fff;color:#0b5cad;border:1px solid #0b5cad}button.red{background:#b3261e}"
-    "input,select,textarea{font:inherit;padding:7px;border:1px solid #888;border-radius:6px;max-width:100%}textarea{width:100%}label{font-weight:600;display:block;margin:6px 0 2px}"
-    ".flash{background:#e7f5e8;border:1px solid #2e7d32;border-radius:8px;padding:8px 12px;margin:10px 0}.err{background:#fdf1ef;border-color:#c0392b}"
-    ".fe{color:#b00020;font-size:0.8125rem;font-weight:600}.pv{margin:4px 0}.pv.warn{color:#8a5a00}.pv.bad{color:#b00020}.pv.ok{color:#1b5e20}.banner{background:#fff8e6;border:1px solid #c77d00;border-radius:8px;padding:10px;margin:10px 0}"
-    ".muted{color:#555;font-size:0.8125rem}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.filters a{margin-right:10px}.filters a.on{font-weight:700;text-decoration:none;color:#111}"
-    "code{background:#eef1f4;padding:1px 4px;border-radius:4px;word-break:break-all}dl{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;margin:0}dt{color:#555}dd{margin:0}"
+CSS = ROOT_CSS + BASE_CSS + (
+    "@media print{header,form,.noprint,button{display:none!important}body{background:#fff;color:#000}.c{border:0;border-bottom:1px solid var(--line)}a{color:#000;text-decoration:none}}"
+    ".w100{width:100%}.inl{display:inline}.mt6{margin-top:6px}.nowrap{white-space:nowrap}"
+    "body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}"
+    "header{background:var(--brand);color:var(--on-brand);padding:var(--s2) var(--s4);display:flex;gap:var(--s1) var(--s4);align-items:center;flex-wrap:wrap}"
+    "header b{font-size:1.062rem;margin-right:var(--s2)}header a{color:var(--brand-link);text-decoration:none;display:inline-flex;align-items:center;min-height:var(--tap);white-space:nowrap;border-bottom:2px solid transparent}"
+    "header a:hover{color:var(--on-brand)}header a[aria-current]{color:var(--on-brand);border-bottom-color:var(--on-brand)}header :focus-visible{outline-color:var(--on-brand)}"
+    "header form{margin-left:auto}header nav{display:contents}"
+    "@media (max-width:640px){header nav{display:flex;order:1;flex-basis:100%;overflow-x:auto;gap:var(--s4);padding-bottom:3px;scrollbar-width:thin}}"
+    "main{max-width:1000px;margin:0 auto;padding:var(--s4) var(--s3)}h1{font-size:1.312rem;margin:var(--s2) 0 var(--s3);letter-spacing:-.01em}h2{font-size:1.062rem;margin:0 0 var(--s2)}"
+    ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0;overflow-x:auto}"
+    ".tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s2)}.t{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3)}"
+    ".t b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}.t span{color:var(--muted);font-size:0.8125rem}.t.bad{border-color:var(--danger-line);background:var(--danger-bg)}.t.warn{border-color:var(--warn-line);background:var(--warn-bg)}"
+    "table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:var(--s2);border-bottom:1px solid var(--soft);vertical-align:top}th{font-size:0.8125rem;color:var(--muted)}tbody tr:hover{background:var(--soft)}"
+    "td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.badge{display:inline-block;font-size:0.75rem;padding:1px var(--s2);border-radius:var(--pill);background:var(--soft);margin:1px 2px 1px 0}"
+    ".badge.bad{background:var(--danger-badge)}.badge.warn{background:var(--warn-badge)}.badge.ok{background:var(--ok-badge)}"
+    ".btn,button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap);background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--pill);padding:var(--s2) var(--s4);font:inherit;font-weight:600;text-decoration:none}"
+    "button.alt,.btn.alt{background:var(--surface);color:var(--accent);border:1px solid var(--accent)}button.red{background:var(--danger)}"
+    "textarea{width:100%}label{font-weight:600;display:block;margin:var(--s2) 0 2px}"
+    ".flash{background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:var(--r2);padding:var(--s2) var(--s3);margin:var(--s3) 0}.err{background:var(--danger-bg);border-color:var(--danger-line)}"
+    ".fe{color:var(--danger-text);font-size:0.8125rem;font-weight:600}.pv{margin:var(--s1) 0}.pv.warn{color:var(--warn-text)}.pv.bad{color:var(--danger-text)}.pv.ok{color:var(--ok-text)}.banner{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0}"
+    ".muted{color:var(--muted);font-size:0.8125rem}.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:end}.filters a{display:inline-block;padding:var(--s2) 0;margin-right:var(--s3)}.filters a.on{font-weight:700;text-decoration:none;color:var(--text)}"
+    "code{background:var(--soft);padding:1px var(--s1);border-radius:var(--r1);word-break:break-all}dl{display:grid;grid-template-columns:minmax(0,150px) 1fr;gap:var(--s1) var(--s3);margin:0}dt{color:var(--muted)}dd{margin:0;min-width:0;overflow-wrap:anywhere}"
+    ".plot{fill:var(--surface)}.axis-line{stroke:var(--field)}.grid-line{stroke:var(--line)}.axis{fill:var(--muted)}.curve{stroke:var(--accent)}.today{fill:var(--danger-text)}"
 )
 CSS_HASH = "sha256-" + base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
 
@@ -72,8 +75,8 @@ def _plain_tables(html: str) -> str:
 def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: str = "", flash: str = "", err: str = "") -> str:
     nav = ""
     if csrf:
-        links = "".join(f'<a href="{h}"{" class=on" if k == active else ""}>{t}</a>' for h, t, k in NAV)
-        nav = (f'<header><b>DueClock</b>{links}<a href="/app/prefs?size={'normal' if TEXT_LARGE.get() else 'large'}">{'Normal text' if TEXT_LARGE.get() else 'Larger text'}</a><form method="post" action="/app/logout"><input type="hidden" name="csrf" value="{e(csrf)}">'
+        links = "".join(f'<a href="{h}"{" class=on aria-current=page" if k == active else ""}>{t}</a>' for h, t, k in NAV)
+        nav = (f'<header><b>DueClock</b><nav aria-label="Main">{links}</nav><a href="/app/prefs?size={'normal' if TEXT_LARGE.get() else 'large'}">{'Normal text' if TEXT_LARGE.get() else 'Larger text'}</a><form method="post" action="/app/logout"><input type="hidden" name="csrf" value="{e(csrf)}">'
                f'<button class="alt" type="submit">Sign out{(" (" + e(seller) + ")") if seller else ""}</button></form></header>')
     msgs = ""
     acting = ADVISER_ACTING.get()
@@ -84,7 +87,7 @@ def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: s
         msgs += f'<div class="flash" role="status">{e(FLASH[flash])}</div>'
     if err in FLASH_ERR:
         msgs += f'<div class="flash err" role="alert">{e(FLASH_ERR[err])}</div>'
-    return (f'<!doctype html><html lang="en"{' class="big"' if TEXT_LARGE.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b3a6f"><link rel="manifest" href="/app/manifest.webmanifest"><script src="/app/pwa.js" defer></script>'
+    return (f'<!doctype html><html lang="en"{' class="big"' if TEXT_LARGE.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b3a6f" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b2647" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/app/manifest.webmanifest"><script src="/app/pwa.js" defer></script>'
             f'<meta name="robots" content="noindex"><title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{_plain_tables(msgs + body)}</main></body></html>')
 
 

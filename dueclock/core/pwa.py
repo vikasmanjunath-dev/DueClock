@@ -39,7 +39,7 @@ self.addEventListener('fetch', function(e) {{
 """
 
 OFFLINE_HTML = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline - DueClock</title>'
-                '<style>body{font:100%/1.5 system-ui,sans-serif;margin:0;background:#f4f6f8;color:#111}main{max-width:32rem;margin:0 auto;padding:1rem}.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px}</style></head>'
+                '<style>:root{color-scheme:light dark}body{font:100%/1.5 system-ui,sans-serif;margin:0}main{max-width:32rem;margin:0 auto;padding:1rem}.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px}</style></head>'
                 '<body><a href="#m" class="skip">Skip to the content</a><main id="m"><h1>You are offline</h1><p>DueClock shows your invoices only when you are connected, so that nothing about your buyers stays on this phone. '
                 'Reconnect and <a href="/app">try again</a>.</p></main></body></html>')
 
