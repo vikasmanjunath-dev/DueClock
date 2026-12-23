@@ -19,7 +19,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-013 | M4 | Owner runs `RUN_TALLY_CHECK.bat` on a customer PC (P-01) | external | P0 | — | 🟥 | owner | report PASS; fixture added to `tests/fixtures/tally/` | KR2.1,R-002 |
 | T-014 | M4 | Reviewer sign-offs: 8 rulings, rate rows, Hindi/Kannada lines (P-02) | external | P0 | — | 🟥 | reviewer | `rulings` stored 8/8; language ledger reviewed | KR1.1,KR1.3,KR5.2,R-001 |
 | T-015 | M4 | WhatsApp go-live: credentials, webhook, templates (P-03) | external | P1 | — | 🟥 | owner | 1 template delivered to a real phone, log kept | KR5.1,R-004 |
-| T-016 | M4 | Hosting spike on D-010 choice: deploy, `scripts/smoke_production.sh`, time a restore | external | P0 | 6 | 🟥 | owner account | smoke green; RTO ≤30 min measured; uptime monitor on `/v1/ready` | KR3.1,KR3.2,D-010,A-005 |
+| T-016 | M4 | Hosting spike on D-010 choice: deploy, `scripts/smoke_production.sh`, time a restore | external | P0 | 6 | 🟥 | owner account | `scripts/smoke_production.sh` green; `python3 scripts/verify_deployment.py <url> --api-key … --metrics-token …` all PASS; RTO ≤30 min measured; uptime monitor on `/v1/ready` | KR3.1,KR3.2,D-010,A-005 |
 | T-017 | M4 | Real-phone UPI link test (owner) | external | P1 | — | 🟥 | owner | payment completes via link with `DCxxxxxx` reference | A-009,KR5.1 |
 | T-018 | M4 | Windows installer on a clean PC (P-05, F-009) | external | P0 | — | 🟥 | owner PC | `SMOKE_TEST.md` 100% green | KR2.2 |
 | T-019 | M4 | Recruit ≥3 pilot businesses | external | P1 | — | 🟥 | owner | 3 named businesses with dates (Q-003) | A-008,KR2.3,R-010 |
@@ -56,6 +56,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-052 | M3 | Connector console survives legacy code pages (B-031) | fix | P1 | 1 | ✅ | — | `test_tally_check.py` console test; 95 connector tests pass | KR2.1,R-002 |
 | T-053 | M3 | Split `api.py`, slice 1: public buyer routes and /v1 terms endpoints moved verbatim to `buyer_routes.py` (api.py 2,037 → 1,627 lines) | refactor | P3 | 3 | ✅ | — | all 903 tests green (incl. fuzz, a11y, authz sweep); generated docs unchanged | R-012 |
 | T-054 | M3 | Split `api.py`, slice 2: request models → `schemas.py`; bank credits → `bank_routes.py`; consent, reminders, SMS and WhatsApp webhooks and assistants → `reminder_routes.py` (api.py 1,627 → 1,198 lines) | refactor | P3 | 3 | ✅ | T-053 | 903 tests green; docs regenerated (only env-var source file names change) | R-012 |
+| T-055 | M3 | `scripts/verify_deployment.py URL`: read-only post-deploy check (https, health, ready, headers, no cookie before sign-in, API and metrics closed, audit chain, alerts firing) | feat | P1 | 2 | ✅ | — | `test_verify_deployment.py`: passes on a correct server, FAILs on http, open metrics, wrong answers | KR3.1,R-003 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -66,7 +67,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 36/36 | 100% | 0 h open |
+| M3 | 37/37 | 100% | 0 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
@@ -84,6 +85,7 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
 - 2026-11-30: owner approved push; PR #1 opened; first GitHub run of tests.yml, audit.yml, secrets.yml pending (workflows were validated locally only).
+- 2026-12-23: PR #1 all checks green (sqlite, postgres, pip-audit, scan); fresh venv on today's date: 903 passed; pip-audit clean; T-055 post-deploy verification script added.
 - 2026-11-30: T-054 api.py is 1,198 lines (was 2,037); schemas, bank, reminder and buyer routes live in their own modules.
 - 2026-11-30: T-053 api.py slice 1: buyer routes live in buyer_routes.py.
 - 2026-11-30: T-051 suite passes in 3 other time zones; T-052 connector no longer crashes printing Hindi names on a legacy Windows console.
