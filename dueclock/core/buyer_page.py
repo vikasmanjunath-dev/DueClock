@@ -15,6 +15,7 @@ from datetime import date
 from html import escape as e
 
 from .i18n import LANGS, LANG_NAMES, norm_lang, reason_label, t
+from .theme import BASE_CSS, ROOT_CSS
 from typing import List, Dict, Optional
 from urllib.parse import quote, urlencode
 
@@ -24,21 +25,19 @@ PROMISE_MAX_DAYS = 60
 DISPUTE_REASONS = ("Goods not received", "Quality issue", "Wrong amount", "Already paid", "Other")
 _VPA = re.compile(r"^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$")
 
-CSS = (
-    ".qr{display:block;width:200px;height:200px;max-width:100%;margin:8px auto}.qrbox{background:#fff;text-align:center}"
-    "html.big{font-size:125%}.sr{position:absolute;left:-9999px}"
-    ".blk6{display:block;margin:6px 0}.blk10{display:block;margin:10px 0}.tr{text-align:right}.wauto{width:auto}"
-    "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f6f7f9;color:#111}"
-    "main{max-width:560px;margin:0 auto;padding:16px}h1{font-size:1.25rem;margin:8px 0}h2{font-size:1.062rem;margin:0 0 8px}"
-    ".c{background:#fff;border:1px solid #d9dde3;border-radius:10px;padding:14px;margin:12px 0}"
-    ".amt{font-size:1.875rem;font-weight:700}.st{font-weight:600}.warn{border-color:#c77d00;background:#fff8e6}.ok{border-color:#2e7d32;background:#eef8ee}"
-    "table{width:100%;border-collapse:collapse}td,th{padding:4px 0;vertical-align:top;text-align:left}td:first-child,th[scope=row]{color:#555;width:42%}th[scope=row]{font-weight:400}"
-    "a.b,button{display:block;width:100%;box-sizing:border-box;text-align:center;background:#0b5cad;color:#fff;border:0;border-radius:8px;"
-    "padding:12px;font:inherit;font-weight:600;text-decoration:none;margin-top:8px}"
-    "input,select,textarea{width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid #888;border-radius:6px;margin:4px 0 4px}"
-    "label{font-weight:600}small,.s{color:#444;font-size:0.875rem}footer{color:#444;font-size:0.8125rem;margin:16px 0}"
-    ".skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#111;padding:8px;z-index:9}:focus-visible{outline:3px solid #0b5cad;outline-offset:2px}"
-    ".lg{font-size:0.875rem;color:#444;margin:4px 0}.lg a{color:#0b5cad}"
+CSS = ROOT_CSS + BASE_CSS + (
+    ".qr{display:block;width:200px;height:200px;max-width:100%;margin:var(--s2) auto}.qrbox{background:#fff;color:#111;text-align:center}"
+    ".sr{position:absolute;left:-9999px}.blk6{display:block;margin:6px 0}.blk10{display:block;margin:10px 0}.wauto{width:auto}"
+    "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}"
+    "main{max-width:560px;margin:0 auto;padding:var(--s4)}h1{font-size:1.25rem;margin:var(--s2) 0;letter-spacing:-.01em}h2{font-size:1.062rem;margin:0 0 var(--s2)}"
+    ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s4);margin:var(--s3) 0}"
+    ".amt{font-size:1.875rem;font-weight:700;font-variant-numeric:tabular-nums}.st{font-weight:600}.warn{border-color:var(--warn-line);background:var(--warn-bg)}.ok{border-color:var(--ok-line);background:var(--ok-bg)}"
+    "table{width:100%;border-collapse:collapse}td,th{padding:var(--s1) 0;vertical-align:top;text-align:left}td:first-child,th[scope=row]{color:var(--muted);width:42%}th[scope=row]{font-weight:400}"
+    "a.b,button{display:block;width:100%;min-height:var(--tap);text-align:center;background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--pill);"
+    "padding:var(--s3);font:inherit;font-weight:600;text-decoration:none;margin-top:var(--s2)}"
+    "input,select,textarea{width:100%;margin:var(--s1) 0}"
+    "label{font-weight:600}small,.s{color:var(--muted);font-size:0.875rem}footer{color:var(--muted);font-size:0.8125rem;margin:var(--s4) 0}"
+    ".lg{font-size:0.875rem;color:var(--muted);margin:var(--s1) 0}.lg a{display:inline-block;padding:var(--s1) 0}"
 )
 CSS_HASH = "sha256-" + base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
 

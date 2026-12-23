@@ -2,6 +2,7 @@ import re
 
 import pytest
 
+from dueclock.core import theme
 from dueclock.core import a11y, buyer_page, owner_pages
 from tests.core.test_reminders import Env, rec
 
@@ -25,7 +26,12 @@ def test_contrast_maths_and_stylesheets_meet_aa():
     assert a11y.contrast("#000000", "#ffffff") == pytest.approx(21.0) and a11y.contrast("#ffffff", "#ffffff") == pytest.approx(1.0)
     assert a11y.css_contrast_failures("a{color:#999}") and not a11y.css_contrast_failures("a{color:#333}")
     assert a11y.css_contrast_failures("header{background:#0b3a6f;color:#fff}header a{color:#dbe9ff}") == []
-    assert a11y.css_contrast_failures(buyer_page.CSS) == [] and a11y.css_contrast_failures(owner_pages.CSS) == []
+    for mode in (0, 1):                                                       # light and dark, on every surface text can sit on
+        surfaces = tuple(theme.COLORS[n][mode] for n in theme.SURFACES)
+        for css in (buyer_page.CSS, owner_pages.CSS):
+            assert a11y.css_contrast_failures(theme.resolve(css, mode), surfaces=surfaces, text=theme.COLORS["text"][mode], on_button=theme.COLORS["on-accent"][mode]) == []
+        for edge in ("field", "accent"):                                      # control edges and the focus ring
+            assert all(a11y.contrast(theme.COLORS[edge][mode], s) >= 3 for s in surfaces)
     for css in (buyer_page.CSS, owner_pages.CSS):
         assert "px/" not in css.split("body{")[1][:60] and "outline:3px" in css            # text scales with the browser setting; focus is visible
 

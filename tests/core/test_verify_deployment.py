@@ -7,6 +7,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "scripts"
 import verify_deployment as VD  # noqa: E402
 
 from dueclock.core.api import create_core_app  # noqa: E402
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def clean_metrics():
+    from dueclock.core.metrics import REGISTRY
+    REGISTRY.reset()                                                      # the registry is process-wide: another test's failed reminder run must not show up as an alert here
+    yield
+    REGISTRY.reset()
 
 
 def _levels(results):
