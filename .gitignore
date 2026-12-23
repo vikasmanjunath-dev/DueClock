@@ -14,3 +14,5 @@ dueclock/.udyam_cache.json
 blueprint/_archive_non_technical/
 .vercel
 .env*
+.coverage
+htmlcov/
