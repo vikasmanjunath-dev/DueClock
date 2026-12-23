@@ -12,9 +12,9 @@ import re
 
 ROLES = ("owner", "manager", "accountant", "viewer")
 CONSOLE_ROLE = "adviser"                     # an adviser signed in but not yet inside a client: only the client list
-_OWNER_ONLY = re.compile(r"^/app/(users|advisers|privacy|settings/business|settings/approvals|settings/grievance|settings/bot)(/|$)")
+_OWNER_ONLY = re.compile(r"^/app/(users|advisers|privacy|export\.zip|settings/business|settings/approvals|settings/grievance|settings/bot)(/|$)")
 _ACCOUNTANT_WRITE = re.compile(r"^/app/(payments(/|$)|invoices/[^/]+/(adjustments|evidence)(/|$)|evidence/[^/]+/delete$)")
-_OWNER_READ = re.compile(r"^/app/(users|advisers)(/|$)")      # pages that list people and access grants: owner-only even to read
+_OWNER_READ = re.compile(r"^/app/(users|advisers|export\.zip)(/|$)")      # pages that list people and access grants: owner-only even to read
 _APPROVE = re.compile(r"^/app/approvals(/|$)")
 
 

@@ -1219,6 +1219,22 @@
     "summary": "Evidence Download"
    }
   },
+  "/app/export.zip": {
+   "get": {
+    "operationId": "export_zip_app_export_zip_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Export Zip"
+   }
+  },
   "/app/insights": {
    "get": {
     "operationId": "insights_app_insights_get",
@@ -5258,6 +5274,51 @@
      }
     },
     "summary": "Download Evidence"
+   }
+  },
+  "/v1/export/all.zip": {
+   "get": {
+    "description": "One zip of CSVs with everything the business owns (invoices, buyers incl. contacts, adjustments, bank credits, buyer events, audit log). Needs the full company key.",
+    "operationId": "export_all_v1_export_all_zip_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-api-key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Api-Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export All"
    }
   },
   "/v1/extractions/{extraction_id}/decide": {

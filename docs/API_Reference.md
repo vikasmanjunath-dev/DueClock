@@ -167,6 +167,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/app/clients/{tenant_id}/open` | Clients Open | - | - |
 | `GET` | `/app/contacts` | Contacts View | - | - |
 | `POST` | `/app/contacts` | Paste a CSV of buyer names, mobiles and emails: preview what would change, then apply. Consent to reminders is a separate step. | - | - |
+| `GET` | `/app/export.zip` | Export Zip | - | - |
 | `GET` | `/app/insights` | Insights | - | - |
 | `GET` | `/app/insights.csv` | Insights Csv | - | - |
 | `GET` | `/app/login` | Login Form | - | - |
@@ -208,6 +209,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `GET` | `/v1/digest` | Today's digest as it would be emailed (subject, text, totals). | - | - |
 | `PUT` | `/v1/digest` | Digest Switch | - | `enabled` |
 | `GET` | `/v1/disputes/summary` | How many disputes were raised, how they ended, how long they took and what is still open: counts and days only. | - | - |
+| `GET` | `/v1/export/all.zip` | One zip of CSVs with everything the business owns (invoices, buyers incl. contacts, adjustments, bank credits, buyer events, audit log). Needs the full company key. | - | - |
 | `POST` | `/v1/extractions/{extraction_id}/decide` | apply=true puts the proposed credit days on the buyer as a written agreement (only say yes if the signed agreement exists); apply=false dismisses it. | - | `apply` |
 | `GET` | `/v1/flags` | Which optional features are on for this customer, and why (own override, environment, staged rollout or default). | - | - |
 | `PUT` | `/v1/flags/{name}` | Put Flag | - | `state` |
@@ -245,6 +247,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `GET` | `/app/clients/invoices.csv` |
 | `GET` | `/app/contacts` |
 | `GET` | `/app/evidence/{evidence_id}/download` |
+| `GET` | `/app/export.zip` |
 | `GET` | `/app/icon-192.png` |
 | `GET` | `/app/icon-512.png` |
 | `GET` | `/app/insights` |
