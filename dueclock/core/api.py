@@ -833,6 +833,20 @@ def create_core_app(
             w.writerow([r["seq"], r["at"], r["actor"], r["action"], r["detail"], r["prev_hash"], r["entry_hash"]])
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="audit.csv"'})
 
+    @app.get("/v1/export/all.zip")
+    def export_all(x_api_key: Optional[str] = Header(default=None)):
+        """One zip of CSVs with everything the business owns (invoices, buyers incl. contacts, adjustments, bank credits, buyer events, audit log). Needs the full company key."""
+        found = control.authenticate_scoped(x_api_key, now_fn().isoformat(timespec="seconds"))
+        if found is None:
+            raise HTTPException(status_code=401, detail="invalid, expired, revoked or missing API key")
+        ctx, scope = found
+        if scope != "full":
+            raise HTTPException(status_code=403, detail="the full export needs the company's full key")
+        from .export_all import build_zip
+        store = control.store_for(ctx)
+        store.audit("api", "data.export", "all.zip")
+        return Response(build_zip(store, True, today_fn().isoformat()), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="dueclock_export.zip"', "Cache-Control": "no-store"})
+
     @app.get("/v1/audit/verify")
     def audit_verify(anchor: Optional[str] = None, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Checks the tamper-evident audit chain. Save ``head`` (as SEQ:HASH) somewhere else and pass it back as ?anchor= to detect a cut-back log."""

@@ -730,6 +730,16 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         g[0].audit(request.state.actor, "settings.approval_firm_steps", "on" if on else "off")
         return back("/app/approvals", "saved")
 
+    @app.get("/app/export.zip")
+    def export_zip(request: Request):
+        a = auth(request)
+        if a is None:
+            return RedirectResponse("/app/login", status_code=303)
+        from fastapi.responses import Response
+        from .export_all import build_zip
+        a[0].audit(request.state.actor, "data.export", "all.zip")
+        return Response(build_zip(a[0], True, u.today_fn().isoformat()), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="dueclock_export.zip"', "Cache-Control": "no-store"})
+
     @app.get("/app/audit.csv")
     def audit_csv(request: Request):
         a = auth(request)

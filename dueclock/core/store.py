@@ -960,6 +960,22 @@ class TenantStore:
             return False
         return bool(self.db.execute(f"UPDATE buyers SET {', '.join(sets)} WHERE id = ? AND tenant_id = ?", (*args, buyer_id, self.tid)))
 
+    def export_rows(self, include_contacts: bool) -> Dict[str, List[Dict[str, Any]]]:
+        """Every record the business owns, for the full export (export_all.py). Contacts are decrypted only when asked for; vault blobs and secrets are never selected."""
+        t = (self.tid,)
+        invoices = self.db.query("SELECT i.*, b.name AS buyer_name, b.gstin AS buyer_gstin FROM invoices i JOIN buyers b ON b.id = i.buyer_id WHERE i.tenant_id = ? ORDER BY i.invoice_date, i.invoice_number", t)
+        buyers = self.db.query("SELECT id, name, gstin, pan, has_written_agreement, agreed_days, agreement_from, opt_in_at, opted_out_at, language, created_at, mobile, email FROM buyers WHERE tenant_id = ? ORDER BY name", t)
+        for r in buyers:
+            if include_contacts:
+                r["mobile"], r["email"] = self._dec("buyers.mobile", r.get("mobile")), self._dec("buyers.email", r.get("email"))
+            else:
+                r["mobile"] = r["email"] = None
+        return {"invoices": invoices, "buyers": buyers,
+                "adjustments": self.db.query("SELECT id, invoice_id, kind, event_date, paise, source, source_ref, approximate, note, created_at FROM adjustments WHERE tenant_id = ? ORDER BY event_date, id", t),
+                "bank_credits": self.db.query("SELECT id, txn_date, amount_paise, utr, narration, payer_name, payer_vpa, source, status, matched_paise, imported_at FROM bank_credits WHERE tenant_id = ? ORDER BY txn_date, id", t),
+                "buyer_events": self.db.query("SELECT invoice_id, kind, payload, at FROM buyer_events WHERE tenant_id = ? ORDER BY at", t),
+                "audit": self.audit_export()}
+
     def get_buyer(self, buyer_id: str) -> Optional[Dict[str, Any]]:
         return self.db.one("SELECT * FROM buyers WHERE id = ? AND tenant_id = ?", (buyer_id, self.tid))
 
