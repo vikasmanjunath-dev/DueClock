@@ -22,7 +22,7 @@ CSS = ROOT_CSS + BASE_CSS + (
     "header{background:var(--brand);color:var(--on-brand);padding:var(--s2) var(--s4);display:flex;gap:var(--s1) var(--s4);align-items:center;flex-wrap:wrap}"
     "header b{font-size:1.062rem;margin-right:var(--s2)}header a{color:var(--brand-link);text-decoration:none;display:inline-flex;align-items:center;min-height:var(--tap);white-space:nowrap;border-bottom:2px solid transparent}"
     "header a:hover{color:var(--on-brand)}header a[aria-current]{color:var(--on-brand);border-bottom-color:var(--on-brand)}header :focus-visible{outline-color:var(--on-brand)}"
-    "header form{margin-left:auto}header nav{display:contents}"
+    "header form{margin-left:auto}header button.alt{background:transparent;color:var(--on-brand);border-color:var(--brand-link);font-size:0.875rem;font-weight:400}header nav{display:contents}"
     "@media (max-width:640px){header nav{display:flex;order:1;flex-basis:100%;overflow-x:auto;gap:var(--s4);padding-bottom:3px;scrollbar-width:thin}}"
     "main{max-width:1000px;margin:0 auto;padding:var(--s4) var(--s3)}h1{font-size:1.312rem;margin:var(--s2) 0 var(--s3);letter-spacing:-.01em}h2{font-size:1.062rem;margin:0 0 var(--s2)}"
     ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0;overflow-x:auto}"

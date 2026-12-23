@@ -21,7 +21,7 @@ def _root() -> str:
     light = "".join(f"--{k}:{v[0]};" for k, v in COLORS.items()) + "".join(f"--{k}:{v};" for k, v in SCALE.items())
     both = "".join(f"--{k}:light-dark({v[0]},{v[1]});" for k, v in COLORS.items() if v[0] != v[1])
     # the plain values come first so phones without light-dark() still get the light theme
-    return f":root{{{light}}}@supports (color:light-dark(#000,#fff)){{:root{{color-scheme:light dark;{both}}}}}"
+    return f":root{{{light}}}@supports (color:light-dark(#000,#fff)){{@media screen{{:root{{color-scheme:light dark;{both}}}}}}}"
 
 
 ROOT_CSS = _root()
@@ -42,5 +42,5 @@ BASE_CSS = (
 
 def resolve(css: str, mode: int) -> str:
     """CSS with every colour variable replaced by its value in one theme (0 light, 1 dark), for the contrast check."""
-    css = css.replace(ROOT_CSS, "")
+    css = re.sub(r"@media print\{(?:[^{}]*\{[^{}]*\})*\}", "", css.replace(ROOT_CSS, ""))          # print always uses the light values
     return re.sub(r"var\(--([a-z0-9-]+)\)", lambda m: COLORS[m.group(1)][mode] if m.group(1) in COLORS else SCALE[m.group(1)], css)

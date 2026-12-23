@@ -8,3 +8,5 @@ python3 -m pytest -q
 python3 -m dueclock.core.cli create-tenant "Customer" --data-dir ./data
 python3 -m dueclock.core.cli serve --data-dir ./data --port 8100
 ```
+
+Planning and state: [goals.md](goals.md), [blueprint.md](blueprint.md), [plan.md](plan.md), [tracker.md](tracker.md). After a deploy: `python3 scripts/verify_deployment.py https://YOUR-HOST`. Requirements are pinned to current, audited versions: use a virtualenv.

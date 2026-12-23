@@ -80,3 +80,12 @@ Windows packaging, bank-rate history and stale warning, reviewer pack, shared Po
 ## 2026-11-29
 - **Dependencies (P-12):** pins moved to fastapi 0.165 / starlette 1.10 / cryptography 50 / pypdf 7.2 / httpx 0.29 (pip-audit: no known vulnerabilities in `requirements-server.txt`). Starlette 1.x removed `add_event_handler`: the scheduler now wires through the app lifespan (B-022). Install with `python3 -m pip install -r requirements-dev.txt` (a venv is advised). Verified in an isolated venv: SQLite 883, PostgreSQL 909/894/894.
 - **Planning files:** `goals.md`, `blueprint.md`, `plan.md`, `tracker.md` (state), `scripts/check_os_files.py` gate; feature table now `docs/Feature_Status.md`.
+
+## 2026-11-30 to 2026-12-23
+- **Owner features:** buyer contacts from a CSV (`/app/contacts`, `POST /v1/buyers/contacts/import`), PDF bank statements (text layer; `format: pdf` and an upload on Payments), phone-code confirmation of privacy requests, Hindi/Hinglish phrasings in Ask.
+- **Resilience:** PostgreSQL reconnects after a dropped connection; customers share a few connections per database (`DUECLOCK_DB_CONNECTIONS_PER_URL`, `DUECLOCK_MAX_OPEN_DBS`); idle SQLite files are closed; statement timeout (`DUECLOCK_DB_STATEMENT_TIMEOUT_MS`); SQLite waits 30 s for a lock (`DUECLOCK_SQLITE_BUSY_SECONDS`).
+- **Backups:** streaming encrypted PostgreSQL backups (`pg-backup-create`, `pg-backup-verify`, `pg-backup-restore`); `scripts/restore_timing.py`; `scripts/verify_deployment.py` for after a deploy.
+- **Correctness:** the app's "today" is the Indian date; terms agreement dates use the Indian day; claim-first decisions for approvals, bank matches and document readings; erasure also clears buyers' notes on files and unaccepted proposals.
+- **Safety:** security headers on every response, HSTS on https, body-size and per-address limits, log redaction of personal data and link tokens, a generic error page with a reference, inline styles that the content security policy dropped are classes.
+- **Quality:** fuzz, authorization, erasure, money-precision, migration, docs-drift and time-zone checks; CI workflows (`tests.yml`, `audit.yml`, `secrets.yml`); `api.py` split into `schemas.py`, `buyer_routes.py`, `bank_routes.py`, `reminder_routes.py`.
+- **Planning:** `goals.md`, `blueprint.md`, `plan.md`, `tracker.md`; bugs B-001 to B-033 in `BUGS.md`.
