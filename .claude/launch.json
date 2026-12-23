@@ -1,1 +1,0 @@
-{"version":"0.0.1","configurations":[{"name":"ui","runtimeExecutable":"python3","runtimeArgs":["-m","dueclock.core.cli","--data-dir","/private/tmp/claude-501/s/429133915670/scratchpad/ui","serve","--port","8765"],"port":8765}]}
