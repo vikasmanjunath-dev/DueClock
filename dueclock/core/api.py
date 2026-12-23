@@ -20,6 +20,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
+from .envcfg import number
 from .i18n import norm_lang, t as _tr
 from .language_review import offered_languages
 from .upi import payref
@@ -128,7 +129,7 @@ def create_core_app(
             raise HTTPException(status_code=403, detail="this key is read-only")
         return control.store_for(ctx)
 
-    rate_per_min = api_rate_per_min if api_rate_per_min is not None else int(os.environ.get("DUECLOCK_API_RATE_PER_MIN", "600"))
+    rate_per_min = api_rate_per_min if api_rate_per_min is not None else number("DUECLOCK_API_RATE_PER_MIN")
     buckets: Dict[str, List[float]] = {}
 
     @app.middleware("http")

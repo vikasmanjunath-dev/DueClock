@@ -20,6 +20,8 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
+from .envcfg import number
+
 from .i18n import WA_BODIES
 from .messaging import SendResult, normalize_mobile
 
@@ -119,7 +121,7 @@ def channel_senders_from_env(env=None) -> Dict[str, Any]:
     env = os.environ if env is None else env
     out: Dict[str, Any] = {}
     if env.get("DUECLOCK_SMTP_HOST") and env.get("DUECLOCK_SMTP_FROM"):
-        out["email"] = EmailSender(env["DUECLOCK_SMTP_HOST"], int(env.get("DUECLOCK_SMTP_PORT", "587")), env.get("DUECLOCK_SMTP_USER", ""), env.get("DUECLOCK_SMTP_PASSWORD", ""),
+        out["email"] = EmailSender(env["DUECLOCK_SMTP_HOST"], number("DUECLOCK_SMTP_PORT", env), env.get("DUECLOCK_SMTP_USER", ""), env.get("DUECLOCK_SMTP_PASSWORD", ""),
                                    env["DUECLOCK_SMTP_FROM"], starttls=env.get("DUECLOCK_SMTP_STARTTLS", "1") != "0")
     if env.get("DUECLOCK_SMS_URL") and env.get("DUECLOCK_SMS_AUTH") and env.get("DUECLOCK_SMS_SENDER"):
         out["sms"] = SmsSender(env["DUECLOCK_SMS_URL"], env["DUECLOCK_SMS_AUTH"], env["DUECLOCK_SMS_SENDER"], json.loads(env.get("DUECLOCK_SMS_TEMPLATE_IDS", "{}")))

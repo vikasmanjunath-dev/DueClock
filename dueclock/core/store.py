@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from .envcfg import number
 from . import auditchain
 from .vault import Vault
 from typing import Any, Dict, List, Optional, Tuple
@@ -194,7 +195,7 @@ class Database:
             self.kind = "pg"
             clean, self.schema = split_schema_param(url)
             self._dsn = clean
-            self._stmt_ms = max(0, int(os.environ.get("DUECLOCK_DB_STATEMENT_TIMEOUT_MS", "60000")))   # per transaction, so it also works through a transaction pooler; 0 = off
+            self._stmt_ms = number("DUECLOCK_DB_STATEMENT_TIMEOUT_MS")   # per transaction, so it also works through a transaction pooler; 0 = off
             self.conn = psycopg2.connect(clean)
             self._cursor_factory = psycopg2.extras.RealDictCursor
             if self.schema:                                  # shared database: all customers live in one dedicated schema
@@ -214,7 +215,7 @@ class Database:
             self._cursor_factory = None
 
     def _open_sqlite(self) -> None:
-        self.conn = sqlite3.connect(self._path, check_same_thread=False, timeout=float(os.environ.get("DUECLOCK_SQLITE_BUSY_SECONDS", "30")))      # wait this long for another process's write lock (SQLite's default is 5 s)
+        self.conn = sqlite3.connect(self._path, check_same_thread=False, timeout=number("DUECLOCK_SQLITE_BUSY_SECONDS"))      # wait this long for another process's write lock (SQLite's default is 5 s)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys=ON")
 
@@ -829,7 +830,7 @@ class ControlPlane:
         have separate PostgreSQL databases or SQLite files, idle connections beyond DUECLOCK_MAX_OPEN_DBS (default 50) are closed, least recently used first (a SQLite process otherwise runs out of file handles near 1,000 customers); a closed connection reopens on next use."""
         if url.startswith(("postgres://", "postgresql://")):
             import zlib
-            per = max(1, int(os.environ.get("DUECLOCK_DB_CONNECTIONS_PER_URL", "4")))
+            per = number("DUECLOCK_DB_CONNECTIONS_PER_URL")
             key = (url, zlib.crc32(tenant_id.encode()) % per)
         else:
             key = (url, -1)                                            # a SQLite file belongs to one customer: tracked for eviction, never shared
@@ -837,7 +838,7 @@ class ControlPlane:
         if db is None:
             db = self._dbs[key] = Database(url)
         self._dbs.move_to_end(key)
-        limit = max(1, int(os.environ.get("DUECLOCK_MAX_OPEN_DBS", "50")))
+        limit = number("DUECLOCK_MAX_OPEN_DBS")
         if len(self._dbs) > limit:
             for k in list(self._dbs)[:len(self._dbs) - limit]:
                 self._dbs[k].close_idle()

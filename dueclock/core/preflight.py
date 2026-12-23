@@ -90,6 +90,10 @@ def check_env(env: Mapping[str, str], probe_db: bool = False) -> List[Dict[str, 
     if not env.get("DUECLOCK_TRUST_PROXY"):
         out.append(_f("warn", "PROXY_NOT_TRUSTED", "DUECLOCK_TRUST_PROXY is not set: behind a proxy every visitor looks like one IP, so login and scan rate limits are shared by everyone. Set it to 1 when the app is reachable only through the host's proxy."))
 
+    from .envcfg import problems as _numeric_problems
+    for msg in _numeric_problems(env):
+        out.append(_f("fail", "BAD_NUMBER", msg + "; the default would be used, but fix it so the setting does what you intend"))
+
     if probe_db and not any(f["level"] == "fail" for f in out):
         from .store import db_check
         for label, url, control in (("CONTROL_DB", ctl, True), ("TENANT_DB", ten, False)):

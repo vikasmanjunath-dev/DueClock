@@ -71,3 +71,4 @@ Format: date | what | test result | commit
 2026-12-23 | T-057 browser: buyer page at 375 px: promise form submitted via the page, notice 'Thank you. We have noted the date…', promise date shown, 0 style attributes, no overflow; owner pages' service-worker registration logs 'unknown error fetching the script' only inside the embedded preview browser (/app/sw.js itself returns 200 application/javascript with Service-Worker-Allowed) | evidence
 2026-12-23 | T-066 CHANGELOG and README refreshed | docs only | committed and pushed
 2026-12-23 | T-059 /v1 body cap 25 MB (411 for undeclared size except /v1/webhooks/, 413 over the cap): 2 new tests, test_disputes.py 13 passed | tracker rows to be flipped after the planning session commits its edits to tracker.md | committed and pushed
+2026-12-23 | T-060 envcfg.number/problems: 11 numeric settings validated, bad value -> default + one warning, preflight BAD_NUMBER (fail); 192 related tests passed | committed and pushed

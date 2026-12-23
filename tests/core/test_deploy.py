@@ -330,3 +330,22 @@ def test_scheduler_starts_and_stops_with_the_app_lifespan(tmp_path):
     with TestClient(app):
         assert s._thread is not None and s._thread.is_alive()
     assert not s._thread.is_alive()
+
+
+def test_numeric_settings_fall_back_to_their_default_and_preflight_reports_each_bad_value(caplog):
+    import logging
+    from dueclock.core import envcfg, preflight
+    env = {"DUECLOCK_DB_CONNECTIONS_PER_URL": "four", "DUECLOCK_MAX_OPEN_DBS": "0", "DUECLOCK_SQLITE_BUSY_SECONDS": "7.5", "DUECLOCK_DB_STATEMENT_TIMEOUT_MS": "-5", "DUECLOCK_SMTP_PORT": ""}
+    envcfg._warned.clear()
+    with caplog.at_level(logging.WARNING, logger="dueclock.config"):
+        assert envcfg.number("DUECLOCK_DB_CONNECTIONS_PER_URL", env) == 4                    # not a number: default
+        assert envcfg.number("DUECLOCK_MAX_OPEN_DBS", env) == 50                              # below the minimum: default
+        assert envcfg.number("DUECLOCK_DB_STATEMENT_TIMEOUT_MS", env) == 60000
+        assert envcfg.number("DUECLOCK_SQLITE_BUSY_SECONDS", env) == 7.5 and isinstance(envcfg.number("DUECLOCK_SQLITE_BUSY_SECONDS", env), float)
+        assert envcfg.number("DUECLOCK_SMTP_PORT", env) == 587 and envcfg.number("DUECLOCK_SCHEDULER_WORKERS", env) == 4        # empty and unset: default
+        envcfg.number("DUECLOCK_DB_CONNECTIONS_PER_URL", env)
+    assert sum("DB_CONNECTIONS_PER_URL" in r.getMessage() for r in caplog.records) == 1       # logged once, not on every use
+    assert len(envcfg.problems(env)) == 3
+    found = [f for f in preflight.check_env({**env}) if f["code"] == "BAD_NUMBER"]
+    assert len(found) == 3 and all(f["level"] == "fail" for f in found)
+    assert not [f for f in preflight.check_env({"DUECLOCK_DB_CONNECTIONS_PER_URL": "8"}) if f["code"] == "BAD_NUMBER"]
