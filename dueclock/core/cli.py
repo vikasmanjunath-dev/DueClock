@@ -45,6 +45,14 @@ def _explain_db_error(e: Exception) -> str:
     return f"{type(e).__name__}: {text[:200]}"
 
 
+def serve_limits(env=None) -> dict:
+    """Connection limits for ``serve`` so one slow or abusive client cannot hold the process: short keep-alive, a cap on open connections (0 = no cap) and a cap on header size."""
+    from .envcfg import number
+    env = os.environ if env is None else env
+    return {"timeout_keep_alive": number("DUECLOCK_KEEPALIVE_SECONDS", env), "limit_concurrency": number("DUECLOCK_MAX_CONNECTIONS", env) or None,
+            "h11_max_incomplete_event_size": number("DUECLOCK_MAX_HEADER_BYTES", env)}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="dueclock-core")
     p.add_argument("command", choices=["create-tenant", "list-tenants", "rotate-key", "serve", "send-reminders", "db-check", "migrate-control", "deactivate-tenant", "preflight", "create-key", "list-keys", "revoke-key", "audit-verify", "create-sandbox", "vault-keygen", "vault-status", "rekey", "migrate-status", "breach-report", "contain-tenant", "retention-run", "create-adviser", "synthetic-check", "backup-create", "pg-backup-create", "pg-backup-verify", "pg-backup-restore", "backup-verify", "backup-restore", "backup-drill"])
@@ -67,7 +75,8 @@ def main() -> None:
         os.environ["DUECLOCK_DATA_DIR"] = a.data_dir
         trust = bool(os.environ.get("DUECLOCK_TRUST_PROXY"))
         uvicorn.run("dueclock.core.main:app", host=a.host, port=int(os.environ.get("PORT") or a.port),
-                    proxy_headers=True, forwarded_allow_ips="*" if trust else None)     # "*" only when the app is reachable solely through the host's proxy
+                    proxy_headers=True, forwarded_allow_ips="*" if trust else None,     # "*" only when the app is reachable solely through the host's proxy
+                    **serve_limits())
         return
     if a.command == "preflight":
         from .preflight import check_env, failures
