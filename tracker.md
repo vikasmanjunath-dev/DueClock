@@ -57,6 +57,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-053 | M3 | Split `api.py`, slice 1: public buyer routes and /v1 terms endpoints moved verbatim to `buyer_routes.py` (api.py 2,037 → 1,627 lines) | refactor | P3 | 3 | ✅ | — | all 903 tests green (incl. fuzz, a11y, authz sweep); generated docs unchanged | R-012 |
 | T-054 | M3 | Split `api.py`, slice 2: request models → `schemas.py`; bank credits → `bank_routes.py`; consent, reminders, SMS and WhatsApp webhooks and assistants → `reminder_routes.py` (api.py 1,627 → 1,198 lines) | refactor | P3 | 3 | ✅ | T-053 | 903 tests green; docs regenerated (only env-var source file names change) | R-012 |
 | T-055 | M3 | `scripts/verify_deployment.py URL`: read-only post-deploy check (https, health, ready, headers, no cookie before sign-in, API and metrics closed, audit chain, alerts firing) | feat | P1 | 2 | ✅ | — | `test_verify_deployment.py`: passes on a correct server, FAILs on http, open metrics, wrong answers | KR3.1,R-003 |
+| T-056 | M3 | Replace inline style attributes (blocked by CSP) with classes; checker rule against recurrence (B-032); owner pages checked at 375 px in a browser | fix | P1 | 3 | ✅ | — | a11y sweeps green (165 related tests); browser: 0 style attributes and no overflow on 6 pages | KR4.3,M3 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -67,7 +68,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 37/37 | 100% | 0 h open |
+| M3 | 38/38 | 100% | 0 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
@@ -85,6 +86,7 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 ## Changelog
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.
 - 2026-11-30: owner approved push; PR #1 opened; first GitHub run of tests.yml, audit.yml, secrets.yml pending (workflows were validated locally only).
+- 2026-12-23: T-056 inline styles that the CSP dropped are classes now (B-032), found in a real browser.
 - 2026-12-23: PR #1 all checks green (sqlite, postgres, pip-audit, scan); fresh venv on today's date: 903 passed; pip-audit clean; T-055 post-deploy verification script added.
 - 2026-11-30: T-054 api.py is 1,198 lines (was 2,037); schemas, bank, reminder and buyer routes live in their own modules.
 - 2026-11-30: T-053 api.py slice 1: buyer routes live in buyer_routes.py.

@@ -18,6 +18,7 @@ CSS = (
     ".skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#111;padding:8px;z-index:9}:focus-visible{outline:3px solid #0b5cad;outline-offset:2px}"
     "@media print{header,form,.noprint,button{display:none!important}body{background:#fff}.c{border:0;border-bottom:1px solid #ccc}a{color:#000;text-decoration:none}}"
     "html.big{font-size:125%}"
+    ".w100{width:100%}.inl{display:inline}.mt6{margin-top:6px}.nowrap{white-space:nowrap}.tr{text-align:right}"
     "*{box-sizing:border-box}body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f6f8;color:#111}"
     "header{background:#0b3a6f;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}"
     "header b{font-size:1.062rem;margin-right:8px}header a{color:#dbe9ff;text-decoration:none;padding:4px 2px}header a.on{color:#fff;border-bottom:2px solid #fff}"
@@ -77,7 +78,7 @@ def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: s
     msgs = ""
     acting = ADVISER_ACTING.get()
     if acting and csrf:
-        msgs += (f'<div class="flash">You are acting as the adviser {e(acting[0])} for this business. <form method="post" action="/app/clients/leave" style="display:inline">'
+        msgs += (f'<div class="flash">You are acting as the adviser {e(acting[0])} for this business. <form method="post" action="/app/clients/leave" class="inl">'
                  f'<input type="hidden" name="csrf" value="{e(csrf)}"><button class="alt" type="submit">Back to all clients</button></form></div>')
     if flash in FLASH:
         msgs += f'<div class="flash" role="status">{e(FLASH[flash])}</div>'
@@ -96,10 +97,10 @@ def login_page(error: bool = False, limited: bool = False, sso: str = "", sso_er
     if sso_error:
         msg = f'<div class="flash err" role="alert">{e(sso_error)}</div>'
     body = (f'<h1>Sign in</h1>{msg}' + (f'<div class="c"><a class="btn" href="/app/oidc/start">Sign in with {e(sso)}</a></div>' if sso else '') + f'<div class="c"><form method="post" action="/app/login"><label for="k">Access key</label>'
-            f'<input id="k" name="key" type="password" autocomplete="current-password" required style="width:100%"><p class="muted">'
+            f'<input id="k" name="key" type="password" autocomplete="current-password" required class="w100"><p class="muted">'
             f'The key we gave you for your company. It is never shown again after setup.</p><button type="submit">Sign in</button></form></div>'
-            f'<div class="c"><form method="post" action="/app/login"><h2>Or sign in with your email</h2><label for="em">Email</label><input id="em" name="email" type="email" autocomplete="username" required style="width:100%">'
-            f'<label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required style="width:100%"><button type="submit">Sign in</button></form></div>')
+            f'<div class="c"><form method="post" action="/app/login"><h2>Or sign in with your email</h2><label for="em">Email</label><input id="em" name="email" type="email" autocomplete="username" required class="w100">'
+            f'<label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required class="w100"><button type="submit">Sign in</button></form></div>')
     return layout("Sign in", body)
 
 
@@ -290,12 +291,12 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
         + _yn_form(f"/app/invoices/{iid}/pause", csrf, "value", "Pause reminders", "Resume reminders", d["paused"], "Reminders paused for this invoice")
         + "<hr>" + link
         + f'<form method="post" action="/app/invoices/{iid}/link" class="row">{_csrf(csrf)}<button class="alt" type="submit">Create buyer link</button></form>'
-        + (f'<form method="post" action="/app/invoices/{iid}/link/revoke" class="row" style="margin-top:6px">{_csrf(csrf)}<button class="alt red" type="submit">Revoke links</button></form>' if d["link_url"] else "")
+        + (f'<form method="post" action="/app/invoices/{iid}/link/revoke" class="row mt6">{_csrf(csrf)}<button class="alt red" type="submit">Revoke links</button></form>' if d["link_url"] else "")
         + (f'<hr><form method="post" action="/app/invoices/{iid}/dispute/resolve" class="row">{_csrf(csrf)}<span>The buyer disputed this invoice{(" " + str(d["dispute_days"]) + " days ago") if d.get("dispute_days") else ""}. Reminders are on hold until it is resolved.</span>'
                                                                  + '<label for="do">How did it end?</label><select id="do" name="outcome"><option value="">Not recorded</option>' + "".join(f'<option value="{e(k)}">{e(txt.split(":")[0])}</option>' for k, txt in __import__("dueclock.core.disputes", fromlist=["OUTCOMES"]).OUTCOMES.items())
                                                                  + '</select><label for="dn">Note</label><input id="dn" name="note" maxlength="300"><button type="submit">Mark dispute resolved</button></form>' if v["status"] == "DISPUTED" else "")
         + f'<p class="muted">Next reminder: {e(d["next_step"] or "none")}</p></div>')
-    tl = "".join(f'<tr><td class="muted" style="white-space:nowrap">{e(t["at"][:16].replace("T", " "))}</td><td>{e(t["text"])}</td></tr>' for t in d["timeline"])
+    tl = "".join(f'<tr><td class="muted nowrap">{e(t["at"][:16].replace("T", " "))}</td><td>{e(t["text"])}</td></tr>' for t in d["timeline"])
     timeline = f'<div class="c"><h2>History</h2><table><tbody>{tl or "<tr><td class=muted>Nothing yet.</td></tr>"}</tbody></table></div>'
     body = f'<p><a href="/app">&larr; Collections</a></p><h1>{e(v["buyer_name"])}</h1>{summary}{controls}{adjustments}{evidence}{papers}{timeline}'
     return layout(f"Invoice {v['invoice_number']}", body, active="dash", csrf=csrf, seller=seller, flash=flash, err=err)
@@ -313,10 +314,10 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
             allocs = "; ".join(f'{e(a["invoice_number"] or "")} {e(inr(a["amount"]))}' for a in m["allocations"])
             reasons = ", ".join(e(r.replace("_", " ").lower()) for r in m["reasons"])
             if m["status"] == "suggested":
-                act = (f'<form method="post" action="/app/matches/{e(m["id"])}/confirm" class="row" style="display:inline">{_csrf(csrf)}<button type="submit">Confirm</button></form> '
-                       f'<form method="post" action="/app/matches/{e(m["id"])}/reject" style="display:inline">{_csrf(csrf)}<button class="alt" type="submit">Reject</button></form>')
+                act = (f'<form method="post" action="/app/matches/{e(m["id"])}/confirm" class="row inl">{_csrf(csrf)}<button type="submit">Confirm</button></form> '
+                       f'<form method="post" action="/app/matches/{e(m["id"])}/reject" class="inl">{_csrf(csrf)}<button class="alt" type="submit">Reject</button></form>')
             elif m["status"] == "confirmed":
-                act = (f'{_badge("confirmed", "ok")} <form method="post" action="/app/matches/{e(m["id"])}/unconfirm" style="display:inline">{_csrf(csrf)}'
+                act = (f'{_badge("confirmed", "ok")} <form method="post" action="/app/matches/{e(m["id"])}/unconfirm" class="inl">{_csrf(csrf)}'
                        f'<button class="alt" type="submit">Undo</button></form>')
             else:
                 act = _badge(m["status"])
@@ -326,7 +327,7 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
             opts = "".join(f'<option value="{e(i["id"])}">{e(i["invoice_number"])} · {e(i["buyer_name"])} · {e(inr(i["effective_paise"] / 100))}</option>' for i in d["open_invoices"])
             manual = (f'<form method="post" action="/app/credits/{e(cr["id"])}/manual" class="row">{_csrf(csrf)}<div><label>Assign to invoice</label><select name="invoice_id">{opts}</select></div>'
                       f'<div><label>Amount</label><input name="amount" value="{cr["amount"] - cr["matched"]:.2f}" size="10"></div><button class="alt" type="submit">Assign</button></form>'
-                      f'<form method="post" action="/app/credits/{e(cr["id"])}/ignore" style="margin-top:6px">{_csrf(csrf)}<button class="alt" type="submit">Ignore this credit</button></form>')
+                      f'<form method="post" action="/app/credits/{e(cr["id"])}/ignore" class="mt6">{_csrf(csrf)}<button class="alt" type="submit">Ignore this credit</button></form>')
         cards.append(f'<div class="c">{head}{ms}{manual}</div>')
     imp = (f'<div class="c"><h2>Import a bank statement</h2><form method="post" action="/app/credits/import">{_csrf(csrf)}<label for="t">Paste the CSV (with the header row)</label>'
            f'<textarea id="t" name="text" rows="5" required></textarea><p><button type="submit">Import and suggest matches</button></p></form>'
@@ -641,7 +642,7 @@ def clients_page(rows: list, adviser: Dict[str, Any], csrf: str, note: str = "")
             f'<form id="bulk" method="post" action="/app/clients/bulk" class="row"><input type="hidden" name="csrf" value="{e(csrf)}"><label for="ba">Action</label><select id="ba" name="action"><option value="pause">Pause reminders</option><option value="resume">Resume reminders</option></select>'
             f'<label><input type="checkbox" name="confirm" value="yes"> I have ticked the right clients</label><button type="submit">Apply</button></form></div>')
     out = layout("Clients", body)
-    return out.replace("</header>", "</header>", 1).replace('<main>', f'<main><form method="post" action="/app/logout" style="text-align:right"><input type="hidden" name="csrf" value="{e(csrf)}"><button class="alt" type="submit">Sign out ({e(adviser["name"])})</button></form>', 1)
+    return out.replace("</header>", "</header>", 1).replace('<main>', f'<main><form method="post" action="/app/logout" class="tr"><input type="hidden" name="csrf" value="{e(csrf)}"><button class="alt" type="submit">Sign out ({e(adviser["name"])})</button></form>', 1)
 
 
 def ask_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:

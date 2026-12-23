@@ -27,6 +27,7 @@ _VPA = re.compile(r"^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$")
 CSS = (
     ".qr{display:block;width:200px;height:200px;max-width:100%;margin:8px auto}.qrbox{background:#fff;text-align:center}"
     "html.big{font-size:125%}.sr{position:absolute;left:-9999px}"
+    ".blk6{display:block;margin:6px 0}.blk10{display:block;margin:10px 0}.tr{text-align:right}.wauto{width:auto}"
     "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f6f7f9;color:#111}"
     "main{max-width:560px;margin:0 auto;padding:16px}h1{font-size:1.25rem;margin:8px 0}h2{font-size:1.062rem;margin:0 0 8px}"
     ".c{background:#fff;border:1px solid #d9dde3;border-radius:10px;padding:14px;margin:12px 0}"
@@ -289,7 +290,7 @@ def render_privacy_page(token: str, seller: str, lang: str = "en", languages: tu
     out = [lang_bar(token, L, languages).replace(f"/p/{e(token)}?lang=", f"/p/{e(token)}/privacy?lang="), f"<h1>{e(title)}</h1>"]
     if notice in ("priv", "priv_withdraw", "priv_verified"):
         out.append(f'<div class="c ok" role="status">{e(t(L, "n_" + notice))}</div>')
-    opts = "".join(f'<label style="display:block;margin:6px 0"><input type="radio" name="kind" value="{k}" required> {e(t(L, "priv_" + k))}</label>' for k in ("access", "correction", "erasure", "withdraw"))
+    opts = "".join(f'<label class="blk6"><input type="radio" name="kind" value="{k}" required> {e(t(L, "priv_" + k))}</label>' for k in ("access", "correction", "erasure", "withdraw"))
     out.append(f'<div class="c"><p>{e(t(L, "priv_intro", seller=seller))}</p><form method="post" action="/p/{e(token)}/privacy{q}">{opts}'
                f'<label for="pn">{e(t(L, "priv_note"))}</label><input id="pn" name="note" maxlength="500"><button type="submit">{e(t(L, "priv_btn"))}</button></form>'
                f'<p class="s"><a href="/p/{e(token)}{q}">{e(t(L, "stmt_back"))}</a></p></div>')
@@ -330,7 +331,7 @@ def render_terms_page(token: str, seller: str, buyer: str, offer: Optional[Dict[
         code_field = '<label for="tc">The 6-digit code</label><input id="tc" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>' if phone_end else ""
         body = (f'<h1>Payment terms from {e(seller)}</h1>{err}<div class="c"><p>{e(offer["text"])}</p></div>{otp}'
                 f'<div class="c"><form method="post" action="/p/{e(token)}/terms?lang={e(lang)}"><label for="tn">Your full name</label><input id="tn" name="name" maxlength="120" required autocomplete="name">{code_field}'
-                f'<label style="display:block;margin:10px 0"><input type="checkbox" name="agree" value="on" required> I accept these payment terms for the supplies {e(seller)} makes to {e(buyer)} on or after today. '
+                f'<label class="blk10"><input type="checkbox" name="agree" value="on" required> I accept these payment terms for the supplies {e(seller)} makes to {e(buyer)} on or after today. '
                 f'I am authorised to accept them for {e(buyer)}.</label><p class="s">We record the date and time, your name and a fingerprint of your network address and browser (not the address itself).</p>'
                 f'<button type="submit">I accept</button></form></div>{back}')
     return _shell("Payment terms", body, lang)
