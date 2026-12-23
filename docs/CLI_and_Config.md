@@ -30,8 +30,11 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_DB_STATEMENT_TIMEOUT_MS` | `dueclock/core/envcfg.py` |
 | `DUECLOCK_ENV` | `dueclock/core/benchmarks.py` |
 | `DUECLOCK_FLAGS` | `dueclock/core/flags.py` |
+| `DUECLOCK_KEEPALIVE_SECONDS` | `dueclock/core/cli.py` |
 | `DUECLOCK_LANG_REVIEWS_FILE` | `dueclock/core/language_review.py` |
 | `DUECLOCK_MASTER_KEYS` | `dueclock/core/backup.py` |
+| `DUECLOCK_MAX_CONNECTIONS` | `dueclock/core/cli.py` |
+| `DUECLOCK_MAX_HEADER_BYTES` | `dueclock/core/cli.py` |
 | `DUECLOCK_MAX_OPEN_DBS` | `dueclock/core/envcfg.py` |
 | `DUECLOCK_METRICS_MULTIPROC` | `dueclock/core/api.py` |
 | `DUECLOCK_METRICS_TOKEN` | `dueclock/core/api.py` |

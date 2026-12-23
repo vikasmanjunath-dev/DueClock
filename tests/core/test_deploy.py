@@ -349,3 +349,18 @@ def test_numeric_settings_fall_back_to_their_default_and_preflight_reports_each_
     found = [f for f in preflight.check_env({**env}) if f["code"] == "BAD_NUMBER"]
     assert len(found) == 3 and all(f["level"] == "fail" for f in found)
     assert not [f for f in preflight.check_env({"DUECLOCK_DB_CONNECTIONS_PER_URL": "8"}) if f["code"] == "BAD_NUMBER"]
+
+
+def test_serve_passes_connection_limits_to_uvicorn_and_they_can_be_tuned(monkeypatch, tmp_path):
+    import inspect, uvicorn
+    from dueclock.core import cli
+    d = cli.serve_limits({})
+    assert d == {"timeout_keep_alive": 5, "limit_concurrency": 500, "h11_max_incomplete_event_size": 16384}
+    assert cli.serve_limits({"DUECLOCK_MAX_CONNECTIONS": "0"})["limit_concurrency"] is None            # 0 = no cap
+    assert cli.serve_limits({"DUECLOCK_KEEPALIVE_SECONDS": "x", "DUECLOCK_MAX_HEADER_BYTES": "8192"}) == {"timeout_keep_alive": 5, "limit_concurrency": 500, "h11_max_incomplete_event_size": 8192}
+    assert set(d) <= set(inspect.signature(uvicorn.Config.__init__).parameters)                         # the installed uvicorn knows every argument
+    seen = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: seen.update(kw))
+    monkeypatch.setattr("sys.argv", ["dueclock-core", "serve", "--data-dir", str(tmp_path)])
+    cli.main()
+    assert seen["timeout_keep_alive"] == 5 and seen["limit_concurrency"] == 500 and seen["proxy_headers"] is True

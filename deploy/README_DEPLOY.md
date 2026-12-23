@@ -90,3 +90,6 @@ Note: `fly launch` rewrites `fly.toml` (quotes, extra fields); that is expected,
 | `DUECLOCK_ALLOW_UNREVIEWED_LANGS=1` | override of that gate; not for production | no |
 
 The files above must be on a persistent disk or baked into the image (a container's disk is lost on restart). New dependencies: `python-multipart` (evidence upload form) and `segno` (QR codes); `requirements.txt` must stay identical to `requirements-server.txt` (a test checks). Full operations guide: `docs/Operations_Runbook.md`.
+
+### Connection limits for `serve`
+`DUECLOCK_KEEPALIVE_SECONDS` (default 5), `DUECLOCK_MAX_CONNECTIONS` (default 500; 0 = no cap) and `DUECLOCK_MAX_HEADER_BYTES` (default 16384) keep one slow or abusive client from holding the process. A bad value falls back to the default and preflight reports it.
