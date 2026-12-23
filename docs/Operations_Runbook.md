@@ -79,3 +79,10 @@ No load test has been run. The code is built for many small tenants (one databas
 **PostgreSQL backup:** `python3 -m dueclock.core.cli pg-backup-create OUT.dcpg --db-url URL` streams `pg_dump` into AES-256-GCM sealed frames (needs the PostgreSQL client tools and `DUECLOCK_MASTER_KEYS`); `pg-backup-verify FILE` decrypts and checks every frame and the trailer; `pg-backup-restore FILE --db-url EMPTY_DATABASE_URL` restores only into an empty database or schema. With `?schema=` in the URL only that schema is dumped. Keep the master key apart from the backup. Run the verify step after every backup and rehearse a restore into a scratch database regularly.
 
 **After every deploy:** `python3 scripts/verify_deployment.py https://YOUR-HOST --api-key dc_... --metrics-token ...` (read-only) prints PASS/WARN/FAIL for https, health, readiness, security headers, closed metrics and API, the audit chain and any alert firing; exit 1 on a failure.
+
+## Closing a customer: export, back up, deactivate
+Do these in order; nothing is deleted at any step.
+1. **Export their data** for them: the owner opens `/app/export.zip` (or you call `GET /v1/export/all.zip` with their full key). It is a zip of six spreadsheets (invoices, buyers with contacts, adjustments, bank credits, buyer events, audit log). Hand it over securely; it contains buyer phone numbers.
+2. **Take a backup** of their data: `python3 -m dueclock.core.cli backup-create --data-dir ./data` (or `pg-backup-create` on PostgreSQL), then `backup-verify` on the file. Keep it for the retention period you agreed with them.
+3. **Deactivate**: `python3 -m dueclock.core.cli deactivate-tenant TENANT_ID`. Their API key stops working at once; reminders stop; their data is kept.
+4. **Erasure later** (only on a written request, or after the limitation period): follow the privacy-request flow in the owner guide; export first, because erasure cannot be undone.
