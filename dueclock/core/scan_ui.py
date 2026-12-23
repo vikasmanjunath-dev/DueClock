@@ -85,16 +85,16 @@ def result_page(sid: str, d: Dict[str, Any], unlocked: bool, privacy_url: str, n
     errs = ("<div class=\"c warn\">" + "<br>".join(e(x) for x in d["errors"][:8]) + "</div>") if d["errors"] else ""
     if not unlocked:
         gate = (f'<div class="c"><h2>See the vendors and bills, and download the list</h2><form method="post" action="/exposure-scan/r/{e(sid)}/unlock"><label for="m">Your work email</label>'
-                f'<input id="m" name="email" type="email" required maxlength="120" autocomplete="email"><label><input type="checkbox" name="consent" value="on" style="width:auto"> '
+                f'<input id="m" name="email" type="email" required maxlength="120" autocomplete="email"><label><input type="checkbox" name="consent" value="on" class="wauto"> '
                 f'I agree that DueClock may email me about this scan and the year-end deadlines. I can ask for deletion at any time.</label><button type="submit">Unlock the full list</button></form></div>')
         detail = gate
     else:
-        vrows = "".join(f'<tr><td>{e(v["vendor"])}</td><td>{e(_label(v["status"]))}</td><td style="text-align:right">{e(inr(v["outstanding"]))}</td>'
-                        f'<td style="text-align:right">{e(inr(v["confirmed_at_risk"] or v["possible_at_risk"]))}</td></tr>' for v in d["vendors"][:TABLE_CAP])
-        first = "".join(f'<tr><td>{e(p["vendor"])} {e(p["bill_no"])}</td><td>{e(fmt_date(date.fromisoformat(p["due_date"])))}</td><td style="text-align:right">{e(inr(p["outstanding"]))}</td></tr>' for p in s["pay_first"])
+        vrows = "".join(f'<tr><td>{e(v["vendor"])}</td><td>{e(_label(v["status"]))}</td><td class="tr">{e(inr(v["outstanding"]))}</td>'
+                        f'<td class="tr">{e(inr(v["confirmed_at_risk"] or v["possible_at_risk"]))}</td></tr>' for v in d["vendors"][:TABLE_CAP])
+        first = "".join(f'<tr><td>{e(p["vendor"])} {e(p["bill_no"])}</td><td>{e(fmt_date(date.fromisoformat(p["due_date"])))}</td><td class="tr">{e(inr(p["outstanding"]))}</td></tr>' for p in s["pay_first"])
         detail = (f'<div class="c"><h2>Pay these first</h2><p class="s">Bills at risk, earliest limit first. A bill still unpaid on the year end after its limit may not be deductible this year.</p>'
-                  f'<table><tr><td><b>Bill</b></td><td><b>Limit</b></td><td style="text-align:right"><b>Outstanding</b></td></tr>{first or "<tr><td>None</td><td></td><td></td></tr>"}</table></div>'
-                  f'<div class="c"><h2>By vendor</h2><table><tr><td><b>Vendor</b></td><td><b>Status</b></td><td style="text-align:right"><b>Outstanding</b></td><td style="text-align:right"><b>At risk</b></td></tr>{vrows}</table>'
+                  f'<table><tr><td><b>Bill</b></td><td><b>Limit</b></td><td class="tr"><b>Outstanding</b></td></tr>{first or "<tr><td>None</td><td></td><td></td></tr>"}</table></div>'
+                  f'<div class="c"><h2>By vendor</h2><table><tr><td><b>Vendor</b></td><td><b>Status</b></td><td class="tr"><b>Outstanding</b></td><td class="tr"><b>At risk</b></td></tr>{vrows}</table>'
                   f'<p class="s">Showing up to {TABLE_CAP} vendors. The CSV has every bill.</p><a class="b" href="/exposure-scan/r/{e(sid)}/csv">Download CSV</a></div>')
     foot = (f'<form method="post" action="/exposure-scan/r/{e(sid)}/delete" class="c"><p class="s">This page is private to you and is deleted after {SCAN_TTL_HOURS} hours.</p>'
             f'<button type="submit">Delete my scan now</button></form><footer>As of {e(fmt_date(date.fromisoformat(d["as_of"])))}. Computed for your CA to review. This is not legal advice. '

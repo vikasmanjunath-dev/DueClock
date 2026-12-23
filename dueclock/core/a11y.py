@@ -89,6 +89,8 @@ class _Page(HTMLParser):
             self.skip = True
         if a.get("id"):
             self.ids.append(a["id"])
+        if "style" in a:
+            self.problems.append(f"inline style attribute on <{tag}> (the content security policy blocks it: use a class)")
         if any(k.startswith("on") for k in a):
             self.problems.append(f"inline event handler on <{tag}>")
         if a.get("tabindex") and a["tabindex"].lstrip("-").isdigit() and int(a["tabindex"]) > 0:

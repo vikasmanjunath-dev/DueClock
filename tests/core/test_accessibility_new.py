@@ -57,3 +57,9 @@ def test_buyer_contacts_page_with_a_preview_passes_the_automated_checks(tmp_path
     assert a11y.check_html(e.c.get("/app/contacts").text) == []
     prev = e.c.post("/app/contacts", content=f"csrf={csrf}&action=preview&text={quote(CSV)}", headers=FORM).text
     assert "Preview" in prev and a11y.check_html(prev) == [], a11y.check_html(prev)
+
+
+def test_inline_style_attributes_are_reported_because_the_security_policy_drops_them():
+    shell = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>t</title></head><body><a href="#m">skip</a><main id="m"><h1>x</h1>{}</main></body></html>'
+    assert any("inline style attribute" in p for p in a11y.check_html(shell.format('<input aria-label="a" style="width:100%">')))
+    assert a11y.check_html(shell.format('<input aria-label="a" class="w100">')) == []
