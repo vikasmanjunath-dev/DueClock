@@ -1,5 +1,5 @@
 # blueprint.md — HOW
-Detail not repeated here: routes `docs/API_Reference.md`, tables `docs/Data_Model.md`, env/CLI `docs/CLI_and_Config.md`, rules `docs/Rules_Index.md` + `docs/Statutory_Rules.md`, security notes `docs/Security.md`, tests `docs/Testing.md` (generated or maintained; drift tests exist). Tags [F]/[A]/[R].
+Detail not repeated here: routes `docs/API_Reference.md`, tables `docs/Data_Model.md`, env/CLI `docs/CLI_and_Config.md`, rules `docs/Rules_Index.md` + `docs/Statutory_Rules.md`, security notes `docs/Security.md`, tests `docs/Testing.md`, UI tokens `docs/Design_System.md` (generated or maintained; drift tests exist). Tags [F]/[A]/[R].
 
 ## 1 Overview, scope
 Python 3.12 FastAPI app (`dueclock/core`), Windows connector (`dueclock/connector`), SDKs (`sdk/`). Boundary: reads Tally, computes statute, messages buyers (opt-in), matches bank credits, never writes to Tally (G1).
@@ -33,7 +33,7 @@ L2 components → `docs/Architecture.md` (engine = pure functions; store = only 
 Tables: `docs/Data_Model.md` (tenant tables carry `tenant_id`; PG RLS). Lifecycle: invoices upserted by Tally GUID; events/evidence/audit append-only; retention `privacy.run_retention` (views 365 d, sent webhooks 30 d). Migrations additive and ledgered (`migrations.py`), self-heal columns re-add test. Erasure: D-007.
 
 ## 5 Interfaces
-`/v1` REST (versioned path), `X-API-Key` scoped keys, `Idempotency-Key` on writes (24 h), HMAC webhooks with SSRF guard. Error model: 4xx `{detail}`; unexpected 500 `{detail:"internal error", reference}` (logged once, B-019). Body caps: /p/ 3 MB, /app/ 12 MB (B-010). Limits: per key, per link 5/h, per address on /p/ POST 60/10 min, login per address.
+`/v1` REST (versioned path), `X-API-Key` scoped keys, `Idempotency-Key` on writes (24 h), HMAC webhooks with SSRF guard. Error model: 4xx `{detail}`; unexpected 500 `{detail:"internal error", reference}` (logged once, B-019). Body caps: /p/ 3 MB, /app/ 12 MB (B-010), /v1/ 25 MB (undeclared size refused except provider callbacks, T-059). Limits: per key, per link 5/h, per address on /p/ POST 60/10 min, login per address.
 
 ## 6 Key flows
 ```mermaid
@@ -84,13 +84,13 @@ Secrets: env only; scanner in CI (`secrets.yml`). PII map: `docs/Security.md`.
 None in the decision path (D-001). Template drafting with word-list safety checks (`policy.py`); no model, so no eval harness. If a model is ever added: eval set + human review gate + new ADR.
 
 ## 10 Infra & delivery
-Envs: dev (SQLite), prod (PostgreSQL, `DUECLOCK_ENV=production` preflight blocks unsafe config). Deploy files: `Dockerfile`, `fly.toml`, `render.yaml`, `vercel.json`; host = D-010. CI today: `secrets.yml`; tests and dependency-audit workflows = T-006, T-007. Flags `flags.py`. Rollback: image redeploy; migrations additive (expand/contract).
+Envs: dev (SQLite), prod (PostgreSQL, `DUECLOCK_ENV=production` preflight blocks unsafe config). Deploy files: `Dockerfile`, `fly.toml`, `render.yaml`, `vercel.json`; host = D-010. CI: `tests.yml` (T-004), `audit.yml` (T-003), `secrets.yml`; `fly-deploy.yml` runs on push to `main` and deploys only after `tests.yml` passes (D-013); no repo secrets and no branch protection, last 3 deploy runs failed [F 2026-12-23]. Dependencies are version ranges, no lock file: CI and local can resolve differently. Flags `flags.py`. Rollback: image redeploy; migrations additive (expand/contract).
 
 ## 11 Observability
 `/v1/metrics` (token), `/v1/slo`, generated `deploy/alerts.yml` (availability, p95, scheduler stale, reminder errors, backup stale, restore drill). Multi-process view `DUECLOCK_METRICS_MULTIPROC=1`. Logs redacted; every 500 carries a reference.
 
 ## 12 Test strategy
-Layers/targets: `docs/Testing.md`. Release gate (KR4.2): SQLite + 3 PG passes green, `scan_secrets` clean, docs drift test, mutation 30/30 after clock changes. Not coverable without outside: live providers, installer on clean PC, real bank statements.
+Layers/targets: `docs/Testing.md`. Coverage 85% of `dueclock` on SQLite [F 2026-12-23]; target ≥85% per core module, gaps listed with a reason (PG-only code runs in the CI postgres job). Release gate (KR4.2): SQLite + 3 PG passes green, `scan_secrets` clean, docs drift test, mutation 30/30 after clock changes. Not coverable without outside: live providers, installer on clean PC, real bank statements.
 
 ## 13 Repo layout
 `dueclock/core` app (request models `schemas.py`, public buyer routes `buyer_routes.py`, bank matching `bank_routes.py`, consent/reminders/webhooks `reminder_routes.py`, owner screen `owner_ui.py`, the rest `api.py`) · `dueclock/connector` agent · `sdk/` · `tests/{core,connector,fixtures}` · `scripts/` (make_docs, mutate_clock, test_postgres, scan_secrets, export_tracker_md, check_os_files) · `docs/` · `deploy/` · `packaging/windows` · `blueprint/` (xlsx roadmap, reviewer pack). Conventions: store is the only SQL; engine pure; every new route is covered automatically by the authz sweep and fuzz tests.
@@ -110,6 +110,8 @@ Layers/targets: `docs/Testing.md`. Release gate (KR4.2): SQLite + 3 PG passes gr
 | D-010 | Host Fly.io app + managed PostgreSQL [A] (matrix below) | uses existing `fly.toml`; reversible | K2 |
 | D-011 | Upgrade to Starlette 1.x / FastAPI 0.16x; lifespan wrapper in `scheduler.attach` (P-12) | clears advisories; docs regenerated per FastAPI version | after suites green |
 | D-012 | One SDK + header detection for CSV exports; no per-vendor connectors until a real export exists | low cost; lower coverage | a real second export |
+| D-013 | Accepted 2026-12-23: deploy job `needs` the test jobs. Weighted /100 (blocks red deploy 50, effort 20, owner control 30) [A]: gated job 90, branch protection 78, manual-only dispatch 70 | a red commit cannot reach the host; deploy waits for the suites; reversible | deploy wait >15 min, or a second host |
+| D-014 | **Proposed:** M3 exit = CI green on HEAD + T-059; other T-058..T-070 are stretch. Options: all gate M3 (delays exit by new scope) / split / move all to M6 (loses the body-cap fix) | M4 is owner-gated, so stretch work costs no pilot time; reversible | pilot starts, or a stretch task finds a P0 |
 
 D-010 scoring (weight × score/5; scores are judgement [A]):
 | Criterion | W | Fly.io | Render | Vercel | VPS |
@@ -128,13 +130,13 @@ D-010 scoring (weight × score/5; scores are judgement [A]):
 | R-002 | Tally releases differ | 4 | 4 | 16 | fixture matrix F-003, diagnostics, K1 | dev | parse failure in pilot |
 | R-003 | No always-on host → missed reminders | 4 | 4 | 16 | D-010, F-005, stale alerts | owner | scheduler_stale alert |
 | R-004 | WhatsApp template rejected | 3 | 4 | 12 | SMS/email fallback | owner | provider rejection |
-| R-005 | Framework advisories | 4 | 3 | 12 | body caps now; upgrade T-001..T-003 | dev | pip-audit finding |
+| R-005 | Framework advisories | 4 | 3 | 12 | body caps; upgraded (T-001); weekly audit (T-003) | dev | pip-audit finding |
 | R-006 | Benchmark re-identification | 2 | 5 | 10 | D-008, opt-in | dev | any group <k published |
 | R-007 | Write-back breaks read-only promise | 1 | 5 | 5 | not built; G1 test | dev | feature request |
 | R-008 | Unreviewed Hindi/Kannada shown | 3 | 4 | 12 | production gate `language_review` | owner | prod flag change |
-| R-009 | Test wall-time blocks releases | 3 | 2 | 6 | T-012 slow marker | dev | suite >15 min plugged in |
+| R-009 | Test wall-time blocks releases | 3 | 2 | 6 | T-005 slow marker if needed | dev | suite >15 min plugged in |
 | R-010 | Single developer; owner-dependent externals | 4 | 3 | 12 | blockers visible, parallel lanes | owner | externals idle >2 weeks |
-| R-011 | Large books slow insights | 2 | 2 | 4 | T-004 adaptive runs | dev | >20,000 invoices |
+| R-011 | Large books slow insights | 2 | 2 | 4 | T-008 adaptive runs | dev | >20,000 invoices |
 | R-012 | Upgrade regressions (Starlette 1.x) | 3 | 3 | 9 | isolated venv, full suites, D-011 | dev | any suite failure |
 
 ## Assumptions (falsify first)

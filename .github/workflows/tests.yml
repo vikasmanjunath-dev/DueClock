@@ -1,5 +1,9 @@
 name: tests
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [main, master]   # pushes there are tested by fly-deploy.yml, which calls this file before deploying
+  pull_request:
+  workflow_call:
 jobs:
   sqlite:
     runs-on: ubuntu-latest
