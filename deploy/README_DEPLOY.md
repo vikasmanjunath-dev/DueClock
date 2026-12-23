@@ -93,3 +93,4 @@ The files above must be on a persistent disk or baked into the image (a containe
 
 ### Connection limits for `serve`
 `DUECLOCK_KEEPALIVE_SECONDS` (default 5), `DUECLOCK_MAX_CONNECTIONS` (default 500; 0 = no cap) and `DUECLOCK_MAX_HEADER_BYTES` (default 16384) keep one slow or abusive client from holding the process. A bad value falls back to the default and preflight reports it.
+`DUECLOCK_SESSION_IDLE_MINUTES` (default 120): an owner-screen session ends after this long without a request; activity keeps it alive up to its 12-hour limit.
