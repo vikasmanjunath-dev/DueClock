@@ -59,6 +59,19 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-055 | M3 | `scripts/verify_deployment.py URL`: read-only post-deploy check (https, health, ready, headers, no cookie before sign-in, API and metrics closed, audit chain, alerts firing) | feat | P1 | 2 | ✅ | — | `test_verify_deployment.py`: passes on a correct server, FAILs on http, open metrics, wrong answers | KR3.1,R-003 |
 | T-056 | M3 | Replace inline style attributes (blocked by CSP) with classes; checker rule against recurrence (B-032); owner pages checked at 375 px in a browser | fix | P1 | 3 | ✅ | — | a11y sweeps green (165 related tests); browser: 0 style attributes and no overflow on 6 pages | KR4.3,M3 |
 | T-057 | M3 | Buyer promise form exercised end to end in a real browser at 375 px (dark mode too) | verify | P2 | 1 | ✅ | T-056 | VERIFIED 2026-12-23: date submitted, notice shown, date echoed, no overflow, no style attributes, forms labelled | KR5.2,M3 |
+| T-058 | M3 | Coverage run (pytest-cov in the venv): list core modules under 85% and add tests for the untested branches | test | P1 | 4 | ⬜ | — | `pytest --cov=dueclock.core` report; every core module ≥85% or the gap listed with a reason | KR4.2,KR1.2 |
+| T-059 | M3 | Cap request bodies on `/v1/` (25 MB; undeclared size refused) like `/p/` and `/app/` | fix | P1 | 1 | ⬜ | — | test: 26 MB POST to /v1/connector/sync → 413; normal sync unaffected | R-005,KR4.3 |
+| T-060 | M3 | Validate numeric `DUECLOCK_*` environment values at start (clear message, not a traceback at first use) | fix | P2 | 2 | ⬜ | — | preflight lists every bad value; test with `DUECLOCK_DB_CONNECTIONS_PER_URL=abc` | R-003,KR3.1 |
+| T-061 | M3 | Owner full-data export: one zip of CSVs (invoices, buyers, adjustments, credits, events, audit) from the owner screen and API | feat | P1 | 4 | ⬜ | — | test: zip lists 6 CSVs, formula-safe, buyer contact fields included only for owner role, audit entry written | KR2.3,A-001 |
+| T-062 | M3 | Contrast check for dark mode on buyer and owner stylesheets | test | P2 | 2 | ⬜ | — | `css_contrast_failures` over the dark palette: 0 failures at 4.5 | KR4.3 |
+| T-063 | M3 | Browser sweep: console errors on every owner page; invoice, adviser and exposure-scan pages at 375 px | verify | P2 | 2 | ⬜ | — | 0 CSP or script errors from our pages; no overflow; results in LOG.md | KR4.3 |
+| T-064 | M3 | `serve` command hardening: keep-alive timeout, max concurrent connections, header size limits as defaults | fix | P2 | 2 | ⬜ | — | `test_deploy.py` asserts the uvicorn arguments; documented env overrides | R-003 |
+| T-065 | M3 | Mutation testing beyond the clock: generic `scripts/mutate_module.py`; run on `cadence_plan.py`, `settlement.py` | test | P2 | 4 | ⬜ | — | kill rate ≥90% or surviving mutants turned into tests | KR1.2,R-001 |
+| T-066 | M3 | CHANGELOG and README refresh for Dec work (counts, install via requirements-dev, new commands) | docs | P3 | 1 | ✅ | — | README commands pass `test_docs_commands`; CHANGELOG has the Dec entries | KR4.2 |
+| T-067 | M3 | Owner "export then close" runbook: deactivate a customer safely (export, backup, deactivate) | docs | P3 | 1 | ⬜ | T-061 | Operations_Runbook section; commands exist (`deactivate-tenant`) | R-006 |
+| T-068 | M3 | Print stylesheet check for the report and invoice pages (browser print emulation) | verify | P3 | 1 | ⬜ | — | no clipped tables; header/form hidden; result in LOG.md | KR4.3 |
+| T-069 | M3 | Session hardening review: idle timeout for owner sessions, cookie max-age, logout everywhere | feat | P2 | 3 | ⬜ | — | test: session idle 2 h → login required; setting documented | R-005 |
+| T-070 | M3 | Dead-code and duplicate-helper pass (vulture-style on core) with tests kept green | refactor | P3 | 2 | ⬜ | T-058 | list of removed or kept-with-reason items in LOG.md | R-012 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -69,7 +82,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 39/39 | 100% | 0 h open |
+| M3 | 40/52 | 77% | 28 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
