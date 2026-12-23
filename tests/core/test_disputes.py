@@ -154,3 +154,22 @@ def test_worklist_says_when_the_buyer_added_files_to_a_dispute(tmp_path):
     e.c.post(f"/p/{tok}/dispute/file", files={"file": ("p.png", PNG, "image/png")})
     e.c.post(f"/p/{tok}/dispute/file", files={"file": ("q.png", PNG + b"1", "image/png")})
     assert "the buyer added 2 file(s): read them" in str(e.c.get("/v1/worklist", headers=e.h).json()["items"])
+
+
+def test_the_api_refuses_oversized_and_undeclared_size_bodies_too(tmp_path):
+    e, iid = disputed(tmp_path)
+    big = b'{"connector_version":"t","records":[],"pad":"' + b"x" * (26 * 1024 * 1024) + b'"}'
+    r = e.c.post("/v1/connector/sync", content=big, headers={**e.h, "content-type": "application/json"})
+    assert r.status_code == 413
+    r = e.c.post("/v1/connector/sync", content=iter([b'{"connector_version":"t","records":[]}']), headers={**e.h, "content-type": "application/json"})
+    assert r.status_code == 411                                                                                 # a streamed body without a declared size
+    ok = e.c.post("/v1/connector/sync", json={"connector_version": "t", "records": []}, headers=e.h)
+    assert ok.status_code == 200                                                                                # ordinary syncs are untouched
+
+
+def test_provider_callbacks_may_stream_but_their_declared_size_is_still_capped(tmp_path):
+    e, iid = disputed(tmp_path)
+    streamed = e.c.post("/v1/webhooks/sms", content=iter([b"{}"]), headers={"content-type": "application/json"})
+    assert streamed.status_code != 411                                                                          # reaches the handler (which then checks its own signature)
+    huge = e.c.post("/v1/webhooks/sms", content=b"x" * (26 * 1024 * 1024), headers={"content-type": "application/json"})
+    assert huge.status_code == 413

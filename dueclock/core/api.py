@@ -174,16 +174,16 @@ def create_core_app(
             return HTMLResponse(f"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Something went wrong</title><style>:root{{color-scheme:light dark}}.skip{{position:absolute;left:-999px}}.skip:focus{{left:8px;top:8px}}</style></head><body><a href=\"#m\" class=\"skip\">Skip to content</a><main id=\"m\"><h1>Something went wrong</h1><p>We could not complete that. Nothing was lost. If it keeps happening, tell support the reference {ref}.</p></main></body></html>", status_code=500, headers={"Cache-Control": "no-store"})
         return JSONResponse(body, status_code=500, headers={"Cache-Control": "no-store"})
 
-    BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/app/", 12 * 1024 * 1024))
+    BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/app/", 12 * 1024 * 1024), ("/v1/", 25 * 1024 * 1024))     # 25 MB: a 5,000-record sync is about 3 MB, an evidence upload 7 MB as base64
 
     @app.middleware("http")
     async def body_size_limit(request: Request, call_next):
-        """Refuse oversized or undeclared-size bodies on the public buyer pages and the owner screen before anything reads them into memory (the API has its own record limits)."""
+        """Refuse oversized or undeclared-size bodies on the public buyer pages, the owner screen and the API before anything reads them into memory."""
         if request.method in ("POST", "PUT", "PATCH"):
             for prefix, limit in BODY_LIMITS:
                 if request.url.path.startswith(prefix):
                     cl = request.headers.get("content-length")
-                    if cl is None and request.headers.get("transfer-encoding"):
+                    if cl is None and request.headers.get("transfer-encoding") and not request.url.path.startswith("/v1/webhooks/"):          # providers' callbacks may be streamed: size is still capped when declared
                         return JSONResponse({"detail": "a declared Content-Length is required"}, status_code=411)
                     if cl is not None and (not cl.isdigit() or int(cl) > limit):
                         return JSONResponse({"detail": "request body too large"}, status_code=413)
