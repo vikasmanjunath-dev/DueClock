@@ -95,3 +95,12 @@ Under Settings you can switch on a Monday email (after 8 in the morning, to the 
 **Ask follow-ups:** after a question you can type a short follow-up such as "and 30 days?", "what about Orbit" or "top 3"; the page shows how it was read.
 
 **Advisers:** on the client list, tick clients where you are a manager and pause or resume their reminders together (confirmation required; each client's audit log shows it under your name).
+
+## Buyer phone numbers and emails
+Tally often has no buyer mobile numbers. Under Settings, "Buyer contacts" takes a pasted CSV (first row: Buyer, Mobile, Email) and shows what would change before anything is saved. Names must match your buyers exactly; two buyers with the same name are skipped, never guessed. A number or email already on file stays unless you tick "replace". Adding a number does not give consent: record consent on the buyer separately, because reminders only go to buyers who agreed.
+
+## Bank statements as PDF
+Payments accepts a statement PDF as well as CSV, if its text can be selected (a scan cannot be read). Credits are read from the running balance; any row it cannot classify as a credit or a debit is skipped and never guessed. Check each suggested match as usual before confirming.
+
+## When a buyer asks about their data
+Access, correction and erasure requests now send a 6-digit code to the buyer's phone on file. The Privacy page shows "Confirmed by a code sent to the buyer's phone ending …" or "Not confirmed by phone code": check who is asking before releasing or erasing anything that is not confirmed. Stopping reminders needs no code.
