@@ -66,11 +66,11 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-062 | M3 | Contrast check for dark mode on buyer and owner stylesheets | test | P2 | 2 | ✅ | — | `css_contrast_failures` over the dark palette: 0 failures at 4.5 | KR4.3 |
 | T-063 | M3 | Browser sweep: console errors on every owner page; invoice, adviser and exposure-scan pages at 375 px | verify | P2 | 2 | ⬜ | — | 0 CSP or script errors from our pages; no overflow; results in LOG.md | KR4.3 |
 | T-064 | M3 | `serve` command hardening: keep-alive timeout, max concurrent connections, header size limits as defaults | fix | P2 | 2 | ✅ | — | `test_deploy.py` asserts the uvicorn arguments; documented env overrides | R-003 |
-| T-065 | M3 | Mutation testing beyond the clock: generic `scripts/mutate_module.py`; run on `cadence_plan.py`, `settlement.py` | test | P2 | 4 | ⬜ | — | kill rate ≥90% or surviving mutants turned into tests | KR1.2,R-001 |
+| T-065 | M3 | Mutation testing beyond the clock: generic `scripts/mutate_module.py`; run on `cadence_plan.py`, `settlement.py` | test | P2 | 4 | 🟦 | — | kill rate ≥90% or surviving mutants turned into tests | KR1.2,R-001 |
 | T-066 | M3 | CHANGELOG and README refresh for Dec work (counts, install via requirements-dev, new commands) | docs | P3 | 1 | ✅ | — | README commands pass `test_docs_commands`; CHANGELOG has the Dec entries | KR4.2 |
-| T-067 | M3 | Owner "export then close" runbook: deactivate a customer safely (export, backup, deactivate) | docs | P3 | 1 | ⬜ | T-061 | Operations_Runbook section; commands exist (`deactivate-tenant`) | R-006 |
+| T-067 | M3 | Owner "export then close" runbook: deactivate a customer safely (export, backup, deactivate) | docs | P3 | 1 | ✅ | T-061 | Operations_Runbook section; commands exist (`deactivate-tenant`) | R-006 |
 | T-068 | M3 | Print stylesheet check for the report and invoice pages (browser print emulation) | verify | P3 | 1 | ⬜ | — | no clipped tables; header/form hidden; result in LOG.md | KR4.3 |
-| T-069 | M3 | Session hardening review: idle timeout for owner sessions, cookie max-age, logout everywhere | feat | P2 | 3 | ⬜ | — | test: session idle 2 h → login required; setting documented | R-005 |
+| T-069 | M3 | Session hardening review: idle timeout for owner sessions, cookie max-age, logout everywhere | feat | P2 | 3 | ✅ | — | test: session idle 2 h → login required; setting documented | R-005 |
 | T-070 | M3 | Dead-code and duplicate-helper pass (vulture-style on core) with tests kept green | refactor | P3 | 2 | ⬜ | T-058 | list of removed or kept-with-reason items in LOG.md | R-012 |
 | T-071 | M3 | Gate Fly deploy on the test workflow (`workflow_call` + `needs: tests`) | ci | P0 | 1 | 🟦 | T-004 | both workflows parse; a push to `main` runs tests before deploy (seen only after PR #1 merges) | R-003,D-013 |
 | T-072 | M3 | U18 keep input + mark the field on form errors; U19 confirm revoke and other destructive actions (`docs/UI_Tasks.md`) | fix | P1 | 6 | ⬜ | — | `pytest tests/core -k "owner or accessib"` green with 1 new test per behaviour | KR4.3,M3 |
@@ -86,7 +86,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 46/56 | 82% | 29 h open |
+| M3 | 48/56 | 86% | 25 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
