@@ -7,8 +7,11 @@ on:
       - main
       - master
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
   deploy:
     name: Deploy app
+    needs: tests
     runs-on: ubuntu-latest
     concurrency: deploy-group    # optional: ensure only one action runs at a time
     steps:
