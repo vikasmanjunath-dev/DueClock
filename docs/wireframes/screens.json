@@ -1,0 +1,1135 @@
+{
+ "project": "DueClock",
+ "domain": [
+  "custom"
+ ],
+ "surfaces": [
+  "web"
+ ],
+ "screens": [
+  {
+   "id": "P-01",
+   "platform": "web",
+   "archetype": "record",
+   "title": "Buyer invoice",
+   "job": "See what is owed and pay it",
+   "h1": "Invoice INV/1 from Precision Metal Works",
+   "primary": "Pay by UPI",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "validation",
+    "submitting",
+    "error",
+    "success",
+    "denied"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Page heading and language or brand line"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Pay by UPI ]], amount, due status, facts, tax position, pay, dispute, promise"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Your tax position; Pay; I will pay on a date; Goods received; There is a problem with this invoice; Check your own payables"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-02",
+   "platform": "web",
+   "archetype": "report",
+   "title": "Buyer statement",
+   "job": "See every open bill from this supplier",
+   "h1": "Statement of account: Precision Metal Works",
+   "primary": "Download as CSV",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Page heading and language or brand line"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Download as CSV ]], open invoices, totals, export"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Something does not match your records?"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-03",
+   "platform": "web",
+   "archetype": "settings",
+   "title": "Buyer privacy",
+   "job": "Ask to see, correct or erase details",
+   "h1": "Your data and your choices",
+   "primary": "Send request",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "validation",
+    "success",
+    "error",
+    "denied"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Page heading and language or brand line"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Send request ]], language, request type, note"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-04",
+   "platform": "web",
+   "archetype": "record",
+   "title": "Payment terms offer",
+   "job": "Accept or decline a written payment period",
+   "h1": "Payment terms from Precision Metal Works",
+   "primary": "I accept",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "validation",
+    "submitting",
+    "error",
+    "success",
+    "denied"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Page heading and language or brand line"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ I accept ]], offered days, seller, name, phone code"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-05",
+   "platform": "web",
+   "archetype": "wizard",
+   "title": "Exposure scan",
+   "job": "Find vendor bills at risk before year end",
+   "h1": "Free year-end exposure scan",
+   "primary": "Run the scan",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "validation",
+    "submitting",
+    "error",
+    "success"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Page heading and language or brand line"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Run the scan ]], format, pasted list, result"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-06",
+   "platform": "web",
+   "archetype": "auth",
+   "title": "Sign in",
+   "job": "Get into the owner screen",
+   "h1": "Sign in",
+   "primary": "Sign in",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "validation",
+    "submitting",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Page heading and language or brand line"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Sign in ]], access key, email sign-in"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Or sign in with your email"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-07",
+   "platform": "web",
+   "archetype": "system",
+   "title": "Offline",
+   "job": "Say there is no connection",
+   "h1": "You are offline",
+   "primary": "Try again",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Page heading and language or brand line"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Try again ]], message"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-08",
+   "platform": "web",
+   "archetype": "system",
+   "title": "Page not found",
+   "job": "Recover from a wrong or dead link",
+   "h1": "This link is not valid",
+   "primary": "Back to Collections",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Page heading and language or brand line"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Back to Collections ]], message, way back"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-09",
+   "platform": "web",
+   "archetype": "dashboard",
+   "title": "Collections",
+   "job": "See what is owed and what needs action",
+   "h1": "Collections",
+   "primary": "Open the next invoice",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "error",
+    "partial"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Open the next invoice ]], notices, today list, totals, filters, invoice table"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Today"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-10",
+   "platform": "web",
+   "archetype": "settings",
+   "title": "Settings",
+   "job": "Set business details and reminder behaviour",
+   "h1": "Settings",
+   "primary": "Save business details",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "validation",
+    "success",
+    "error",
+    "denied"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Save business details ]], business, language packs, reminders, sync history"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Your business; Industry preset; WhatsApp owner bot; Buyer contacts; Daily digest; Who buyers write to about their data; Reminders; Would send now; Tally syncs"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-11",
+   "platform": "web",
+   "archetype": "report",
+   "title": "Insights",
+   "job": "Understand ageing, risk and likely collections",
+   "h1": "Insights",
+   "primary": "Download as CSV",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Download as CSV ]], section links, ageing, buyers, year end, forecast"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Ageing; Who owes the most; Buyer league; Year-end position (31 Mar 2027, 79 days away); Expected collections, next 13 weeks; Data checks; How you compare"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-12",
+   "platform": "web",
+   "archetype": "table",
+   "title": "Today",
+   "job": "Work through invoices needing attention",
+   "h1": "Today",
+   "primary": "Open the invoice",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "no_results",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Open the invoice ]], ranked list"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-13",
+   "platform": "web",
+   "archetype": "report",
+   "title": "Receivables report",
+   "job": "Keep or print a month-end copy",
+   "h1": "Receivables report: Precision",
+   "primary": "Print or save as PDF",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Print or save as PDF ]], totals, overdue table, notes"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Summary; Ageing; Largest balances; Overdue invoices needing attention; Year-end position (31 Mar 2027); How the numbers were reached"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-14",
+   "platform": "web",
+   "archetype": "onboarding",
+   "title": "Getting started",
+   "job": "Finish setup",
+   "h1": "Getting started",
+   "primary": "Do the next step",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Do the next step ]], step list with state"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-15",
+   "platform": "web",
+   "archetype": "settings",
+   "title": "Team",
+   "job": "Give people the right access",
+   "h1": "Team",
+   "primary": "Add person",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "validation",
+    "success",
+    "error",
+    "denied"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Add person ]], members, roles, new person"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Add a person; Advisers (accountants who act for several businesses)"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-16",
+   "platform": "web",
+   "archetype": "table",
+   "title": "Approvals",
+   "job": "Approve or hold firm reminders",
+   "h1": "Approvals",
+   "primary": "Approve reminder",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "no_results",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Approve reminder ]], switch, held reminders"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Waiting for a decision; Recent decisions"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-17",
+   "platform": "web",
+   "archetype": "table",
+   "title": "Privacy requests",
+   "job": "Answer buyer privacy requests in 30 days",
+   "h1": "Privacy requests",
+   "primary": "Mark answered",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "no_results",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Mark answered ]], open requests, register"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Open; Recently closed"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-18",
+   "platform": "web",
+   "archetype": "table",
+   "title": "Payments",
+   "job": "Match bank credits to invoices",
+   "h1": "Payments",
+   "primary": "Confirm match",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "no_results",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Confirm match ]], upload, suggested matches, unmatched"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Import a bank statement"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-19",
+   "platform": "web",
+   "archetype": "wizard",
+   "title": "Buyer contacts",
+   "job": "Add phone and email for buyers",
+   "h1": "Buyer contacts",
+   "primary": "Preview import",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "validation",
+    "submitting",
+    "error",
+    "success"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Preview import ]], paste CSV, preview"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-20",
+   "platform": "web",
+   "archetype": "table",
+   "title": "TReDS preparation",
+   "job": "See which invoices can be financed early",
+   "h1": "TReDS preparation",
+   "primary": "Download pack",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "empty",
+    "no_results",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Download pack ]], readiness table"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-21",
+   "platform": "web",
+   "archetype": "record",
+   "title": "Invoice",
+   "job": "Decide the next step on one invoice",
+   "h1": "Zenith Tooling",
+   "primary": "Draft a notice",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "loading",
+    "validation",
+    "submitting",
+    "error",
+    "success",
+    "denied"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Draft a notice ]], amount and status, facts, reasoning, reminders, evidence, history"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Invoice INV/1; How this was worked out; Written agreement; Buyer accepts terms online; Reminders; Buyer link; Payments and adjustments; Evidence; History"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-22",
+   "platform": "web",
+   "archetype": "wizard",
+   "title": "Settlement what-if",
+   "job": "Compare settlement offers",
+   "h1": "What if: Zenith Tooling",
+   "primary": "Calculate offer",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "validation",
+    "submitting",
+    "error",
+    "success"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Calculate offer ]], inputs, comparison"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "If paid in full on 11 Jan 2027; Open points"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-23",
+   "platform": "web",
+   "archetype": "wizard",
+   "title": "Draft notice",
+   "job": "Prepare a notice to a buyer",
+   "h1": "Draft notice for Zenith Tooling, invoice INV/1",
+   "primary": "Copy the draft",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "validation",
+    "submitting",
+    "error",
+    "success"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Copy the draft ]], kind, tone, draft text"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-24",
+   "platform": "web",
+   "archetype": "chat",
+   "title": "Ask",
+   "job": "Ask a question about receivables",
+   "h1": "Ask about your receivables",
+   "primary": "Ask question",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default",
+    "empty",
+    "error"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 3,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Ask question ]], question field, answer, suggestions"
+    },
+    {
+     "id": "Z3",
+     "name": "sections",
+     "rank": 2,
+     "content": "Try"
+    }
+   ],
+   "annotations": []
+  }
+ ],
+ "flows": [
+  {
+   "id": "F-01",
+   "name": "Sign in and find what to chase",
+   "steps": [
+    "P-06",
+    "P-09",
+    "P-21"
+   ],
+   "unhappy": [
+    {
+     "at": "P-06",
+     "to": "P-06:error",
+     "why": "wrong access key"
+    }
+   ]
+  },
+  {
+   "id": "F-02",
+   "name": "Buyer pays or disputes",
+   "steps": [
+    "P-01",
+    "P-02",
+    "P-03"
+   ],
+   "unhappy": [
+    {
+     "at": "P-01",
+     "to": "P-08",
+     "why": "expired or revoked link"
+    }
+   ]
+  },
+  {
+   "id": "F-03",
+   "name": "Agree written terms",
+   "steps": [
+    "P-21",
+    "P-04"
+   ],
+   "unhappy": [
+    {
+     "at": "P-04",
+     "to": "P-04:error",
+     "why": "wrong phone code"
+    }
+   ]
+  },
+  {
+   "id": "F-04",
+   "name": "Match a bank credit",
+   "steps": [
+    "P-09",
+    "P-18",
+    "P-21"
+   ],
+   "unhappy": [
+    {
+     "at": "P-18",
+     "to": "P-18:error",
+     "why": "unreadable statement"
+    }
+   ]
+  },
+  {
+   "id": "F-05",
+   "name": "Escalate an overdue invoice",
+   "steps": [
+    "P-12",
+    "P-21",
+    "P-23",
+    "P-16"
+   ],
+   "unhappy": [
+    {
+     "at": "P-23",
+     "to": "P-23:error",
+     "why": "draft fails the checks"
+    }
+   ]
+  },
+  {
+   "id": "F-06",
+   "name": "Set up a new business",
+   "steps": [
+    "P-06",
+    "P-14",
+    "P-19",
+    "P-10",
+    "P-15"
+   ],
+   "unhappy": [
+    {
+     "at": "P-19",
+     "to": "P-19:validation",
+     "why": "unknown buyer name in CSV"
+    }
+   ]
+  },
+  {
+   "id": "F-07",
+   "name": "Review risk and month end",
+   "steps": [
+    "P-09",
+    "P-11",
+    "P-24",
+    "P-13"
+   ],
+   "unhappy": [
+    {
+     "at": "P-11",
+     "to": "P-11:empty",
+     "why": "nothing outstanding"
+    }
+   ]
+  },
+  {
+   "id": "F-08",
+   "name": "Settle or finance an invoice",
+   "steps": [
+    "P-21",
+    "P-22",
+    "P-20"
+   ],
+   "unhappy": [
+    {
+     "at": "P-20",
+     "to": "P-20:empty",
+     "why": "no invoice is ready"
+    }
+   ]
+  },
+  {
+   "id": "F-09",
+   "name": "Check exposure, then sign up",
+   "steps": [
+    "P-05",
+    "P-06"
+   ],
+   "unhappy": [
+    {
+     "at": "P-05",
+     "to": "P-05:validation",
+     "why": "unreadable list"
+    }
+   ]
+  },
+  {
+   "id": "F-10",
+   "name": "Answer a privacy request",
+   "steps": [
+    "P-03",
+    "P-17"
+   ],
+   "unhappy": [
+    {
+     "at": "P-03",
+     "to": "P-03:error",
+     "why": "request not confirmed"
+    }
+   ]
+  }
+ ]
+}

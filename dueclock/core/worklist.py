@@ -10,6 +10,13 @@ from datetime import date
 from typing import Any, Dict, List, Sequence
 
 
+def _step_name(dec: Dict[str, Any]) -> str:
+    """The reminder as people know it, not its internal code."""
+    from .owner_pages import STEP_NAMES
+    step = str(dec.get("step"))
+    return STEP_NAMES.get(step.split(":")[0], step)
+
+
 def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     out, od = it["outstanding"], it["overdue_days"]
     base = out * (1 + min(od, 120) / 30.0)
@@ -40,9 +47,9 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     elif od > 0 and not it["opted_in"]:
         action, mult = "Record the buyer's consent so reminders can start, or call", 0.9
     elif dec.get("action") == "send":
-        action, mult = f"Reminder {dec.get('step')} is due and goes out on the next run", 1.0
+        action, mult = f'The "{_step_name(dec)}" reminder goes out on the next run', 1.0
     elif dec.get("action") == "wait":
-        action, mult = f"Reminder {dec.get('step')} is queued ({str(dec.get('reason')).replace('_', ' ').lower()})", 0.8
+        action, mult = f'The "{_step_name(dec)}" reminder is queued ({str(dec.get("reason")).replace("_", " ").lower()})', 0.8
     elif od > 0:
         action, mult = "Call the buyer: every reminder has been sent", 1.2
     elif ye_pts:

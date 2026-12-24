@@ -12,16 +12,28 @@ import struct
 import zlib
 from typing import Dict
 
-THEME = "#0b3a6f"
+from .theme import COLORS
+
+THEME = COLORS["brand"][0]
 VERSION = "1"
 SHELL = ["/app/offline", "/app/icon-192.png", "/app/icon-512.png"]
 
 MANIFEST = {"name": "DueClock", "short_name": "DueClock", "description": "Collect what you are owed, on time.", "start_url": "/app?source=pwa", "scope": "/app", "display": "standalone", "orientation": "portrait",
-            "background_color": "#f4f6f8", "theme_color": THEME, "lang": "en",
+            "background_color": COLORS["bg"][0], "theme_color": THEME, "lang": "en",
             "icons": [{"src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                       {"src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
 
-REGISTER_JS = "if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/app/sw.js',{scope:'/app'}).catch(function(){});});}\n"
+REGISTER_JS = """if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/app/sw.js',{scope:'/app'}).catch(function(){});});}
+(function(){
+var KEY='dc-form';
+function fields(f){return Array.prototype.filter.call(f.elements,function(x){return x.name&&['hidden','password','file','submit','button'].indexOf(x.type)<0;});}
+addEventListener('submit',function(e){var f=e.target;if(f.method!=='post')return;if(f.getAttribute('aria-busy')){e.preventDefault();return;}f.setAttribute('aria-busy','true');setTimeout(function(){f.removeAttribute('aria-busy');},8000);
+try{sessionStorage.setItem(KEY,JSON.stringify({p:location.pathname,a:f.getAttribute('action'),v:fields(f).map(function(x){return [x.name,x.value,x.checked];})}));}catch(err){}});
+addEventListener('DOMContentLoaded',function(){var s=null;try{s=JSON.parse(sessionStorage.getItem(KEY));sessionStorage.removeItem(KEY);}catch(err){}
+var box=document.querySelector('.flash.err[role=alert]');if(!box)return;box.tabIndex=-1;box.focus();if(!s||s.p!==location.pathname)return;
+Array.prototype.forEach.call(document.forms,function(f){if(f.getAttribute('action')!==s.a)return;var list=fields(f);s.v.forEach(function(p,i){var x=list[i];if(!x||x.name!==p[0])return;if(x.type==='checkbox'||x.type==='radio')x.checked=p[2];else x.value=p[1];});});});
+})();
+"""
 
 SW_JS = f"""// DueClock service worker v{VERSION}: offline page and icons only. Signed-in pages are never cached.
 const CACHE = 'dueclock-shell-v{VERSION}';

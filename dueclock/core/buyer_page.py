@@ -16,6 +16,7 @@ from html import escape as e
 
 from .i18n import LANGS, LANG_NAMES, norm_lang, reason_label, t
 from .theme import BASE_CSS, ROOT_CSS
+from .polish import readable_dates
 from typing import List, Dict, Optional
 from urllib.parse import quote, urlencode
 
@@ -29,22 +30,23 @@ CSS = ROOT_CSS + BASE_CSS + (
     ".qr{display:block;width:200px;height:200px;max-width:100%;margin:var(--s2) auto}.qrbox{background:#fff;color:#111;text-align:center}"
     ".sr{position:absolute;left:-9999px}.blk6{display:block;margin:6px 0}.blk10{display:block;margin:10px 0}.wauto{width:auto}"
     "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}"
-    "main{max-width:560px;margin:0 auto;padding:var(--s4)}h1{font-size:1.25rem;margin:var(--s2) 0;letter-spacing:-.01em}h2{font-size:1.062rem;margin:0 0 var(--s2)}"
+    "main{max-width:560px;margin:0 auto;padding:var(--s4)}h1{font-size:var(--t4);margin:var(--s2) 0;letter-spacing:-.01em}h2{font-size:var(--t3);margin:0 0 var(--s2)}"
     ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s4);margin:var(--s3) 0}"
-    ".amt{font-size:1.875rem;font-weight:700;font-variant-numeric:tabular-nums}.st{font-weight:600}.warn{border-color:var(--warn-line);background:var(--warn-bg)}.ok{border-color:var(--ok-line);background:var(--ok-bg)}"
-    "table{width:100%;border-collapse:collapse}td,th{padding:var(--s1) 0;vertical-align:top;text-align:left}td:first-child,th[scope=row]{color:var(--muted);width:42%}th[scope=row]{font-weight:400}"
-    "a.b,button{display:block;width:100%;min-height:var(--tap);text-align:center;background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--pill);"
+    ".amt{font-size:var(--t5);font-weight:700;font-variant-numeric:tabular-nums}.st{font-weight:600}.warn{border-color:var(--warn-line);background:var(--warn-bg)}.ok{border-color:var(--ok-line);background:var(--ok-bg)}"
+    "table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:var(--s1) 0;vertical-align:top;text-align:left}td:first-child,th[scope=row]{color:var(--muted);width:42%}th[scope=row]{font-weight:400}"
+    "a.b,button{display:block;width:100%;min-height:var(--tap);text-align:center;background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--r1);"
     "padding:var(--s3);font:inherit;font-weight:600;text-decoration:none;margin-top:var(--s2)}"
     "input,select,textarea{width:100%;margin:var(--s1) 0}"
-    "label{font-weight:600}small,.s{color:var(--muted);font-size:0.875rem}footer{color:var(--muted);font-size:0.8125rem;margin:var(--s4) 0}"
-    ".lg{font-size:0.875rem;color:var(--muted);margin:var(--s1) 0}.lg a{display:inline-block;padding:var(--s1) 0}"
+    "label{font-weight:600}small,.s{color:var(--muted);font-size:var(--t2)}footer{color:var(--muted);font-size:var(--t2);margin:var(--s4) 0}"
+    "a.b.alt,button.alt{background:var(--surface);color:var(--accent);border:1px solid var(--accent)}"
+    ".lg{font-size:var(--t2);color:var(--muted);margin:var(--s1) 0}.lg a{display:inline-block;padding:var(--s1) 0}"
 )
 CSS_HASH = "sha256-" + base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
 
 
 def security_headers() -> Dict[str, str]:
     return {
-        "Content-Security-Policy": f"default-src 'none'; style-src '{CSS_HASH}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        "Content-Security-Policy": f"default-src 'none'; style-src '{CSS_HASH}'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
         "Cache-Control": "no-store",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
@@ -118,9 +120,17 @@ class PageData:
     terms_offer: bool = False         # the seller has proposed credit terms for the buyer to accept
 
 
-def _shell(title: str, body: str, lang: str = "en") -> str:
-    return (f'<!doctype html><html lang="{norm_lang(lang)}"{' class="big"' if BIG.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<meta name="robots" content="noindex,nofollow"><title>{e(title)}</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a><main id="main">{body}</main></body></html>')
+def _describe(title: str, desc: str) -> str:
+    """Link-preview text, only for pages with nothing private on them."""
+    if not desc:
+        return ""
+    return (f'<meta name="description" content="{e(desc, quote=True)}"><meta property="og:title" content="{e(title, quote=True)}">'
+            f'<meta property="og:description" content="{e(desc, quote=True)}">')
+
+
+def _shell(title: str, body: str, lang: str = "en", desc: str = "") -> str:
+    return readable_dates(f'<!doctype html><html lang="{norm_lang(lang)}"{' class="big"' if BIG.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<meta name="robots" content="noindex,nofollow">{_describe(title, desc)}<link rel="icon" href="/app/icon-192.png"><title>{e(title)}</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a><main id="main">{body}</main></body></html>')
 
 
 def render_notice_page(title: str, message: str, lang: str = "en") -> str:
@@ -193,7 +203,7 @@ def render_invoice_page(d: PageData) -> str:
         out.append(f'<div class="c"><h2>{e(t(L, "dfile_h"))}</h2><form method="post" action="/p/{e(d.token)}/dispute/file{q}" enctype="multipart/form-data">'
                    f'<label for="df">{e(t(L, "dfile_label"))}</label><input id="df" name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp,.txt">'
                    f'<label for="dn">{e(t(L, "dispute_notes"))}</label><textarea id="dn" name="note" rows="2" maxlength="300"></textarea>'
-                   f'<button type="submit">{e(t(L, "dfile_btn"))}</button></form></div>')
+                   f'<button class="alt" type="submit">{e(t(L, "dfile_btn"))}</button></form></div>')
     else:
         if d.dispute_on and d.dispute_closed:
             out.append(f'<div class="c"><p class="s">{e(t(L, "dispute_closed", date=fmt_date(d.dispute_closed, L)))}</p></div>')
@@ -202,19 +212,19 @@ def render_invoice_page(d: PageData) -> str:
         out.append(f'<div class="c"><h2>{e(t(L, "promise_h"))}</h2>{pd}<form method="post" action="/p/{e(d.token)}/promise{q}">'
                    f'<label for="d">{e(t(L, "promise_label"))}</label><input id="d" name="date" type="date" required '
                    f'min="{(date.fromordinal(d.today.toordinal() + 1)).isoformat()}" max="{maxd.isoformat()}">'
-                   f'<button type="submit">{e(t(L, "promise_btn"))}</button></form></div>')
+                   f'<button class="alt" type="submit">{e(t(L, "promise_btn"))}</button></form></div>')
         rd = f'<p class="s">{e(t(L, "recv_told", date=fmt_date(d.received_date, L)))}</p>' if d.received_date else ""
         out.append(f'<div class="c"><h2>{e(t(L, "recv_h"))}</h2>{rd}<form method="post" action="/p/{e(d.token)}/received{q}">'
                    f'<label for="rd">{e(t(L, "recv_label"))}</label><input id="rd" name="date" type="date" required min="{d.invoice_date.isoformat()}" max="{d.today.isoformat()}">'
-                   f'<button type="submit">{e(t(L, "recv_btn"))}</button></form></div>')
+                   f'<button class="alt" type="submit">{e(t(L, "recv_btn"))}</button></form></div>')
         opts = "".join(f'<option value="{e(r, quote=True)}">{e(reason_label(L, r))}</option>' for r in DISPUTE_REASONS)
         out.append(f'<div class="c"><h2>{e(t(L, "dispute_h"))}</h2><form method="post" action="/p/{e(d.token)}/dispute{q}">'
                    f'<label for="r">{e(t(L, "dispute_q"))}</label><select id="r" name="reason" required>{opts}</select>'
                    f'<label for="n">{e(t(L, "dispute_notes"))}</label><textarea id="n" name="note" rows="3" maxlength="500"></textarea>'
-                   f'<button type="submit">{e(t(L, "dispute_btn"))}</button></form></div>')
+                   f'<button class="alt" type="submit">{e(t(L, "dispute_btn"))}</button></form></div>')
 
     out.append(f'<div class="c"><h2>{e(t(L, "scan_h"))}</h2>{e(t(L, "scan_b"))}'
-               f'<a class="b" href="{e(d.scan_url, quote=True)}">{e(t(L, "scan_btn"))}</a></div>')
+               f'<a class="b alt" href="{e(d.scan_url, quote=True)}">{e(t(L, "scan_btn"))}</a></div>')
     return _shell(title, "".join(out) + _footer(d), L)
 
 
@@ -313,12 +323,12 @@ def render_privacy_verify_page(token: str, rid: str, last4: str, seller: str, la
                                                          due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
 
 
-def render_terms_page(token: str, seller: str, buyer: str, offer: Optional[Dict[str, Any]], accepted: Optional[Dict[str, Any]] = None, error: str = "", lang: str = "en", phone_end: str = "", code_sent: bool = False) -> str:
+def render_terms_page(token: str, seller: str, buyer: str, offer: Optional[Dict[str, Any]], accepted: Optional[Dict[str, Any]] = None, error: str = "", lang: str = "en", phone_end: str = "", code_sent: bool = False, name: str = "") -> str:
     """The page where a buyer reads and accepts proposed credit terms. English only: legal wording must be reviewed per language before it is translated."""
     back = f'<p class="s"><a href="/p/{e(token)}?lang={e(lang)}">Back to the invoice</a></p>'
     if accepted:
         body = (f'<h1>Terms accepted</h1><div class="c ok" role="status">Thank you. {e(accepted["accepted_name"])} accepted these terms for {e(buyer)} on {e(accepted["accepted_at"][:10])}. They apply to supplies on or after that date.</div>'
-                f'<div class="c"><p>{e(accepted["text"])}</p></div>{back}')
+                f'<div class="c"><p translate="no">{e(accepted["text"])}</p></div>{back}')
     elif offer is None:
         body = f'<h1>Payment terms</h1><div class="c">There are no payment terms waiting for your acceptance.</div>{back}'
     else:
@@ -326,10 +336,10 @@ def render_terms_page(token: str, seller: str, buyer: str, offer: Optional[Dict[
         otp = ""
         if phone_end:
             otp = (f'<div class="c"><p>To confirm it is you, we send a 6-digit code to the phone number ending {e(phone_end)}.</p><form method="post" action="/p/{e(token)}/terms/code?lang={e(lang)}">'
-                   f'<button type="submit">Send me a code</button></form>' + ('<p role="status">A code was sent. It works for 10 minutes.</p>' if code_sent else "") + '</div>')
+                   f'<button{" class=\"alt\"" if code_sent else ""} type="submit">Send me a code</button></form>' + ('<p role="status">A code was sent. It works for 10 minutes.</p>' if code_sent else "") + '</div>')
         code_field = '<label for="tc">The 6-digit code</label><input id="tc" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>' if phone_end else ""
-        body = (f'<h1>Payment terms from {e(seller)}</h1>{err}<div class="c"><p>{e(offer["text"])}</p></div>{otp}'
-                f'<div class="c"><form method="post" action="/p/{e(token)}/terms?lang={e(lang)}"><label for="tn">Your full name</label><input id="tn" name="name" maxlength="120" required autocomplete="name">{code_field}'
+        body = (f'<h1>Payment terms from {e(seller)}</h1>{err}<div class="c"><p translate="no">{e(offer["text"])}</p></div>{otp}'
+                f'<div class="c"><form method="post" action="/p/{e(token)}/terms?lang={e(lang)}"><label for="tn">Your full name</label><input id="tn" name="name" maxlength="120" required autocomplete="name" value="{e(name[:120], quote=True)}">{code_field}'
                 f'<label class="blk10"><input type="checkbox" name="agree" value="on" required> I accept these payment terms for the supplies {e(seller)} makes to {e(buyer)} on or after today. '
                 f'I am authorised to accept them for {e(buyer)}.</label><p class="s">We record the date and time, your name and a fingerprint of your network address and browser (not the address itself).</p>'
                 f'<button type="submit">I accept</button></form></div>{back}')

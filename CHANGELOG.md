@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: interface
+
+- Navigation has four main links plus More; one filled button per task area; invoice page split into one card per task.
+- Search and sort on Collections, search on long Payments lists; typed input survives a form error.
+- Fixed: Collections showed "Heads-up: due now" for long-overdue bills; reminder codes, rule flag codes and UTC times appeared on screen.
+- New setting `DUECLOCK_PRIVACY_URL`; `robots.txt`; clearer 500 page.
+- Dark theme, shared design tokens, 44 px controls, clearer invoice headline, one money and date format on owner pages. See docs/Design_System.md.
+- Confirm step on destructive buttons, readable dates everywhere, stacked invoice list on phones, section links on Insights, "not found" page, repeat submits blocked.
+- Wireframe set in docs/wireframes/.
+
 ## 2026-11-19 (engineering session)
 - **Verified:** tally-check PASS on real TallyPrime 7.2 (VM); credit periods read from `BILLDUE`; company list needs a TDL collection.
 - **Engine:** reviewer rulings (`rulings.py`, pack Q1 to Q11), effective-dated rule sets, interest with part payments, credit notes, TDS and advances, signed recomputable certificates, change-impact report, settlement what-if, coverage doctor, independent cross-check and mutation tests, rate checker and confirmation workflow.

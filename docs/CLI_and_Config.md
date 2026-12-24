@@ -44,6 +44,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_OIDC_ENFORCE` | `dueclock/core/oidc.py` |
 | `DUECLOCK_OIDC_ISSUER` | `dueclock/core/oidc.py` |
 | `DUECLOCK_OIDC_NAME` | `dueclock/core/oidc.py` |
+| `DUECLOCK_PRIVACY_URL` | `dueclock/core/api.py` |
 | `DUECLOCK_PUBLIC_URL` | `dueclock/core/api.py` |
 | `DUECLOCK_RATES_FILE` | `dueclock/core/rate_feed.py` |
 | `DUECLOCK_RULINGS_FILE` | `dueclock/core/review_pack.py` |

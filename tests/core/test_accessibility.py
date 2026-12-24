@@ -73,3 +73,11 @@ def test_pages_stay_light_and_public_responses_are_compressed(tmp_path):
     owner = e.c.get("/app", headers={"accept-encoding": "gzip"})
     assert "content-encoding" not in owner.headers and len(owner.content) < 40_000                                       # the owner screen (CSRF token) is never compressed
     assert e.c.get("/v1/health", headers={"accept-encoding": "gzip"}).json()["status"] == "ok"                           # tiny bodies pass through untouched
+
+
+def test_a_mistyped_address_gets_a_readable_page(tmp_path):
+    e = Env(tmp_path, records=[rec(1, date_="2026-12-10")])
+    for path in ("/app/nope", "/p/x/nope"):
+        r = e.c.get(path, headers={"accept": "text/html"})
+        assert r.status_code == 404 and r.headers["content-type"].startswith("text/html") and "not found" in r.text.lower() and a11y.check_html(r.text) == []
+    assert e.c.get("/v1/nope").headers["content-type"].startswith("application/json")

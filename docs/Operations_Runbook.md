@@ -13,6 +13,7 @@ Every variable the code reads is listed in `CLI_and_Config.md`. The ones you act
 | WhatsApp | `DUECLOCK_WA_MODE=cloud`, `DUECLOCK_WA_PHONE_NUMBER_ID`, `DUECLOCK_WA_TOKEN`, `DUECLOCK_WA_APP_SECRET`, `DUECLOCK_WA_VERIFY_TOKEN` |
 | SMS / email | `DUECLOCK_SMS_URL`, `DUECLOCK_SMS_AUTH`, `DUECLOCK_SMS_SENDER`, `DUECLOCK_SMS_TEMPLATE_IDS` (JSON step to DLT template id); `DUECLOCK_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_FROM`, `_STARTTLS` |
 | Delivery receipts | `DUECLOCK_SMS_WEBHOOK_SECRET` (HMAC key for `POST /v1/webhooks/sms`, header `X-Signature`, body `{"id": ..., "status": "delivered" or "failed"}`); WhatsApp uses `DUECLOCK_WA_APP_SECRET` on `/v1/webhooks/whatsapp` |
+| Public pages | `DUECLOCK_PRIVACY_URL` (address of your published privacy notice; the default `/privacy` is not served by DueClock, so set this before going live) |
 | Integrations | `DUECLOCK_API_RATE_PER_MIN` (default 600, 0 = off), `DUECLOCK_WEBHOOKS_ALLOW_HTTP=1` (testing only) |
 | Reviewed content | `DUECLOCK_RULINGS_FILE` (reviewer rulings), `DUECLOCK_RATES_FILE` (confirmed rate table), `DUECLOCK_LANG_REVIEWS_FILE` (language sign-offs), `DUECLOCK_ALLOW_UNREVIEWED_LANGS=1` (override, not for production) |
 

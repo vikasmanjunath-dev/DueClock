@@ -99,7 +99,7 @@ def test_dashboard_numbers_flags_and_filters(env):
     assert "4 days overdue" in page and "43B(h) exposure" in page and "Overdue (2)" in page
     only_overdue = env.c.get("/app?filter=overdue").text
     assert "INV/1" in only_overdue and only_overdue.count("<tr>") == 3
-    assert "Nothing here" in env.c.get("/app?filter=disputed").text
+    assert "No invoice matches this view" in env.c.get("/app?filter=disputed").text
     h = env.c.get("/app").headers
     assert "default-src 'none'" in h["content-security-policy"] and h["cache-control"] == "no-store" and h["x-frame-options"] == "DENY"
 
