@@ -223,7 +223,11 @@ def test_dashboard_scales(tmp_path):
     e = Env(tmp_path, records=recs)
     e.login()
     r = e.c.get("/app")
-    assert r.status_code == 200 and len(r.content) < 250_000 and "Showing the first 200 of 300" in r.text
+    assert r.status_code == 200 and len(r.content) < 250_000 and "Page 1 of 2" in r.text and "page=2" in r.text
+    second = e.c.get("/app?page=2").text
+    assert "Page 2 of 2" in second and second.count('href="/app/invoices/') >= 100 and "Page 2 of 2" in e.c.get("/app?page=99").text and e.c.get("/app?page=x").status_code == 200
+    sheet = e.c.get("/app/collections.csv")
+    assert sheet.status_code == 200 and "attachment" in sheet.headers["content-disposition"] and len(sheet.text.strip().splitlines()) == 301      # every row, not one page
 
 
 def test_invoice_page_shows_tally_credit_days_but_does_not_treat_them_as_an_agreement(tmp_path):

@@ -165,6 +165,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/app/clients/bulk` | Pause or resume reminders for several clients at once. The only bulk action: it sends nothing and changes nothing but the reminder switch, and every client's | - | - |
 | `POST` | `/app/clients/leave` | Clients Leave | - | - |
 | `POST` | `/app/clients/{tenant_id}/open` | Clients Open | - | - |
+| `GET` | `/app/collections.csv` | Collections Csv | - | - |
 | `GET` | `/app/contacts` | Contacts View | - | - |
 | `POST` | `/app/contacts` | Paste a CSV of buyer names, mobiles and emails: preview what would change, then apply. Consent to reminders is a separate step. | - | - |
 | `GET` | `/app/export.zip` | Export Zip | - | - |
@@ -245,6 +246,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `GET` | `/app/clients` |
 | `GET` | `/app/clients.csv` |
 | `GET` | `/app/clients/invoices.csv` |
+| `GET` | `/app/collections.csv` |
 | `GET` | `/app/contacts` |
 | `GET` | `/app/evidence/{evidence_id}/download` |
 | `GET` | `/app/export.zip` |

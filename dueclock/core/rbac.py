@@ -23,7 +23,7 @@ def allowed(role: str, method: str, path: str) -> bool:
     if path == "/app/logout":
         return True
     if role == CONSOLE_ROLE:
-        return path in ("/app/clients", "/app/clients.csv") or path.startswith("/app/clients/")
+        return path in ("/app/clients", "/app/clients.csv", "/app/prefs") or path.startswith("/app/clients/")
     if role not in ROLES:
         return False
     if path == "/app/clients/leave":                 # an adviser inside a client returns to the list

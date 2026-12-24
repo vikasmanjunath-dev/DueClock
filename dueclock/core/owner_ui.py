@@ -4,6 +4,8 @@ Server-rendered; cookie session (HttpOnly, SameSite=Strict) plus a CSRF token on
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 import hmac
 import os
@@ -13,7 +15,7 @@ from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import reconcile
 from .bank_import import parse_csv
@@ -23,7 +25,7 @@ from . import oidc
 from .csvsafe import cell as _csv_cell
 from .envcfg import number
 from .store import SIGNED_IN_ACTOR
-from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
+from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, ROLE, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
 from .buyer_page import fmt_date
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
 from .tokens import SessionSigner, TokenSigner
@@ -98,7 +100,12 @@ def _next_step(store: TenantStore, row: Dict[str, Any], c: Dict[str, Any], today
     return "All reminders sent"
 
 
-def dashboard_data(store: TenantStore, u: UiContext, flt: str, q: str = "", sort: str = "due") -> Dict[str, Any]:
+def _page_no(request) -> int:
+    raw = request.query_params.get("page", "1")
+    return int(raw) if raw.isdigit() and len(raw) < 7 else 1
+
+
+def dashboard_data(store: TenantStore, u: UiContext, flt: str, q: str = "", sort: str = "due", page: int = 1, cap: int = 0) -> Dict[str, Any]:
     today, sup = u.today_fn(), store.get_supplier()
     incomplete = sup is None or (sup.get("category") or "UNKNOWN") == "UNKNOWN" or (sup.get("activity") or "UNKNOWN") == "UNKNOWN"
     rows, tiles = [], {"outstanding": 0.0, "overdue_amount": 0.0, "overdue_count": 0, "due7_amount": 0.0, "interest": 0.0, "exposure_count": 0}
@@ -132,10 +139,12 @@ def dashboard_data(store: TenantStore, u: UiContext, flt: str, q: str = "", sort
         shown.sort(key=lambda x: -x["outstanding"])
     elif sort == "buyer":
         shown.sort(key=lambda x: x["buyer"].lower())
+    cap = cap or ROW_CAP
+    page = max(1, min(page, max(1, -(-len(shown) // cap))))
     last = (store.list_syncs(1) or [None])[0]
     stale = bool(last) and datetime.fromisoformat(last["finished_at"]) < u.now_fn() - timedelta(hours=STALE_HOURS)
     waiting = sum(1 for cr in store.list_credits() if cr["status"] in ("unmatched", "suggested", "partial"))
-    return {"as_of": today, "tiles": tiles, "rows": shown[:ROW_CAP], "shown_of": len(shown), "counts": counts, "filter": flt if flt in counts else "all", "q": q, "sort": sort,
+    return {"as_of": today, "tiles": tiles, "rows": shown[(page - 1) * cap:page * cap], "page": page, "cap": cap, "shown_of": len(shown), "counts": counts, "filter": flt if flt in counts else "all", "q": q, "sort": sort,
             "last_sync": last, "profile_incomplete": incomplete, "stale": stale, "credits_waiting": waiting, "paused": store.get_setting("reminders_paused") == "1", "reminders": store.reminder_stats(),
             "worklist": u.worklist(store, today, 3) if u.worklist else {"items": [], "count": 0}, "anomaly_count": len(store.list_anomalies()), "onboarding": u.onboarding(store) if u.onboarding else None}
 
@@ -172,7 +181,7 @@ def invoice_data(store: TenantStore, u: UiContext, row: Dict[str, Any]) -> Dict[
         tl.append({"at": e["at"], "text": text})
     tl.sort(key=lambda x: x["at"], reverse=True)
     return {"view": v, "badges": _badges(row, v, today), "opted_in": bool(row.get("opt_in_at") and not row.get("opted_out_at")), "paused": bool(row["paused"]),
-            "dispute_days": (__import__("dueclock.core.disputes", fromlist=["age_days"]).age_days(store.events_for_invoice(row["id"]), u.now_fn()) if row["status"] == "DISPUTED" else None), "agreement": bool(row["buyer_agreement"]), "tally_days": int(row.get("agreed_credit_days") or 0), "curve": u.clock_curve(store, row, today) if u.clock_curve else None, "prediction": next((p for p in u.predictions(store, today)["predictions"] if p["invoice_id"] == row["id"]), None) if u.predictions else None, "evidence": store.list_evidence(row["id"]), "extractions": store.list_extractions(row["id"]), "adjustments": store.list_adjustments(row["id"]), "promises": (u.promise_stats(store, today).get(row["buyer_id"]) if u.promise_stats else None), "terms": store.list_terms(row["buyer_id"])[:5], "pack": __import__("dueclock.core.packs", fromlist=["current"]).current(store), "agreement_from": row.get("buyer_agreement_from"), "link_url": link_url, "link_expires": link_exp or "", "link_views": views,
+            "rates_checked": getattr(u.rates, "verified_through", None), "dispute_days": (__import__("dueclock.core.disputes", fromlist=["age_days"]).age_days(store.events_for_invoice(row["id"]), u.now_fn()) if row["status"] == "DISPUTED" else None), "agreement": bool(row["buyer_agreement"]), "tally_days": int(row.get("agreed_credit_days") or 0), "curve": u.clock_curve(store, row, today) if u.clock_curve else None, "prediction": next((p for p in u.predictions(store, today)["predictions"] if p["invoice_id"] == row["id"]), None) if u.predictions else None, "evidence": store.list_evidence(row["id"]), "extractions": store.list_extractions(row["id"]), "adjustments": store.list_adjustments(row["id"]), "promises": (u.promise_stats(store, today).get(row["buyer_id"]) if u.promise_stats else None), "terms": store.list_terms(row["buyer_id"])[:5], "pack": __import__("dueclock.core.packs", fromlist=["current"]).current(store), "agreement_from": row.get("buyer_agreement_from"), "link_url": link_url, "link_expires": link_exp or "", "link_views": views,
             "next_step": _next_step(store, row, v["clock"], today), "timeline": tl[:60]}
 
 
@@ -240,6 +249,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             sess = _session(request)
             role = (sess[1]["role"] if sess[1] else "owner") if sess else None
             TEXT_LARGE.set(request.cookies.get("dc_size") == "large")
+            ROLE.set(role)
             SIGNED_IN_ACTOR.set(sess[1]["email"] if sess and sess[1] else None)
             ADVISER_ACTING.set((sess[1]["name"], sess[1]["email"]) if sess and sess[1] and sess[1].get("adviser") and sess[0] != "-" else None)
             if role == rbac.CONSOLE_ROLE and not rbac.allowed(role, request.method, path) and path != "/app/logout":
@@ -375,9 +385,24 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         q = request.query_params
         return html(builder(data_fn(store), csrf, ctx.name, q.get("msg", ""), q.get("err", "")))
 
+    @app.get("/app/collections.csv")
+    async def collections_csv(request: Request):
+        a = auth(request)
+        if a is None:
+            return RedirectResponse("/app/login", status_code=303)
+        q = request.query_params
+        d = dashboard_data(a[0], u, q.get("filter", "all"), q.get("q", ""), q.get("sort", "due"), 1, 1_000_000)
+        a[0].audit(request.state.actor, "collections.export", f"collections.csv ({len(d['rows'])} invoices)")
+        out = io.StringIO()
+        w = csv.writer(out)
+        w.writerow(["Invoice", "Buyer", "Invoice date", "Outstanding", "Due date", "Days overdue", "Next reminder"])
+        for r in d["rows"]:
+            w.writerow([_csv_cell(x) for x in (r["number"], r["buyer"], r["invoice_date"].isoformat(), f'{r["outstanding"]:.2f}', r["due_date"].isoformat(), r["overdue_days"], r["next_step"])])
+        return Response(out.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="collections.csv"', "cache-control": "no-store"})
+
     @app.get("/app", response_class=HTMLResponse)
     def dashboard(request: Request):
-        return page(request, dashboard_page, lambda s: dashboard_data(s, u, request.query_params.get("filter", "all"), request.query_params.get("q", ""), request.query_params.get("sort", "due")))
+        return page(request, dashboard_page, lambda s: dashboard_data(s, u, request.query_params.get("filter", "all"), request.query_params.get("q", ""), request.query_params.get("sort", "due"), _page_no(request)))
 
     @app.get("/app/start", response_class=HTMLResponse)
     def start_view(request: Request):

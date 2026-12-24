@@ -49,3 +49,12 @@ def test_a_refused_acceptance_keeps_the_typed_name(tmp_path):
     tok = e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
     r = e.c.post(f"/p/{tok}/terms", content="name=Asha+Rao", headers=FORM)
     assert r.status_code == 400 and 'value="Asha Rao"' in r.text
+
+
+def test_a_role_is_only_shown_what_it_can_use():
+    page = ('<a href="/app/users">Team</a><a href="/app">Home</a><a href="#s1">Agreement</a><a href="#s2">Why</a>'
+            '<div class="c"><h2 id="s1">Agreement</h2><form method="post" action="/app/invoices/x/agreement"><button>Save</button></form></div>'
+            '<div class="c"><h2 id="s2">Why</h2><p>Because.</p></div><form method="post" action="/app/logout"><button>Sign out</button></form>')
+    seen = polish.only_allowed(page, "viewer")
+    assert "/app/users" not in seen and "Agreement" not in seen and "Because." in seen and 'href="/app"' in seen and "Sign out" in seen
+    assert polish.only_allowed(page, "owner") == page and polish.only_allowed(page, None) == page

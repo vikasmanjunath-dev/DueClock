@@ -33,7 +33,7 @@ From the two design prompts, applied to the owner and buyer pages. `[x]` done, `
 - [x] U22 Hindi and Kannada buyer pages wrap without overflow (dark, 320 px for Kannada, 375 px for Hindi)
 - [x] U23 Keyboard spot check: buyer page order and focus ring, owner More menu (not every page)
 - [ ] U24 Screen-reader spot check (needs a person with VoiceOver or TalkBack)
-- [ ] U25 Lighthouse run on the buyer page
+- [ ] U25 Lighthouse run on the buyer page (local first paint and layout shift measured 2026-12-24; no throttled-phone run)
 - [ ] U26 `static/`, `index.html` and `dueclock/app.py` (old prototypes): keep or archive. The Google font request in `static/sw.js` is removed; `app.py` still asks for it
 - [x] U27 HTML "not found" page for wrong owner and buyer addresses
 - [x] U28 Dark background no longer pure black; controls use 6 px corners instead of pills
@@ -41,6 +41,11 @@ From the two design prompts, applied to the owner and buyer pages. `[x]` done, `
 - [ ] U30 Terms of Service and Privacy Policy pages (tells TR05, TR06): wording is the owner's to supply
 - [x] U31 Buyer repeat submits: accepted exception (design-brief.md)
 - [ ] U32 Company name, address and support contact on public pages (tell TR07): owner supplies them
-- [ ] U33 Point an error at its field (`aria-invalid`), not only at the top of the page
+- [ ] U33 Point an error at its field (`aria-invalid`), not only at the top of the page. Done for amounts (the browser checks the format at the field); server errors still show at the top
+- [x] U34 Roles see only what they can use; adviser console can change text size
+- [x] U35 Collections purpose line, as-of date, meaning of each figure, pages past 200, CSV download
+- [x] U36 Typed confirmation for erasure; warning before idle sign-out
+- [x] U37 `/privacy` and `/terms` placeholders; operator name, address and email settings
+- [x] U38 Baseline score, before and after screenshots, direct dependency licences
 - [x] U34 Search and sort on Collections; search on Payments past 20 credits
 - [x] U35 Next reminder on Collections matches the sender's choice

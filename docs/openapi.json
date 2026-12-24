@@ -1005,6 +1005,22 @@
     "summary": "Clients Open"
    }
   },
+  "/app/collections.csv": {
+   "get": {
+    "operationId": "collections_csv_app_collections_csv_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Collections Csv"
+   }
+  },
   "/app/contacts": {
    "get": {
     "operationId": "contacts_view_app_contacts_get",
