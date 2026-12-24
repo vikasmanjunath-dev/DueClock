@@ -89,14 +89,16 @@ def _next_step(store: TenantStore, row: Dict[str, Any], c: Dict[str, Any], today
         return ""
     sent = {e["step"] for e in store.events_for_steps(row["id"])}
     due = date.fromisoformat(c["due_date"])
+    due_now = [step for step, off in STEPS if step not in sent and due + timedelta(days=off) <= today]
+    if due_now:
+        return f"{STEP_NAMES[due_now[-1]]}: due now"                 # the sender skips the earlier ones (cadence_plan.plan)
     for step, off in STEPS:
         if step not in sent:
-            when = due + timedelta(days=off)
-            return f"{STEP_NAMES[step]}: due now" if when <= today else f"{STEP_NAMES[step]} on {fmt_date(when)}"
+            return f"{STEP_NAMES[step]} on {fmt_date(due + timedelta(days=off))}"
     return "All reminders sent"
 
 
-def dashboard_data(store: TenantStore, u: UiContext, flt: str) -> Dict[str, Any]:
+def dashboard_data(store: TenantStore, u: UiContext, flt: str, q: str = "", sort: str = "due") -> Dict[str, Any]:
     today, sup = u.today_fn(), store.get_supplier()
     incomplete = sup is None or (sup.get("category") or "UNKNOWN") == "UNKNOWN" or (sup.get("activity") or "UNKNOWN") == "UNKNOWN"
     rows, tiles = [], {"outstanding": 0.0, "overdue_amount": 0.0, "overdue_count": 0, "due7_amount": 0.0, "interest": 0.0, "exposure_count": 0}
@@ -123,11 +125,17 @@ def dashboard_data(store: TenantStore, u: UiContext, flt: str) -> Dict[str, Any]
               "disputed": sum(1 for r in rows if r["disputed"]), "attention": sum(1 for r in rows if r["attention"])}
     keep = {"all": lambda r: True, "overdue": lambda r: r["overdue_days"] > 0, "due7": lambda r: r["overdue_days"] <= 0 and 0 <= r["days_remaining"] <= 7,
             "disputed": lambda r: r["disputed"], "attention": lambda r: r["attention"]}[flt if flt in counts else "all"]
-    shown = [r for r in rows if keep(r)]
+    q = " ".join(q.split())[:80]
+    sort = sort if sort in ("due", "amount", "buyer") else "due"
+    shown = [r for r in rows if keep(r) and q.lower() in f'{r["buyer"]} {r["number"]}'.lower()]
+    if sort == "amount":
+        shown.sort(key=lambda x: -x["outstanding"])
+    elif sort == "buyer":
+        shown.sort(key=lambda x: x["buyer"].lower())
     last = (store.list_syncs(1) or [None])[0]
     stale = bool(last) and datetime.fromisoformat(last["finished_at"]) < u.now_fn() - timedelta(hours=STALE_HOURS)
     waiting = sum(1 for cr in store.list_credits() if cr["status"] in ("unmatched", "suggested", "partial"))
-    return {"as_of": today, "tiles": tiles, "rows": shown[:ROW_CAP], "shown_of": len(shown), "counts": counts, "filter": flt if flt in counts else "all",
+    return {"as_of": today, "tiles": tiles, "rows": shown[:ROW_CAP], "shown_of": len(shown), "counts": counts, "filter": flt if flt in counts else "all", "q": q, "sort": sort,
             "last_sync": last, "profile_incomplete": incomplete, "stale": stale, "credits_waiting": waiting, "paused": store.get_setting("reminders_paused") == "1", "reminders": store.reminder_stats(),
             "worklist": u.worklist(store, today, 3) if u.worklist else {"items": [], "count": 0}, "anomaly_count": len(store.list_anomalies()), "onboarding": u.onboarding(store) if u.onboarding else None}
 
@@ -369,7 +377,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     @app.get("/app", response_class=HTMLResponse)
     def dashboard(request: Request):
-        return page(request, dashboard_page, lambda s: dashboard_data(s, u, request.query_params.get("filter", "all")))
+        return page(request, dashboard_page, lambda s: dashboard_data(s, u, request.query_params.get("filter", "all"), request.query_params.get("q", ""), request.query_params.get("sort", "due")))
 
     @app.get("/app/start", response_class=HTMLResponse)
     def start_view(request: Request):
@@ -872,8 +880,14 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     @app.get("/app/payments", response_class=HTMLResponse)
     def payments(request: Request):
-        return page(request, payments_page, lambda s: {"summary": s.reconciliation_summary(), "open_invoices": s.matching_invoices(),
-                                                       "credits": [credit_view(s, c) for c in sorted(s.list_credits(), key=lambda c: (c["status"] == "matched", c["status"] == "ignored", c["txn_date"]))]})
+        q = " ".join(request.query_params.get("q", "").split())[:80]
+
+        def data(s):
+            views = [credit_view(s, c) for c in sorted(s.list_credits(), key=lambda c: (c["status"] == "matched", c["status"] == "ignored", c["txn_date"]))]
+            found = [c for c in views if q.lower() in f'{c["narration"] or ""} {c["amount"]:.2f} {c["date"]}'.lower()]
+            return {"summary": s.reconciliation_summary(), "open_invoices": s.matching_invoices(), "credits": found, "total": len(views), "q": q}
+
+        return page(request, payments_page, data)
 
     def settings_data(s, values=None, errors=None) -> Dict[str, Any]:
         from .validate import coverage_preview

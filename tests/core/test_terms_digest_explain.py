@@ -134,7 +134,7 @@ def test_owner_screen_proposes_withdraws_and_downloads_evidence(tmp_path):
     o = e.store.open_terms_offer(bid)
     e.store.accept_terms(o["id"], "Asha Rao", "i", "u", "2027-01-11T10:00:00+00:00")
     page = e.c.get(f"/app/invoices/{iid}").text
-    assert "by Asha Rao" in page and "invoices dated 2027-01-11 or later" in page
+    assert "by Asha Rao" in page and "invoices dated 11 Jan 2027 or later" in page
     r = e.c.get(f"/app/invoices/{iid}/terms/{o['id']}/evidence")
     assert r.status_code == 200 and r.json()["accepted_name"] == "Asha Rao" and e.c.get(f"/app/invoices/{iid}/terms/nope/evidence").status_code == 404
 

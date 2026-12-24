@@ -17,6 +17,8 @@ from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
@@ -86,7 +88,7 @@ def create_core_app(
     now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     public_base_url: Optional[str] = None,
     scan_url: str = "/exposure-scan",
-    privacy_url: str = "/privacy",
+    privacy_url: str = "",
     grievance_email: str = "support@dueclock.example",
     link_ttl_days: int = 90,
     show_interest: bool = False,
@@ -103,6 +105,7 @@ def create_core_app(
 ) -> FastAPI:
     today_fn = today_fn or ist_today
     data_dir = data_dir or os.environ.get("DUECLOCK_DATA_DIR", "./data")
+    privacy_url = privacy_url or os.environ.get("DUECLOCK_PRIVACY_URL") or "/privacy"          # the notice itself is the operator's text
     public_base_url = (public_base_url or os.environ.get("DUECLOCK_PUBLIC_URL", "http://127.0.0.1:8100")).rstrip("/")
     signer = TokenSigner(token_secret or load_secret(data_dir))
     wa_app_secret = wa_app_secret or os.environ.get("DUECLOCK_WA_APP_SECRET")
@@ -172,8 +175,21 @@ def create_core_app(
         logging.getLogger("dueclock.api").error("unhandled error ref=%s %s %s: %s", ref, request.method, request.url.path, type(exc).__name__, exc_info=exc)
         body = {"detail": "internal error", "reference": ref}
         if request.url.path.startswith(("/app", "/p/")) and "text/html" in request.headers.get("accept", ""):
-            return HTMLResponse(f"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Something went wrong</title><style>:root{{color-scheme:light dark}}.skip{{position:absolute;left:-999px}}.skip:focus{{left:8px;top:8px}}</style></head><body><a href=\"#m\" class=\"skip\">Skip to content</a><main id=\"m\"><h1>Something went wrong</h1><p>We could not complete that. Nothing was lost. If it keeps happening, tell support the reference {ref}.</p></main></body></html>", status_code=500, headers={"Cache-Control": "no-store"})
+            return HTMLResponse(f"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Request not completed</title><style>:root{{color-scheme:light dark}}.skip{{position:absolute;left:-999px}}.skip:focus{{left:8px;top:8px}}</style></head><body><a href=\"#m\" class=\"skip\">Skip to content</a><main id=\"m\"><h1>We could not complete your request</h1><p>The fault is on our side. Go back and check the page before trying a payment or change again. If it happens again, tell support the reference {ref}.</p></main></body></html>", status_code=500, headers={"Cache-Control": "no-store"})
         return JSONResponse(body, status_code=500, headers={"Cache-Control": "no-store"})
+
+    @app.exception_handler(StarletteHTTPException)
+    async def not_found_page(request: Request, exc: StarletteHTTPException):
+        if exc.status_code == 404 and request.method == "GET" and request.url.path.startswith(("/app/", "/p/")) and "text/html" in request.headers.get("accept", ""):
+            from . import owner_pages
+            from .buyer_page import security_headers
+            return HTMLResponse(owner_pages.not_found_page(), status_code=404, headers=owner_pages.owner_headers()) if request.url.path.startswith("/app/") else HTMLResponse(
+                render_notice_page("Page not found", "Check the link, or ask your supplier to send it again."), status_code=404, headers=security_headers())
+        return await http_exception_handler(request, exc)
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def robots():
+        return Response("User-agent: *\nDisallow: /app\nDisallow: /p/\nDisallow: /v1/\n", media_type="text/plain")
 
     BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/app/", 12 * 1024 * 1024), ("/v1/", 25 * 1024 * 1024))     # 25 MB: a 5,000-record sync is about 3 MB, an evidence upload 7 MB as base64
 

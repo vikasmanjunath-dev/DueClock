@@ -64,7 +64,7 @@ def form_page(msg: str = "", err: str = "", privacy_url: str = "/privacy", today
         '<button type="submit">Run the scan</button></form>'
         f'<footer>We keep your list for {SCAN_TTL_HOURS} hours so you can return to it, then delete it. You can delete it sooner. Computed for your CA to review; not legal advice. '
         f'<a href="{e(privacy_url, quote=True)}">Privacy notice</a></footer>')
-    return _shell("Exposure scan", body)
+    return _shell("Exposure scan · DueClock", body, desc="Paste your unpaid vendor bills and see which could lose their tax deduction at year end.")
 
 
 def notice(title: str, message: str) -> str:
@@ -86,7 +86,7 @@ def result_page(sid: str, d: Dict[str, Any], unlocked: bool, privacy_url: str, n
     if not unlocked:
         gate = (f'<div class="c"><h2>See the vendors and bills, and download the list</h2><form method="post" action="/exposure-scan/r/{e(sid)}/unlock"><label for="m">Your work email</label>'
                 f'<input id="m" name="email" type="email" required maxlength="120" autocomplete="email"><label><input type="checkbox" name="consent" value="on" class="wauto"> '
-                f'I agree that DueClock may email me about this scan and the year-end deadlines. I can ask for deletion at any time.</label><button type="submit">Unlock the full list</button></form></div>')
+                f'I agree that DueClock may email me about this scan and the year-end deadlines. I can ask for deletion at any time.</label><button type="submit">Show the full list</button></form></div>')
         detail = gate
     else:
         vrows = "".join(f'<tr><td>{e(v["vendor"])}</td><td>{e(_label(v["status"]))}</td><td class="tr">{e(inr(v["outstanding"]))}</td>'
@@ -95,9 +95,9 @@ def result_page(sid: str, d: Dict[str, Any], unlocked: bool, privacy_url: str, n
         detail = (f'<div class="c"><h2>Pay these first</h2><p class="s">Bills at risk, earliest limit first. A bill still unpaid on the year end after its limit may not be deductible this year.</p>'
                   f'<table><tr><td><b>Bill</b></td><td><b>Limit</b></td><td class="tr"><b>Outstanding</b></td></tr>{first or "<tr><td>None</td><td></td><td></td></tr>"}</table></div>'
                   f'<div class="c"><h2>By vendor</h2><table><tr><td><b>Vendor</b></td><td><b>Status</b></td><td class="tr"><b>Outstanding</b></td><td class="tr"><b>At risk</b></td></tr>{vrows}</table>'
-                  f'<p class="s">Showing up to {TABLE_CAP} vendors. The CSV has every bill.</p><a class="b" href="/exposure-scan/r/{e(sid)}/csv">Download CSV</a></div>')
+                  f'<p class="s">Showing up to {TABLE_CAP} vendors. The CSV has every bill.</p><a class="b alt" href="/exposure-scan/r/{e(sid)}/csv">Download CSV</a></div>')
     foot = (f'<form method="post" action="/exposure-scan/r/{e(sid)}/delete" class="c"><p class="s">This page is private to you and is deleted after {SCAN_TTL_HOURS} hours.</p>'
-            f'<button type="submit">Delete my scan now</button></form><footer>As of {e(fmt_date(date.fromisoformat(d["as_of"])))}. Computed for your CA to review. This is not legal advice. '
+            f'<details class="confirm"><summary>Delete my scan…</summary><p>The results page and the download stop working. To keep them, close this line.</p><button class="alt" type="submit">Delete my scan now</button></details></form><footer>As of {e(fmt_date(date.fromisoformat(d["as_of"])))}. Computed for your CA to review. This is not legal advice. '
             f'<a href="{e(privacy_url, quote=True)}">Privacy notice</a></footer>')
     return _shell("Your exposure scan", f'<h1>Your exposure scan</h1>{note}{errs}{cards}{detail}{foot}')
 
@@ -175,7 +175,7 @@ def mount_scan(app: FastAPI, control: ControlPlane, *, now_fn: Callable[[], date
         if got is None:
             return html(notice("This scan is not available", "It may have expired or been deleted."), 404)
         if not got[0]["unlocked"]:
-            return html(notice("Unlock first", "Enter your email on the results page to download the list."), 403)
+            return html(notice("Email needed first", "Enter your email on the results page to download the list."), 403)
         d = got[1]
         res = S.ScanResult(date.fromisoformat(d["as_of"]), date.fromisoformat(d["fy_end"]), d["fy_label"], d["summary"], d["vendors"], d["bills"], d["errors"])
         return Response(S.to_csv(res), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="exposure-scan.csv"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})

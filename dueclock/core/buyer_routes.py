@@ -320,13 +320,13 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         if offer is None:
             return _html(render_terms_page(token, sup, row["buyer_name"], None, lang=lang))
         if form.get("agree") != "on" or len(form.get("name", "").strip()) < 2:
-            return _html(render_terms_page(token, sup, row["buyer_name"], offer, error="Please type your name and tick the box to accept.", lang=lang), 400)
+            return _html(render_terms_page(token, sup, row["buyer_name"], offer, error="Please type your name and tick the box to accept.", lang=lang, name=form.get("name", "")), 400)
         ip_h, ua_h = _fingerprints(store, request)
         phone, last4 = _otp_phone(row), None
         if phone:
             last4 = store.otp_check(offer["id"], form.get("code", ""), now_fn())
             if last4 is None:
-                return _html(render_terms_page(token, sup, row["buyer_name"], offer, error="That code is not right or has expired. Ask for a new one.", lang=lang, phone_end=phone[-4:]), 400)
+                return _html(render_terms_page(token, sup, row["buyer_name"], offer, error="That code is not right or has expired. Ask for a new one.", lang=lang, phone_end=phone[-4:], name=form["name"]), 400)
         store.add_event(row["id"], link["id"], "recon", {"note": "accepted payment terms"}, at=now_fn().isoformat(timespec="seconds"))
         if not store.accept_terms(offer["id"], form["name"], ip_h, ua_h, now_fn().isoformat(timespec="seconds"), last4):
             return _html(render_terms_page(token, sup, row["buyer_name"], None, lang=lang))

@@ -2,8 +2,7 @@
 const CACHE_NAME = 'dueclock-owner-v1';
 const ASSETS_TO_CACHE = [
   '/owner',
-  '/static/manifest.json',
-  'https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap'
+  '/static/manifest.json'
 ];
 
 self.addEventListener('install', (event) => {

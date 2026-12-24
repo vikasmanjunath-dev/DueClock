@@ -97,7 +97,7 @@ def test_unexpected_errors_give_a_generic_answer_with_a_reference_and_no_interna
         page = c.get("/app/boom", headers={"accept": "text/html"})
     assert r.status_code == 500 and r.json()["detail"] == "internal error" and len(r.json()["reference"]) == 10
     assert "secret-path" not in r.text and "hunter2" not in r.text and "Traceback" not in r.text and "RuntimeError" not in r.text
-    assert page.status_code == 500 and "Something went wrong" in page.text and "internal detail" not in page.text
+    assert page.status_code == 500 and "We could not complete your request" in page.text and "internal detail" not in page.text
     refs = [rec.getMessage() for rec in caplog.records if "unhandled error ref=" in rec.getMessage()]
     assert len(refs) == 2 and f"ref={r.json()['reference']}" in refs[0] and "/v1/boom" in refs[0]
     from dueclock.core import a11y

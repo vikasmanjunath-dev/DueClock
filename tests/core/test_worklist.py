@@ -33,7 +33,7 @@ def test_actions_for_consent_reminders_year_end_and_interest():
         it("queued", 100000, 5, decision={"action": "wait", "step": "S3", "reason": "DAILY_CAP"}), it("soon", 50000, 0, days_remaining=2),
         it("ye", 100000, 0, days_remaining=10, year_end_risk=True, decision={"action": "none", "step": None, "reason": "NO_STEP_DUE"}),
         it("interest", 100000, 30, daily_interest=40.0, decision={"action": "send", "step": "S4", "reason": "DUE"}), it("notcov", 100000, 30, covered=False)])["items"]}
-    assert "consent" in r["noconsent"]["action"] and "S3 is due" in r["due"]["action"] and "queued (daily cap)" in r["queued"]["action"] and "Due in 2" in r["soon"]["action"]
+    assert "consent" in r["noconsent"]["action"] and '"3 days late" reminder goes out' in r["due"]["action"] and "queued (daily cap)" in r["queued"]["action"] and "Due in 2" in r["soon"]["action"]
     assert r["ye"]["year_end_risk"] and "31 March" in r["ye"]["action"]
     assert any("a day" in w for w in r["interest"]["why"]) and "not on the statutory clock" in r["notcov"]["action"]
 
