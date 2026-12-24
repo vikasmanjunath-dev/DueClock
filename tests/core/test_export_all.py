@@ -63,3 +63,12 @@ def test_owner_screen_download_is_owner_only_and_audited(tmp_path):
 
 def test_rupees_uses_integer_arithmetic():
     assert [export_all.rupees(p) for p in (0, 5, 100, 123456, -250, None)] == ["0.00", "0.05", "1.00", "1234.56", "-2.50", "0.00"]
+
+
+def test_settings_links_the_export_for_the_owner_only(tmp_path):
+    for role, shown in (("owner", True), ("manager", False), ("accountant", False), ("viewer", False)):
+        e = env(tmp_path / role)
+        _signed_in(e, role)
+        r = e.c.get("/app/settings")
+        assert r.status_code == 200
+        assert ('href="/app/export.zip"' in r.text) is shown, role
