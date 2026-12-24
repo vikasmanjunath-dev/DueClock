@@ -64,18 +64,19 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-060 | M3 | Validate numeric `DUECLOCK_*` environment values at start (clear message, not a traceback at first use) | fix | P2 | 2 | ✅ | — | preflight lists every bad value; test with `DUECLOCK_DB_CONNECTIONS_PER_URL=abc` | R-003,KR3.1 |
 | T-061 | M3 | Owner full-data export: one zip of CSVs (invoices, buyers, adjustments, credits, events, audit) from the owner screen and API | feat | P1 | 4 | ✅ | — | test: zip lists 6 CSVs, formula-safe, buyer contact fields included only for owner role, audit entry written | KR2.3,A-001 |
 | T-062 | M3 | Contrast check for dark mode on buyer and owner stylesheets | test | P2 | 2 | ✅ | — | `css_contrast_failures` over the dark palette: 0 failures at 4.5 | KR4.3 |
-| T-063 | M3 | Browser sweep: console errors on every owner page; invoice, adviser and exposure-scan pages at 375 px | verify | P2 | 2 | ⬜ | — | 0 CSP or script errors from our pages; no overflow; results in LOG.md | KR4.3 |
+| T-063 | M3 | Browser sweep: console errors on every owner page; invoice, adviser and exposure-scan pages at 375 px | verify | P2 | 2 | 🟦 | — | 0 CSP or script errors from our pages; no overflow; results in LOG.md | KR4.3 |
 | T-064 | M3 | `serve` command hardening: keep-alive timeout, max concurrent connections, header size limits as defaults | fix | P2 | 2 | ✅ | — | `test_deploy.py` asserts the uvicorn arguments; documented env overrides | R-003 |
-| T-065 | M3 | Mutation testing beyond the clock: generic `scripts/mutate_module.py`; run on `cadence_plan.py`, `settlement.py` | test | P2 | 4 | 🟦 | — | kill rate ≥90% or surviving mutants turned into tests | KR1.2,R-001 |
+| T-065 | M3 | Mutation testing beyond the clock: generic `scripts/mutate_module.py`; run on `cadence_plan.py`, `settlement.py` | test | P2 | 4 | ✅ | — | kill rate ≥90% or surviving mutants turned into tests | KR1.2,R-001 |
 | T-066 | M3 | CHANGELOG and README refresh for Dec work (counts, install via requirements-dev, new commands) | docs | P3 | 1 | ✅ | — | README commands pass `test_docs_commands`; CHANGELOG has the Dec entries | KR4.2 |
 | T-067 | M3 | Owner "export then close" runbook: deactivate a customer safely (export, backup, deactivate) | docs | P3 | 1 | ✅ | T-061 | Operations_Runbook section; commands exist (`deactivate-tenant`) | R-006 |
-| T-068 | M3 | Print stylesheet check for the report and invoice pages (browser print emulation) | verify | P3 | 1 | ⬜ | — | no clipped tables; header/form hidden; result in LOG.md | KR4.3 |
+| T-068 | M3 | Print stylesheet check for the report and invoice pages (browser print emulation) | verify | P3 | 1 | 🟦 | — | no clipped tables; header/form hidden; result in LOG.md | KR4.3 |
 | T-069 | M3 | Session hardening review: idle timeout for owner sessions, cookie max-age, logout everywhere | feat | P2 | 3 | ✅ | — | test: session idle 2 h → login required; setting documented | R-005 |
-| T-070 | M3 | Dead-code and duplicate-helper pass (vulture-style on core) with tests kept green | refactor | P3 | 2 | ⬜ | T-058 | list of removed or kept-with-reason items in LOG.md | R-012 |
+| T-070 | M3 | Dead-code and duplicate-helper pass (vulture-style on core) with tests kept green | refactor | P3 | 2 | ✅ | T-058 | list of removed or kept-with-reason items in LOG.md | R-012 |
 | T-071 | M3 | Gate Fly deploy on the test workflow (`workflow_call` + `needs: tests`) | ci | P0 | 1 | 🟦 | T-004 | both workflows parse; a push to `main` runs tests before deploy (seen only after PR #1 merges) | R-003,D-013 |
-| T-072 | M3 | U18 keep input + mark the field on form errors; U19 confirm revoke and other destructive actions (`docs/UI_Tasks.md`) | fix | P1 | 6 | ⬜ | — | `pytest tests/core -k "owner or accessib"` green with 1 new test per behaviour | KR4.3,M3 |
-| T-073 | M3 | U14..U17: screenshots at 320/390/820/1280 px in both themes, card grouping, stacked table, Insights anchors | feat | P3 | 8 | ⬜ | — | `docs/UI_Tasks.md` U14..U17 ticked; 0 horizontal overflow at 320 px | M3 |
+| T-072 | M3 | U18 keep input + mark the field on form errors; U19 confirm revoke and other destructive actions (`docs/UI_Tasks.md`) | fix | P1 | 6 | ✅ | — | `pytest tests/core -k "owner or accessib"` green with 1 new test per behaviour | KR4.3,M3 |
+| T-073 | M3 | U14..U17: screenshots at 320/390/820/1280 px in both themes, card grouping, stacked table, Insights anchors | feat | P3 | 8 | ✅ | — | `docs/UI_Tasks.md` U14..U17 ticked; 0 horizontal overflow at 320 px | M3 |
 | T-074 | M3 | Link `GET /app/export.zip` from owner Settings (`owner_pages.py`), owner role only | feat | P1 | 1 | ⬜ | — | `pytest tests/core/test_export_all.py` asserts the link for owner, none for other roles | KR2.3,A-001 |
+| T-075 | M3 | U33: mark the failing field (`aria-invalid`) on owner form errors (split from T-072) | fix | P2 | 3 | ⬜ | T-072 | `pytest tests/core/test_owner_ui.py` asserts `aria-invalid` on the rejected field | KR4.3,M3 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -86,14 +87,14 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 48/56 | 86% | 25 h open |
+| M3 | 52/57 | 91% | 8 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
 <!-- progress:end -->
 
 ## Blockers
-PR #1 was green and mergeable at d5313b1: push the deploy gate (T-071) before merging. UI work in progress (`owner_pages.py`, `buyer_page.py`, `pwa.py`, `theme.py`, untracked `polish.py`) belongs to another session: commit those together.
+PR #1 merge is the owner's call; confirm CI on the branch head first.
 T-013..T-019: owner/reviewer/partner inputs (see plan.md critical path). Owner's own Python still has the old packages: run `python3 -m pip install -r requirements-dev.txt` (or use a venv) or the docs-drift test fails there (openapi.json differs per FastAPI version).
 
 ## Decisions pending (owner)
@@ -103,6 +104,10 @@ Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot 
 Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20), R-002 (16), R-003 (16).
 
 ## Changelog
+- 2026-12-24: T-065, T-070 done; T-063, T-068 partial (LOG.md); D-014 recorded.
+- 2026-12-24: T-072, T-073 done in 17e072c (U14..U19); added T-075. Full SQLite suite on the working tree: 938 passed, 25 skipped, so the earlier failing test is fixed.
+- 2026-12-23: D-014 accepted; M3 closed (CI green at bd63eca, T-059 done, dependency audit clean). Open M3 tasks are stretch.
+- 2026-12-23: T-064, T-067, T-069 done, T-065 script landed; CI green at 94eb4f3; session and connection limits recorded in blueprint.md. UI work in progress fails 1 test.
 - 2026-12-23: reconciled: T-058..T-062 done (commits 25c9ba5..d5313b1, CI green; T-062 covered by the two-theme contrast test); added T-072..T-074 (open UI items, missing export link). Why: tracker lagged the commits.
 - 2026-12-23: T-071 deploy waits for tests (D-013 accepted by owner).
 - 2026-12-23: planning pass: plan.md M3 exit and critical path re-baselined (T-013..T-015 run now, in parallel), DoD needs CI green, D-013 (gate deploy) and D-014 (M3 split) proposed; wrong task IDs in blueprint.md fixed. Why: CI was red while tasks read done; merge to main deploys untested.
@@ -131,4 +136,4 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 - 2026-11-28: session audits T-021..T-029 done; SQLite 879, PG 906/891/893 (LOG.md).
 
 ## Next 5 actions
-1. Push the T-071 commit and check CI. 2. Owner: merge PR #1, watch the first gated deploy (T-071). 3. T-074, then T-072, once the UI session has committed. 4. Owner: T-013 real-Tally check, T-014 reviewer booking. 5. Owner: T-016 hosting account.
+1. Owner: merge PR #1 and watch the first gated deploy (T-071). 2. T-074 export link. 3. Finish T-063, T-068 browser checks. 4. Owner: T-013 real-Tally check, T-014 reviewer booking. 5. Owner: T-016 hosting account, then T-036.
