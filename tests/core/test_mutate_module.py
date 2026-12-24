@@ -27,5 +27,13 @@ def test_one_change_per_mutant_and_every_mutant_compiles():
 
 
 def test_default_tests_find_files_that_mention_the_module():
-    assert any(t.endswith("test_mutate_module.py") for t in mm.default_tests("scripts/mutate_module.py"))
+    assert any(t.endswith("test_settlement.py") for t in mm.default_tests("dueclock/core/settlement.py")) and not any(t.endswith("test_mutate_module.py") for t in mm.default_tests("dueclock/core/settlement.py"))
     assert mm.default_tests("dueclock/core/" + "zz" + "qq" + "x.py") == []
+
+
+def test_a_mutant_that_the_tests_catch_is_reported_killed_and_one_they_miss_survived(tmp_path):
+    """End to end on a throw-away copy: the runner must import the MUTATED package (a symlinked tests folder once let the real one win and hid every kill)."""
+    killed = mm.run_one(("dueclock/core/settlement.py", "x", open(os.path.join(mm.ROOT, "dueclock/core/settlement.py")).read().replace("if pay_amount is not None and pay_amount <= 0:", "if pay_amount is not None and pay_amount <= -1:"), ["tests/core/test_settlement.py"]))
+    assert killed[1] == "killed"
+    same = mm.run_one(("dueclock/core/settlement.py", "same", open(os.path.join(mm.ROOT, "dueclock/core/settlement.py")).read(), ["tests/core/test_settlement.py"]))
+    assert same[1] == "survived"

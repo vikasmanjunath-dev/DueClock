@@ -47,7 +47,8 @@ def test_quiet_hours_and_daily_cap():
     late = go(date(2027, 1, 19), hour=20)
     assert (late.reason, late.resume_on) == ("QUIET_HOURS", date(2027, 1, 20))
     assert go(date(2027, 1, 19), hour=19).reason == "QUIET_HOURS" and go(date(2027, 1, 19), hour=9).action == "send"
-    assert go(date(2027, 1, 19), sent_today_to_buyer=1).reason == "DAILY_CAP"
+    capped = go(date(2027, 1, 19), sent_today_to_buyer=1)
+    assert (capped.action, capped.reason, capped.resume_on) == ("wait", "DAILY_CAP", date(2027, 1, 20))           # try again tomorrow, not yesterday or in two days
 
 
 def test_promise_date_handling():
@@ -58,3 +59,8 @@ def test_promise_date_handling():
     assert after.action == "send" and after.step == "S3"                          # promise day handled; normal cadence continues
     missed = go(date(2027, 1, 28), promised_date=date(2027, 1, 25))
     assert missed.step == "S4"                                                    # promise broken: normal cadence resumes
+
+
+def test_a_small_balance_is_still_chased_only_zero_means_paid():
+    for amount in (0.5, 1.0):
+        assert plan(res(date(2027, 1, 20), amount), [], opted_in=True, now=datetime(2027, 1, 20, 10)).action == "send"
