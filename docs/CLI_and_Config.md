@@ -44,6 +44,8 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_OIDC_ENFORCE` | `dueclock/core/oidc.py` |
 | `DUECLOCK_OIDC_ISSUER` | `dueclock/core/oidc.py` |
 | `DUECLOCK_OIDC_NAME` | `dueclock/core/oidc.py` |
+| `DUECLOCK_OPERATOR_ADDRESS` | `dueclock/core/site_info.py` |
+| `DUECLOCK_OPERATOR_NAME` | `dueclock/core/site_info.py` |
 | `DUECLOCK_PRIVACY_URL` | `dueclock/core/api.py` |
 | `DUECLOCK_PUBLIC_URL` | `dueclock/core/api.py` |
 | `DUECLOCK_RATES_FILE` | `dueclock/core/rate_feed.py` |
@@ -64,8 +66,10 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_SMTP_STARTTLS` | `dueclock/core/channels.py` |
 | `DUECLOCK_SMTP_USER` | `dueclock/core/channels.py` |
 | `DUECLOCK_SQLITE_BUSY_SECONDS` | `dueclock/core/envcfg.py` |
+| `DUECLOCK_SUPPORT_EMAIL` | `dueclock/core/site_info.py` |
 | `DUECLOCK_TALLY_EXPORT` | `dueclock/core/api.py` |
 | `DUECLOCK_TENANT_DB_URL` | `dueclock/core/cli.py` |
+| `DUECLOCK_TERMS_URL` | `dueclock/core/site_info.py` |
 | `DUECLOCK_TOKEN_SECRET` | `dueclock/core/breach.py` |
 | `DUECLOCK_TRUST_PROXY` | `dueclock/core/cli.py` |
 | `DUECLOCK_WA_API_VERSION` | `dueclock/core/messaging.py` |

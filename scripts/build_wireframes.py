@@ -28,10 +28,12 @@ P-21|20|record|Invoice|Decide the next step on one invoice|Draft a notice|amount
 P-22|21|wizard|Settlement what-if|Compare settlement offers|Calculate offer|inputs, comparison
 P-23|22|wizard|Draft notice|Prepare a notice to a buyer|Copy the draft|kind, tone, draft text
 P-24|23|chat|Ask|Ask a question about receivables|Ask question|question field, answer, suggestions
+P-25|25|legal|Privacy notice|Learn how personal details are used|Read the notice|not published yet, operator contact
+P-26|26|legal|Terms of service|Learn the terms of using the service|Read the terms|not published yet, operator contact
 """
 STATES = {"record": "default loading validation submitting error success denied", "report": "default loading empty error", "settings": "default validation success error denied",
           "wizard": "default validation submitting error success", "auth": "default validation submitting error", "system": "default", "dashboard": "default loading empty error partial",
-          "table": "default loading empty no_results error", "onboarding": "default error", "chat": "default empty error"}
+          "table": "default loading empty no_results error", "onboarding": "default error", "chat": "default empty error", "legal": "default"}
 FLOWS = [("F-01", "Sign in and find what to chase", "P-06 P-09 P-21", "P-06", "P-06:error", "wrong access key"),
          ("F-02", "Buyer pays or disputes", "P-01 P-02 P-03", "P-01", "P-08", "expired or revoked link"),
          ("F-03", "Agree written terms", "P-21 P-04", "P-04", "P-04:error", "wrong phone code"),

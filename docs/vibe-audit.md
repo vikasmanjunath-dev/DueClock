@@ -1,5 +1,14 @@
 # Vibe audit
 
+## 2026-12-24
+Raw score 29, band "visibly generated". Ship gate: **FAIL**: TR05 and TR06 (Critical) and TR07 (Major) wait for the owner's wording and company facts.
+
+Since the last audit: TR14 closed (`/privacy` and `/terms` answer and say the text is not published yet, which does not count as having either). TR07 half done: name, address and support email now show on public pages once set, and are still unset. CD11 checked for direct dependencies ([licences.md](licences.md)). CD12 measured locally only.
+
+**Before the redesign** (commit before `theme.py` existed), scored the same way: about 57. Present then: TR05, TR06 (Critical); TR07, TR14, CD03, ST05, CP06, CP08, CW03, CW08, ST06, ST08, UX11, CD06 (Major); CD08 (Minor). The greppable scan alone scores both versions 3: it cannot see any of the others, so do not read it as a pass.
+
+Screenshots at 390 px, sample data: [Collections before](evidence/before-collections-390.jpg) and [after](evidence/after-collections-390.jpg); [invoice before](evidence/before-invoice-390.jpg) and [after](evidence/after-invoice-390.jpg); [buyer page before](evidence/before-buyer-390.jpg) and [after](evidence/after-buyer-390.jpg).
+
 ## 2026-12-23 (`build/autonomous-loop`)
 Raw score 32, band "vibe-coded". Critical 2 (20 points), Major 4 (12 points). Ship gate: **FAIL** until the open items below are closed.
 

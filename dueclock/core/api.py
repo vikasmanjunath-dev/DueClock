@@ -187,6 +187,21 @@ def create_core_app(
                 render_notice_page("Page not found", "Check the link, or ask your supplier to send it again."), status_code=404, headers=security_headers())
         return await http_exception_handler(request, exc)
 
+    def _unpublished(title: str, what: str) -> HTMLResponse:
+        from .buyer_page import _shell, security_headers
+        from .site_info import contact_line, operator_footer
+        line = contact_line()
+        body = (f'<h1>{title}</h1><div class="c"><p>{what}</p>' + (f"<p>Questions: {line}</p>" if line else "") + "</div>" + operator_footer())
+        return HTMLResponse(_shell(f"{title} · DueClock", body), headers=security_headers())
+
+    @app.get("/privacy", include_in_schema=False)
+    def privacy_placeholder():
+        return _unpublished("Privacy notice", "The privacy notice for this service has not been published yet. If a supplier sent you an invoice link, you can ask to see, correct or erase your details from the privacy link on that page.")
+
+    @app.get("/terms", include_in_schema=False)
+    def terms_placeholder():
+        return _unpublished("Terms of service", "Terms of service for this service have not been published yet.")
+
     @app.get("/robots.txt", include_in_schema=False)
     def robots():
         return Response("User-agent: *\nDisallow: /app\nDisallow: /p/\nDisallow: /v1/\n", media_type="text/plain")

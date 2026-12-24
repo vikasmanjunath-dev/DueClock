@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from html import escape as e
 
+from .site_info import contact_line
 from .i18n import LANGS, LANG_NAMES, norm_lang, reason_label, t
 from .theme import BASE_CSS, ROOT_CSS
 from .polish import readable_dates
@@ -232,7 +233,8 @@ def _footer(d: PageData) -> str:
     L = norm_lang(d.lang)
     privacy = f'<a href="{e(d.privacy_url, quote=True)}">{e(t(L, "privacy"))}</a>'
     text = e(t(L, "footer", seller=d.seller_name, privacy="\x00", email=d.grievance_email)).replace("\x00", privacy)
-    return f"<footer>{text}</footer>"
+    who = contact_line()                                     # the operator of this installation, when configured
+    return f"<footer>{text}<br>{who}</footer>" if who else f"<footer>{text}</footer>"
 
 
 @dataclass

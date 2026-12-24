@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from typing import Optional
 from datetime import date, datetime, timedelta
 
 _ISO = re.compile(r"(?<![\w/.=-])(20\d\d-\d\d-\d\d)(?:T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?(?:Z|\+00:00)?(?: UTC)?)?(?![\w/-])")
@@ -48,6 +49,17 @@ def readable_dates(html: str) -> str:
 def confirm_destructive(html: str) -> str:
     """A destructive button takes two presses, with no script needed, and says what will happen."""
     return _DANGER.sub(lambda m: f'<details class="confirm"><summary>{m.group(1)}…</summary><p>{CONSEQUENCES.get(m.group(1), "This cannot be undone from here.")} To keep it, close this line.</p>{m.group(0)}</details>', html)
+
+
+def only_allowed(html: str, role: Optional[str]) -> str:
+    """Drops what this role cannot use: links to pages it may not open and forms it may not send. The server still refuses them."""
+    if role in (None, "owner"):
+        return html
+    from .rbac import allowed
+    html = re.sub(r'<form method="post" action="([^"?]+)[^"]*"(?:(?!</form>).)*</form>', lambda m: m.group(0) if allowed(role, "POST", m.group(1)) else "", html, flags=re.S)
+    html = re.sub(r'<a href="(/app[^"?#]*)[^"]*"[^>]*>(?:(?!</a>).)*</a>', lambda m: m.group(0) if allowed(role, "GET", m.group(1)) else "", html, flags=re.S)
+    html = re.sub(r'<div class="c"[^>]*>\s*(?:<h[23][^>]*>(?:(?!</h[23]>).)*</h[23]>\s*)?</div>', "", html, flags=re.S)     # cards left with nothing in them
+    return re.sub(r'<a href="#(s\d+)">(?:(?!</a>).)*</a>', lambda m: m.group(0) if f'id="{m.group(1)}"' in html else "", html, flags=re.S)
 
 
 def section_links(body: str, after: str, skip: int = 0) -> str:

@@ -3,6 +3,7 @@
 Everything dynamic is HTML-escaped. Every state-changing form carries a CSRF token.
 """
 from __future__ import annotations
+from urllib.parse import urlencode
 
 import re
 import base64
@@ -14,7 +15,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from .buyer_page import fmt_date, inr
 from .packs import GENERAL_NOTES
 from .theme import BASE_CSS, ROOT_CSS
-from .polish import confirm_destructive, label_cells, readable_dates, section_links
+from .envcfg import number
+from .site_info import operator_footer
+from .polish import confirm_destructive, label_cells, only_allowed, readable_dates, section_links
 
 CSS = ROOT_CSS + BASE_CSS + (
     "@media print{header,form,.noprint,button{display:none!important}body{background:#fff;color:#000}.c{border:0;border-bottom:1px solid var(--line)}a{color:#000;text-decoration:none}}"
@@ -22,15 +25,15 @@ CSS = ROOT_CSS + BASE_CSS + (
     "body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}"
     "header{background:var(--brand);color:var(--on-brand);padding:var(--s2) var(--s4);display:flex;gap:var(--s1) var(--s4);align-items:center;flex-wrap:wrap}"
     "header b{font-size:var(--t3);margin-right:var(--s2)}header a{color:var(--brand-link);text-decoration:none;display:inline-flex;align-items:center;min-height:var(--tap);white-space:nowrap;border-bottom:2px solid transparent}"
-    "header a:hover{color:var(--on-brand)}header a[aria-current]{color:var(--on-brand);border-bottom-color:var(--on-brand)}header :focus-visible{outline-color:var(--on-brand)}"
-    "header form{margin-left:auto}header button.alt{background:transparent;color:var(--on-brand);border-color:var(--brand-link);font-size:var(--t2);font-weight:400}header nav{display:contents}"
+    "@media (hover:hover){header a:hover{color:var(--on-brand)}}header a[aria-current]{color:var(--on-brand);border-bottom-color:var(--on-brand)}header :focus-visible{outline-color:var(--on-brand)}"
+    "header form{margin-left:auto}header button.alt{background:transparent;color:var(--on-brand);border-color:var(--brand-link);font-size:var(--t2);font-weight:400}header nav{display:flex;flex-wrap:wrap;align-items:center;flex-basis:100%;gap:var(--s4)}"
     "main a{padding-block:4px}summary{cursor:pointer;padding:var(--s2) 0}.lead{margin:0 0 var(--s3)}.lead b{font-size:var(--t5);font-variant-numeric:tabular-nums;margin-right:var(--s2)}.lead span{color:var(--muted)}.lead.late span{color:var(--danger-text);font-weight:600}"
-    "@media (max-width:640px){header nav{display:flex;order:1;flex-basis:100%;font-size:var(--t2);gap:var(--s3);padding-bottom:3px;scrollbar-width:thin}.who{display:none}}"
+    "@media (max-width:640px){header nav{font-size:var(--t2);gap:var(--s3)}.who{display:none}}"
     "main{max-width:1000px;margin:0 auto;padding:var(--s4) var(--s3)}h1{font-size:var(--t4);margin:var(--s2) 0 var(--s3);letter-spacing:-.01em}h2{font-size:var(--t3);margin:0 0 var(--s2)}"
     ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0;overflow-x:auto}"
     ".tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s2)}.t{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3)}"
     ".t b{display:block;font-size:var(--t4);font-variant-numeric:tabular-nums}.t span{color:var(--muted);font-size:var(--t2)}.t.bad{border-color:var(--danger-line);background:var(--danger-bg)}.t.warn{border-color:var(--warn-line);background:var(--warn-bg)}"
-    "table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:var(--s2);border-bottom:1px solid var(--soft);vertical-align:top}th{font-size:var(--t2);color:var(--muted)}tbody tr:hover{background:var(--soft)}"
+    "table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:var(--s2);border-bottom:1px solid var(--soft);vertical-align:top}th{font-size:var(--t2);color:var(--muted)}@media (hover:hover){tbody tr:hover{background:var(--soft)}}"
     "td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.badge{display:inline-block;font-size:var(--t1);padding:1px var(--s2);border-radius:var(--r1);background:var(--soft);margin:1px 2px 1px 0}"
     ".badge.bad{background:var(--danger-badge)}.badge.warn{background:var(--warn-badge)}.badge.ok{background:var(--ok-badge)}"
     ".btn,button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap);background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--r1);padding:var(--s2) var(--s4);font:inherit;font-weight:600;text-decoration:none}"
@@ -74,6 +77,9 @@ PRIMARY_NAV = ("dash", "wl", "pay", "ins")
 
 import contextvars
 TEXT_LARGE: "contextvars.ContextVar" = contextvars.ContextVar("text_large", default=False)          # per request: the signed-in person chose larger text
+ROLE: "contextvars.ContextVar" = contextvars.ContextVar("role", default=None)                   # set per request from the session
+ROLE_NOTE = {"viewer": "Your role is viewer: you can read these pages but not change anything.",
+             "accountant": "Your role is accountant: you can record payments, bank matches, adjustments and evidence."}
 ADVISER_ACTING: "contextvars.ContextVar" = contextvars.ContextVar("adviser_acting", default=None)     # set per request when an adviser is inside a client
 
 
@@ -113,20 +119,23 @@ def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: s
         links = "".join(link(*items[k]) for k in PRIMARY_NAV)
         more = [x for x in NAV if x[2] not in PRIMARY_NAV]
         links += (f'<details class="more"><summary{" class=on" if any(x[2] == active for x in more) else ""}>More</summary><div>' + "".join(link(*x) for x in more) + "</div></details>")
-        nav = (f'<header><b>DueClock</b><nav aria-label="Main">{links}</nav><a href="/app/prefs?size={'normal' if TEXT_LARGE.get() else 'large'}">{'Normal text' if TEXT_LARGE.get() else 'Larger text'}</a><form method="post" action="/app/logout"><input type="hidden" name="csrf" value="{e(csrf)}">'
-               f'<button class="alt" type="submit">Sign out{('<span class="who">&nbsp;(' + e(seller) + ")</span>") if seller else ""}</button></form></header>')
+        nav = (f'<header><b>DueClock</b><a href="/app/prefs?size={'normal' if TEXT_LARGE.get() else 'large'}">{'Normal text' if TEXT_LARGE.get() else 'Larger text'}</a><form method="post" action="/app/logout"><input type="hidden" name="csrf" value="{e(csrf)}">'
+               f'<button class="alt" type="submit">Sign out{('<span class="who">&nbsp;(' + e(seller) + ")</span>") if seller else ""}</button></form><nav aria-label="Main">{links}</nav></header>')
     msgs = ""
     acting = ADVISER_ACTING.get()
     if acting and csrf:
         msgs += (f'<div class="flash">You are acting as the adviser {e(acting[0])} for this business. <form method="post" action="/app/clients/leave" class="inl">'
                  f'<input type="hidden" name="csrf" value="{e(csrf)}"><button class="alt" type="submit">Back to all clients</button></form></div>')
+    if csrf and ROLE.get() in ROLE_NOTE:
+        msgs += f'<p class="muted">{ROLE_NOTE[ROLE.get()]}</p>'
     if flash in FLASH:
         msgs += f'<div class="flash" role="status">{e(FLASH[flash])}</div>'
     if err in FLASH_ERR:
         msgs += f'<div class="flash err" role="alert">{e(FLASH_ERR[err])}</div>'
+    idle = f'<meta name="dc-idle" content="{number("DUECLOCK_SESSION_IDLE_MINUTES")}">' if csrf else ""
     page = (f'<!doctype html><html lang="en"{' class="big"' if TEXT_LARGE.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b3a6f" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b2647" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/app/icon-192.png"><script src="/app/pwa.js" defer></script>'
-            f'<meta name="robots" content="noindex"><title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{_plain_tables(msgs + body)}</main></body></html>')
-    return confirm_destructive(readable_dates(page))
+            f'<meta name="robots" content="noindex">{idle}<title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{_plain_tables(msgs + body)}</main></body></html>')
+    return confirm_destructive(readable_dates(only_allowed(page, ROLE.get() if csrf else None)))
 
 
 def login_page(error: bool = False, limited: bool = False, sso: str = "", sso_error: str = "") -> str:
@@ -141,8 +150,9 @@ def login_page(error: bool = False, limited: bool = False, sso: str = "", sso_er
             f'<input id="k" name="key" type="password" autocomplete="current-password" required class="w100"><p class="muted">'
             f'The key we gave you for your company. It is never shown again after setup.</p><button type="submit">Sign in</button></form></div>'
             f'<div class="c"><form method="post" action="/app/login"><h2>Or sign in with your email</h2><label for="em">Email</label><input id="em" name="email" type="email" autocomplete="username" required class="w100">'
-            f'<label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required class="w100"><button type="submit">Sign in</button></form></div>')
-    return layout("Sign in", body)
+            f'<label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required class="w100"><button type="submit">Sign in</button></form></div>'
+            '<p class="muted">Lost your password? Ask the owner of your business account to set a new one. Lost the access key? Ask whoever set up your DueClock account for a new one.</p>')
+    return layout("Sign in", body + operator_footer())
 
 
 def _badge(text: str, kind: str = "") -> str:
@@ -207,12 +217,24 @@ def dashboard_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", e
                     f'<td>{badges(r["badges"])}</td><td class="muted">{e(r["next_step"])}</td></tr>')
     table = ('<div class="c"><table class="stack"><thead><tr><th>Invoice</th><th>Buyer</th><th class="n">Outstanding</th><th>Due</th><th>Flags</th><th>Next reminder</th></tr></thead><tbody>'
              + ("".join(rows) or '<tr><td colspan="6" class="muted">' + empty + "</td></tr>") + "</tbody></table>"
-             + (f'<p class="muted">Showing the first {len(rows)} of {d["shown_of"]}.</p>' if d["shown_of"] > len(rows) else "") + "</div>")
+              + "</div>")
     rem = d["reminders"]
-    foot = (f'<p class="muted">As of {e(fmt_date(d["as_of"]))}. Reminders sent: {rem["accepted"]}'
+    foot = (f'<p class="muted">Reminders sent: {rem["accepted"]}'
             + (f', opened: {round(rem["open_rate"] * 100)}%' if rem["open_rate"] is not None else "") + '. Computed for your CA to review; not legal advice.</p>')
     table = label_cells(table)
-    body = f'<h1>Collections</h1>{banner}{notes}<div class="tiles">{tiles}</div><p class="filters">{filters}</p>{search}{table}{foot}'
+    qs = urlencode({"filter": f, "q": q, "sort": order})
+    pages = max(1, -(-d["shown_of"] // d.get("cap", 1)))
+    n = d.get("page", 1)
+    pager = ("" if pages == 1 else '<nav class="filters" aria-label="Pages">' + (f'<a href="/app?{e(qs)}&amp;page={n - 1}">Previous page</a>' if n > 1 else "")
+             + f"<span>Page {n} of {pages}</span>" + (f'<a href="/app?{e(qs)}&amp;page={n + 1}">Next page</a>' if n < pages else "") + "</nav>")
+    export = f'<p><a href="/app/collections.csv?{e(qs)}">Download this list as CSV</a></p>' if d["rows"] else ""
+    table += pager + export
+    meaning = ('<details><summary>What these numbers mean</summary><dl><dt>Outstanding</dt><dd>Unpaid balance of every open invoice.</dd>'
+               '<dt>Overdue</dt><dd>The part past its due date, and how many invoices that is.</dd><dt>Due in 7 days</dt><dd>Falls due within a week.</dd>'
+               '<dt>Interest accruing</dt><dd>Interest worked out under the MSMED Act up to today, for your CA to review.</dd>'
+               '<dt>43B(h) exposure</dt><dd>Bills where the buyer risks losing the tax deduction because of late payment.</dd></dl></details>')
+    lead = f'<p class="muted">What buyers owe you and what to do next. As of {e(fmt_date(d["as_of"]))}.</p>'
+    body = f'<h1>Collections</h1>{lead}{banner}{notes}<div class="tiles">{tiles}</div>{meaning}<p class="filters">{filters}</p>{search}{table}{foot}'
     return layout("Collections", body, active="dash", csrf=csrf, seller=seller, flash=flash, err=err)
 
 
@@ -241,11 +263,12 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
     iid = e(v["id"])
     status = (f'{c["overdue_days"]} day{"s" if c["overdue_days"] != 1 else ""} overdue' if c["overdue_days"] > 0 else
               ("due today" if c["days_remaining"] == 0 else f'due in {c["days_remaining"]} day{"s" if c["days_remaining"] != 1 else ""}'))
+    rate_note = f", bank rate table checked to {e(fmt_date(d['rates_checked']))}" if d.get("rates_checked") else ""
     facts = [("Buyer", e(v["buyer_name"])), ("Invoice date", e(fmt_date(date.fromisoformat(v["invoice_date"])))), ("Invoice amount", e(inr(v["amount"]))),
              ("Outstanding", e(inr(v["outstanding"])) + (f' <span class="muted">(Tally shows {e(inr(v["tally_outstanding"]))}; {e(inr(v["unposted_payments"]))} matched to a bank credit, not yet in Tally)</span>' if v["unposted_payments"] else "")),
              ("Due date", f'{e(fmt_date(date.fromisoformat(c["due_date"])))} <span class="muted">({e(status)})</span>'),
              ("Statutory rule", e(f'{c["coverage"].replace("_", " ").title()}; {c["effective_days"]} days' + (f' (cap {c["statutory_cap_days"]})' if c["statutory_cap_days"] else ""))),
-             ("Interest accrued", e(inr(c["interest"])) + f' <span class="muted">at {c["annual_interest_rate_pct"]:.2f}% a year</span>' if c["covered"] else "Not applicable"),
+             ("Interest accrued", e(inr(c["interest"])) + f' <span class="muted">at {c["annual_interest_rate_pct"]:.2f}% a year{rate_note}</span>' if c["covered"] else "Not applicable"),
              ("Status", badges(d["badges"]) or "Open")]
     dl = "<dl>" + "".join(f"<dt>{k}</dt><dd>{val}</dd>" for k, val in facts) + "</dl>"
     trace = "<ul>" + "".join(f"<li>{e(t)}</li>" for t in c["trace"]) + "</ul>"
@@ -323,7 +346,7 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
                    + (f'<table>{adj_rows}</table>' if adj_rows else '<p class="muted">None recorded.</p>')
                    + f'<form method="post" action="/app/invoices/{iid}/adjustments"><div class="row">{_csrf(csrf)}<div><label for="ak">Kind</label><select id="ak" name="kind"><option value="payment">Payment</option>'
                    '<option value="credit_note">Credit note</option><option value="tds">TDS deducted by buyer</option><option value="advance">Advance</option></select></div>'
-                   '<div><label for="ad">Date</label><input id="ad" type="date" name="date" required></div><div><label for="aa">Amount (Rs)</label><input id="aa" name="amount" inputmode="decimal" required></div>'
+                   '<div><label for="ad">Date</label><input id="ad" type="date" name="date" required></div><div><label for="aa">Amount (Rs)</label><input id="aa" name="amount" inputmode="decimal" required pattern="[0-9][0-9,]*([.][0-9]{1,2})?" title="A number, for example 25000 or 25000.50"></div>'
                    '<div><label for="an2">Note</label><input id="an2" name="note" maxlength="200"></div><button class="alt" type="submit">Add entry</button></div></form></div>')
     controls = (
         f'<div class="c"><h2>Written agreement</h2>'
@@ -372,7 +395,7 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
         if cr["status"] in ("unmatched", "suggested", "partial") and d["open_invoices"]:
             opts = "".join(f'<option value="{e(i["id"])}">{e(i["invoice_number"])} · {e(i["buyer_name"])} · {e(inr(i["effective_paise"] / 100))}</option>' for i in d["open_invoices"])
             manual = (f'<form method="post" action="/app/credits/{e(cr["id"])}/manual" class="row">{_csrf(csrf)}<div><label for="as-{e(cr["id"])}">Assign to invoice</label><select id="as-{e(cr["id"])}" name="invoice_id">{opts}</select></div>'
-                      f'<div><label for="am-{e(cr["id"])}">Amount (Rs)</label><input id="am-{e(cr["id"])}" inputmode="decimal" name="amount" value="{cr["amount"] - cr["matched"]:.2f}" size="10"></div><button class="alt" type="submit">Assign payment</button></form>'
+                      f'<div><label for="am-{e(cr["id"])}">Amount (Rs)</label><input id="am-{e(cr["id"])}" inputmode="decimal" name="amount" value="{cr["amount"] - cr["matched"]:.2f}" size="10" pattern="[0-9][0-9,]*([.][0-9]{{1,2}})?" title="A number, for example 25000 or 25000.50"></div><button class="alt" type="submit">Assign payment</button></form>'
                       f'<form method="post" action="/app/credits/{e(cr["id"])}/ignore" class="mt6">{_csrf(csrf)}<button class="alt" type="submit">Ignore this credit</button></form>')
         cards.append(f'<div class="c">{head}{ms}{manual}</div>')
     imp = (f'<div class="c"><h2>Import a bank statement</h2><form method="post" action="/app/credits/import">{_csrf(csrf)}<label for="t">Paste the CSV (with the header row)</label>'
@@ -668,7 +691,7 @@ def privacy_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
         late = r["due_at"][:10] < _d.today().isoformat()
         rows += (f'<tr><td><b>{e(r["kind"])}</b> from {e(r["buyer_name"] or "")}<br><span class="muted">{e(r["created_at"][:10])}; answer by {e(r["due_at"][:10])}{" (OVERDUE)" if late else ""}{(" · " + e(r["note"])) if r.get("note") else ""}</span><br><span class="muted">{("Confirmed by a code sent to the buyer's phone ending " + e(r["verified_last4"])) if r.get("verified_last4") else "Not confirmed by phone code: check who is asking before releasing or erasing data."}</span></td><td>'
                  f'<a href="/app/privacy/{e(r["id"])}/export">Download their data</a>'
-                 + (f'<form method="post" action="/app/privacy/{e(r["id"])}/erase" class="row">{_csrf(csrf)}<button class="alt red" type="submit">Erase personal details</button></form>' if r["kind"] == "erasure" else "")
+                 + (f'<form method="post" action="/app/privacy/{e(r["id"])}/erase" class="row">{_csrf(csrf)}<label for="er-{e(r["id"])}">Type ERASE to confirm</label><input id="er-{e(r["id"])}" required pattern="ERASE" autocomplete="off"><button class="alt red" type="submit">Erase personal details</button></form>' if r["kind"] == "erasure" else "")
                  + f'<form method="post" action="/app/privacy/{e(r["id"])}/close" class="row">{_csrf(csrf)}<div><label for="oc-{e(r["id"])}">What you did, or why you cannot</label><input id="oc-{e(r["id"])}" name="outcome"></div> '
                    f'<button class="alt" name="status" value="done" type="submit">Mark done</button> <button class="alt" name="status" value="rejected" type="submit">Decline</button></form></td></tr>')
     closed = "".join(f'<tr><td>{e(r["kind"])} from {e(r["buyer_name"] or "")}</td><td>{e(r["status"])} by {e(r["handled_by"] or "")}<br><span class="muted">{e((r["outcome"] or "")[:200])}</span></td></tr>' for r in d["closed"])

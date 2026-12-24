@@ -967,6 +967,72 @@
     }
    ],
    "annotations": []
+  },
+  {
+   "id": "P-25",
+   "platform": "web",
+   "archetype": "legal",
+   "title": "Privacy notice",
+   "job": "Learn how personal details are used",
+   "h1": "Privacy notice",
+   "primary": "Read the notice",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Read the notice ]], not published yet, operator contact"
+    }
+   ],
+   "annotations": []
+  },
+  {
+   "id": "P-26",
+   "platform": "web",
+   "archetype": "legal",
+   "title": "Terms of service",
+   "job": "Learn the terms of using the service",
+   "h1": "Terms of service",
+   "primary": "Read the terms",
+   "primary_zone": "Z2",
+   "viewports": [
+    390,
+    1280
+   ],
+   "states": [
+    "default"
+   ],
+   "terminal": true,
+   "zones": [
+    {
+     "id": "Z1",
+     "name": "header",
+     "rank": 2,
+     "content": "Product name, navigation"
+    },
+    {
+     "id": "Z2",
+     "name": "main",
+     "rank": 1,
+     "content": "h1, [[ Read the terms ]], not published yet, operator contact"
+    }
+   ],
+   "annotations": []
   }
  ],
  "flows": [

@@ -18,6 +18,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from pydantic import BaseModel
 
 from . import scan as S
+from .site_info import operator_footer
 from .buyer_page import _shell, fmt_date, inr, security_headers
 from .rates import RateTable
 from .store import ControlPlane
@@ -64,7 +65,7 @@ def form_page(msg: str = "", err: str = "", privacy_url: str = "/privacy", today
         '<button type="submit">Run the scan</button></form>'
         f'<footer>We keep your list for {SCAN_TTL_HOURS} hours so you can return to it, then delete it. You can delete it sooner. Computed for your CA to review; not legal advice. '
         f'<a href="{e(privacy_url, quote=True)}">Privacy notice</a></footer>')
-    return _shell("Exposure scan · DueClock", body, desc="Paste your unpaid vendor bills and see which could lose their tax deduction at year end.")
+    return _shell("Exposure scan · DueClock", body + operator_footer(), desc="Paste your unpaid vendor bills and see which could lose their tax deduction at year end.")
 
 
 def notice(title: str, message: str) -> str:

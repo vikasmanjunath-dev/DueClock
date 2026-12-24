@@ -9,6 +9,9 @@
 - Dark theme, shared design tokens, 44 px controls, clearer invoice headline, one money and date format on owner pages. See docs/Design_System.md.
 - Confirm step on destructive buttons, readable dates everywhere, stacked invoice list on phones, section links on Insights, "not found" page, repeat submits blocked.
 - Wireframe set in docs/wireframes/.
+- Roles see only the links and forms they can use. Collections shows its date, explains each figure, pages past 200 rows and downloads as CSV.
+- Erasing personal details needs ERASE typed. A warning appears before the idle sign-out. Sign-in says how to recover access.
+- `/privacy` and `/terms` answer (with "not published yet"); new settings `DUECLOCK_TERMS_URL`, `DUECLOCK_OPERATOR_NAME`, `DUECLOCK_OPERATOR_ADDRESS`, `DUECLOCK_SUPPORT_EMAIL`.
 
 ## 2026-11-19 (engineering session)
 - **Verified:** tally-check PASS on real TallyPrime 7.2 (VM); credit periods read from `BILLDUE`; company list needs a TDL collection.
