@@ -2,7 +2,7 @@
 of the module and runs the tests that mention it. A mutant the tests do not catch ("survived") is either a missing test or an equivalent change. The real source is never touched.
 
     python scripts/mutate_module.py dueclock/core/settlement.py [--tests tests/core/test_x.py ...] [--max 60] [--min-score 90] [--workers 4] [--seed 1]
-A line ending in `# nomut` is skipped. Exit code 1 when the kill rate is below --min-score.
+A line containing `# nomut` (with the reason after it) is skipped. Exit code 1 when the kill rate is below --min-score.
 """
 import argparse
 import ast
@@ -51,7 +51,7 @@ def sites(tree, skip_lines=()):
 def mutants(source: str):
     """[(description, mutated source)]; every one differs from the original by exactly one change."""
     tree = ast.parse(source)
-    skip = {i for i, line in enumerate(source.splitlines(), 1) if line.rstrip().endswith("# nomut")}
+    skip = {i for i, line in enumerate(source.splitlines(), 1) if "# nomut" in line}
     found = sites(tree, skip)
     out = []
     for idx, (node, kind) in enumerate(found):
@@ -101,7 +101,7 @@ def default_tests(module_path: str):
     found = []
     for root, _, files in os.walk(os.path.join(ROOT, "tests")):
         for f in sorted(files):
-            if f.startswith("test_") and f.endswith(".py"):
+            if f.startswith("test_") and f.endswith(".py") and f != "test_mutate_module.py":          # not the tool's own test, which names modules as examples
                 p = os.path.join(root, f)
                 if stem in open(p, encoding="utf-8", errors="ignore").read():
                     found.append(os.path.relpath(p, ROOT))
@@ -113,7 +113,7 @@ def run_one(args):
     tmp = tempfile.mkdtemp(prefix="mutm")
     try:
         shutil.copytree(os.path.join(ROOT, "dueclock"), os.path.join(tmp, "dueclock"), ignore=shutil.ignore_patterns("__pycache__"))
-        os.symlink(os.path.join(ROOT, "tests"), os.path.join(tmp, "tests"))
+        shutil.copytree(os.path.join(ROOT, "tests"), os.path.join(tmp, "tests"), ignore=shutil.ignore_patterns("__pycache__"))      # a copy, not a link: pytest must import the mutated package, not the real one
         with open(os.path.join(tmp, module_rel), "w", encoding="utf-8") as f:
             f.write(mutated)
         try:
