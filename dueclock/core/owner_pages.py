@@ -488,7 +488,9 @@ def settings_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
             f'Sent: {rem["accepted"]}{(", opened: " + str(round(rem["open_rate"] * 100)) + "%") if rem["open_rate"] is not None else ""}.</p>'
             f'<h2>Would send now</h2>{prev}</div>'
             f'<div class="c"><h2>Tally syncs</h2><table><thead><tr><th>When (UTC)</th><th>Status</th><th class="n">Records</th><th class="n">Errors</th><th>Connector</th><th>Tally</th></tr></thead><tbody>'
-            f'{sy or "<tr><td colspan=6 class=muted>No syncs yet.</td></tr>"}</tbody></table></div>')
+            f'{sy or "<tr><td colspan=6 class=muted>No syncs yet.</td></tr>"}</tbody></table></div>'
+            f'<div class="c"><h2>Your data</h2><p class="muted">One zip of spreadsheets with everything you have here: invoices, buyers with their contacts, adjustments, bank credits, buyer events and the audit log.</p>'
+            f'<p><a href="/app/export.zip">Download all my data (zip)</a></p></div>')
     return layout("Settings", section_links(body, "</h1>"), active="set", csrf=csrf, seller=seller, flash=flash, err=err)
 
 
