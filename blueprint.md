@@ -72,11 +72,11 @@ Cost ceiling: not planned here (owner).
 ## 8 Security & privacy
 | STRIDE | Threat | Control (test) |
 |---|---|---|
-| S | stolen/forged key or link | scoped keys with expiry, HMAC links, SameSite=Strict+CSRF, OTP for terms (`test_users_roles`, `test_oidc`) |
+| S | stolen/forged key or link | scoped keys with expiry, owner session idle 2 h (`DUECLOCK_SESSION_IDLE_MINUTES`) and 12 h absolute (T-069), HMAC links, SameSite=Strict+CSRF, OTP for terms (`test_users_roles`, `test_oidc`) |
 | T | altered records | hash-chained audit, signed certificates, evidence hashes (`test_auditchain`) |
 | R | "I never agreed" | terms text hash, phone-code evidence, IP/UA hashes |
 | I | PII leak | AES-GCM per-tenant fields, log redaction (B-013), k-anon benchmarks (D-008), erasure sweep (B-020) |
-| D | floods, oversize | body caps, rate limits, budgets, fuzz tests |
+| D | floods, oversize | body caps, rate limits, budgets, connection limits (keep-alive 5 s, 500 connections, 16 KB headers; T-064), fuzz tests |
 | E | role bypass | `rbac.allowed` on every route (`test_authorization_sweep.py`), adviser bulk guard-rails |
 Secrets: env only; scanner in CI (`secrets.yml`). PII map: `docs/Security.md`.
 
@@ -111,7 +111,7 @@ Layers/targets: `docs/Testing.md`. Coverage 85% of `dueclock` on SQLite [F 2026-
 | D-011 | Upgrade to Starlette 1.x / FastAPI 0.16x; lifespan wrapper in `scheduler.attach` (P-12) | clears advisories; docs regenerated per FastAPI version | after suites green |
 | D-012 | One SDK + header detection for CSV exports; no per-vendor connectors until a real export exists | low cost; lower coverage | a real second export |
 | D-013 | Accepted 2026-12-23: deploy job `needs` the test jobs. Weighted /100 (blocks red deploy 50, effort 20, owner control 30) [A]: gated job 90, branch protection 78, manual-only dispatch 70 | a red commit cannot reach the host; deploy waits for the suites; reversible | deploy wait >15 min, or a second host |
-| D-014 | **Proposed:** M3 exit = CI green on HEAD + T-059; other T-058..T-070 are stretch. Options: all gate M3 (delays exit by new scope) / split / move all to M6 (loses the body-cap fix) | M4 is owner-gated, so stretch work costs no pilot time; reversible | pilot starts, or a stretch task finds a P0 |
+| D-014 | Accepted 2026-12-23: M3 exit = CI green on HEAD + T-059; other T-058..T-070 are stretch. Options: all gate M3 (delays exit by new scope) / split / move all to M6 (loses the body-cap fix) | M4 is owner-gated, so stretch work costs no pilot time; reversible | pilot starts, or a stretch task finds a P0 |
 
 D-010 scoring (weight × score/5; scores are judgement [A]):
 | Criterion | W | Fly.io | Render | Vercel | VPS |
