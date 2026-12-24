@@ -54,7 +54,7 @@ def test_api_enforces_scopes(tmp_path):
 
 
 def test_redaction_covers_keys_urls_and_tokens():
-    s = redact.redact("key dc_" + "A" * 40 + " url postgresql://u:hunter2pw@h/db header X-API-Key: abcdef123456 Bearer abcdefghijklmnop1234 sb_secret_abcdefghijk")
+    s = redact.redact("key dc_" + "A" * 40 + " url postgresql://u:hunter2pw@h/db header X-API-Key: abcdef123456 Bearer abcdefghijklmnop1234 sb_secret_abcdefghijk")  # scan-secrets: allow (made-up value)
     for leak in ("A" * 40, "hunter2pw", "abcdef123456", "abcdefghijklmnop1234", "abcdefghijk"):
         assert leak not in s
     assert "postgresql://u:[redacted]@h/db" in s
@@ -68,7 +68,7 @@ def test_log_filter_redacts_message_args_and_exceptions():
     h.addFilter(redact.RedactFilter()); lg.addHandler(h); lg.setLevel(logging.INFO)
     lg.info("sync with key %s", "dc_" + "B" * 40)
     try:
-        raise RuntimeError("connect postgresql://u:topsecretpw@h/db failed")
+        raise RuntimeError("connect postgresql://u:topsecretpw@h/db failed")  # scan-secrets: allow (made-up value)
     except RuntimeError:
         lg.exception("boom")
     assert all("B" * 40 not in o and "topsecretpw" not in o for o in h.out) and len(h.out) == 2
@@ -77,12 +77,29 @@ def test_log_filter_redacts_message_args_and_exceptions():
 def test_secret_scanner_catches_a_planted_secret_and_hides_the_value(tmp_path):
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     bad, ok = tmp_path / "bad.py", tmp_path / "ok.py"
-    bad.write_text('KEY = "dc_' + "x" * 40 + '"\nURL = "postgresql://svc:Sup3rSecretPw@db.example.com/p"\n')
+    bad.write_text('KEY = "dc_' + "x" * 40 + '"\nURL = "postgresql://svc:Sup3rSecretPw@db.example.com/p"\n')  # scan-secrets: allow (made-up value)
     ok.write_text('KEY = "dc_' + "x" * 40 + '"  # scan-secrets: allow\nURL = "postgresql://user:<password>@host/db"\n')
     run = lambda p: subprocess.run([sys.executable, os.path.join(root, "scripts", "scan_secrets.py"), str(p)], capture_output=True, text=True, cwd=str(tmp_path))
     r = run(bad)
     assert r.returncode == 1 and "x" * 40 not in r.stdout and "Sup3rSecretPw" not in r.stdout and r.stdout.count("bad.py") == 2
     assert run(ok).returncode == 0
+
+
+def test_secret_scanner_run_without_paths_reads_the_tracked_files(tmp_path):           # how CI runs it
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    def run(cwd):
+        return subprocess.run([sys.executable, os.path.join(root, "scripts", "scan_secrets.py")], capture_output=True, text=True, cwd=str(cwd))
+    repo, empty = tmp_path / "repo", tmp_path / "empty"
+    repo.mkdir(), empty.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=str(repo), check=True)
+    (repo / "data").mkdir()
+    for name in ("app.py", "data/seed é.py"):                                            # tracked files count wherever they are and however they are named
+        (repo / name).write_text('KEY = "dc_' + "y" * 40 + '"\n', encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=str(repo), check=True)
+    r = run(repo)
+    assert r.returncode == 1 and "app.py:1" in r.stdout and "2 possible secret(s)" in r.stdout and "y" * 40 not in r.stdout
+    nothing = run(empty)
+    assert nothing.returncode == 2 and "no files were scanned" in nothing.stdout
 
 
 def test_redaction_also_covers_personal_data_and_buyer_link_tokens():
@@ -94,4 +111,4 @@ def test_redaction_also_covers_personal_data_and_buyer_link_tokens():
         assert r(f"call {phone} now") == "call [phone] now", phone
     assert r("buyer 27AAPFU0939F1ZV missing") == "buyer [gstin] missing"
     assert r("invoice 12345 amount 100000 on 2027-01-11") == "invoice 12345 amount 100000 on 2027-01-11"            # ordinary numbers and dates are left alone
-    assert r("postgresql://u:hunter2pw@db.example.com/x") == "postgresql://u:[redacted]@db.example.com/x"
+    assert r("postgresql://u:hunter2pw@db.example.com/x") == "postgresql://u:[redacted]@db.example.com/x"  # scan-secrets: allow (made-up value)
