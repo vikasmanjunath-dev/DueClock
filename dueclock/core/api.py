@@ -39,6 +39,7 @@ from . import certificate as _cert, evidence as _ev, rulings as _rulings_mod
 from . import reconcile
 from .bank_import import parse_csv, parse_rows
 from .ingest import ingest_sync, MAX_RECORDS
+from .limits import BoundedDate
 from .channels import CHANNELS, channel_senders_from_env, valid_email
 from .messaging import MessageSender, sender_from_env
 from .rates import RateTable
@@ -496,7 +497,7 @@ def create_core_app(
     app.state.clock_curve = _clock_curve
 
     @app.get("/v1/report")
-    def report(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def report(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """The board report as data: headline numbers, ageing, buyers, year-end position, top overdue invoices and the basis (rule set, rates, rulings)."""
         return _report(store, as_of or today_fn(), "")
 
@@ -569,7 +570,7 @@ def create_core_app(
     app.state.forecast = _forecast
 
     @app.get("/v1/forecast")
-    def forecast(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def forecast(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Expected collections for the next 13 weeks with a 10th-90th percentile range."""
         return _forecast(store, as_of or today_fn())
 
@@ -675,7 +676,7 @@ def create_core_app(
                         headers={**security_headers(), "Content-Disposition": 'attachment; filename="treds-package.zip"'})
 
     @app.get("/v1/predictions")
-    def predictions(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def predictions(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """When each open invoice is likely to be paid, from the buyer's own payment history (see predict.py)."""
         return _predictions(store, as_of or today_fn())
 
@@ -750,7 +751,7 @@ def create_core_app(
         return TV.propose([invoice_view(r, supplier, as_of, rates) for r in store.list_invoices(include_paid=False)], store.tally_exported_paise(), as_of.isoformat())
 
     @app.get("/v1/tally/interest-vouchers/preview")
-    def tally_preview(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def tally_preview(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Dry run: the interest vouchers that WOULD be proposed, nothing recorded and nothing written anywhere."""
         _tally_on()
         rows = _tally_rows(store, as_of or today_fn())
@@ -827,7 +828,7 @@ def create_core_app(
         return {"status": "dismissed"}
 
     @app.get("/v1/analytics")
-    def analytics(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def analytics(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Ageing, DSO, buyer concentration, buyer league table and the year-end (Section 43B(h)) position of every open invoice."""
         return _analytics(store, as_of or today_fn())
 
@@ -957,7 +958,7 @@ def create_core_app(
         return ingest_sync(store, body.model_dump(), today_fn())
 
     @app.get("/v1/invoices")
-    def list_invoices(as_of: Optional[date] = Query(default=None), include_paid: bool = False, limit: Optional[int] = Query(default=None, ge=1, le=1000),
+    def list_invoices(as_of: Optional[BoundedDate] = Query(default=None), include_paid: bool = False, limit: Optional[int] = Query(default=None, ge=1, le=1000),
                       cursor: Optional[str] = Query(default=None, max_length=200), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """All invoices, or ``limit`` of them (oldest first) with ``next_cursor`` to continue (T-122). The answer carries an ETag; send it back as If-None-Match and an unchanged answer is a 304 with no body (T-123)."""
         day = as_of or today_fn()
@@ -978,7 +979,7 @@ def create_core_app(
     app.state.certify = certify
 
     @app.get("/v1/invoices/{invoice_id}/certificate")
-    def invoice_certificate(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def invoice_certificate(invoice_id: str, as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Signed, recomputable calculation certificate for one invoice (see certificate.py)."""
         row = store.get_invoice(invoice_id)
         if row is None:
@@ -1182,7 +1183,7 @@ def create_core_app(
         return Response(_bundle(store, row), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="evidence-bundle.zip"'})
 
     @app.get("/v1/invoices/{invoice_id}")
-    def get_invoice(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def get_invoice(invoice_id: str, as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """One invoice with its clock. The answer carries an ETag; send it back as If-None-Match and an unchanged answer is a 304 with no body (T-123)."""
         row = store.get_invoice(invoice_id)
         if row is None:
@@ -1219,7 +1220,7 @@ def create_core_app(
         return {"ok": not v, "violations": v}
 
     @app.get("/v1/invoices/{invoice_id}/explanation")
-    def invoice_explanation(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def invoice_explanation(invoice_id: str, as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """The clock result in plain sentences, each tied to its rule (F-038)."""
         from .explain import explain
         row = store.get_invoice(invoice_id)
