@@ -128,3 +128,4 @@ Format: date | what | test result | commit
 2026-12-26 | T-180/184/196 spoofed client address, evidence downloads, bad command lines: no bug | committed
 2026-12-26 | Reminder failure drills: late receipt no longer undoes a failure, overlapping passes send a retry once, paused invoices hold retries, a pass that lost its lease stops | committed
 2026-12-26 | Webhook edges and verb sweep: international host names looked up in the form connected to, attempts capped by the pass budget, no verb causes a 5xx | committed
+2026-12-26 | Proved paise conservation, date boundaries and that refusals never echo secrets; T-226 was already covered by the money properties; no bug | committed
