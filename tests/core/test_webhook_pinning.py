@@ -60,3 +60,12 @@ def test_a_name_that_does_not_resolve_keeps_its_reason():
 
     bad, addrs = pinned.check_once("https://h.example.com/", nope, validate_url)
     assert "does not resolve" in bad and addrs == []
+
+
+def test_few_tries_covering_both_address_families():
+    six, four = [f"2606:2800:220:1::{i}" for i in range(1, 9)], ["93.184.216.34", "93.184.216.35"]
+    t, go = send("https://h.example.com/x", six + four, fail=tuple(six + four))
+    with pytest.raises(httpx.ConnectError):
+        go()
+    assert [r.url.host for r in t.seen] == [six[0], four[0], six[1]] and len(t.seen) == pinned.MAX_ADDRESSES
+    assert pinned._order(four) == four and pinned._order([]) == []

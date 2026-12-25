@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import time
 from typing import Any, Dict, List, Optional
 
@@ -25,10 +26,16 @@ class DueClock:
     def __init__(self, base_url: str, api_key: str, http: Optional[httpx.Client] = None, retries_on_429: int = 1):
         self.base = base_url.rstrip("/")
         self.key, self.http, self.retries = api_key, http or httpx.Client(timeout=30.0), retries_on_429
+        self._seen: Dict[str, Any] = {}              # GET answers that carried an ETag: (tag, body), at most CACHED of them
+
+    CACHED = 100
 
     def _req(self, method: str, path: str, **kw: Any) -> Any:
+        slot = path + "?" + str(sorted((kw.get("params") or {}).items())) if method == "GET" else ""
+        known = self._seen.get(slot)
+        sent = {"X-API-Key": self.key, **({"If-None-Match": known[0]} if known else {})}
         for attempt in range(self.retries + 1):
-            r = self.http.request(method, self.base + path, headers={"X-API-Key": self.key}, **kw)
+            r = self.http.request(method, self.base + path, headers=sent, **kw)
             if r.status_code == 429 and attempt < self.retries:
                 time.sleep(min(int(r.headers.get("Retry-After", "1")), 30))
                 continue
@@ -39,8 +46,17 @@ class DueClock:
             except ValueError:
                 detail = r.text[:200]
             raise ApiError(r.status_code, detail)
+        if r.status_code == 304 and known:
+            return json.loads(known[1])                  # parsed again each time: a caller may change what it was given
         ctype = r.headers.get("content-type", "")
-        return r.json() if ctype.startswith("application/json") else r.content
+        if not ctype.startswith("application/json"):
+            return r.content
+        if slot and r.headers.get("etag"):
+            self._seen.pop(slot, None)
+            self._seen[slot] = (r.headers["etag"], r.text)
+            if len(self._seen) > self.CACHED:
+                del self._seen[next(iter(self._seen))]
+        return r.json()
 
     # invoices and calculations
     def invoices(self, include_paid: bool = False, as_of: Optional[str] = None) -> Dict[str, Any]:

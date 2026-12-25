@@ -20,20 +20,31 @@ def check_once(url: str, resolver: Callable[[str], List[str]], validate: Callabl
     return validate(url, remember), list(dict.fromkeys(addrs))
 
 
+MAX_ADDRESSES = 3          # each try may wait a whole connect timeout: a name with dozens of dead addresses must not stall the delivery pass
+
+
+def _order(addrs: List[str]) -> List[str]:
+    """Alternate IPv6 and IPv4 (resolver order kept within each), so the few tries cover both families."""
+    six, four = [a for a in addrs if ":" in a], [a for a in addrs if ":" not in a]
+    first, second = (six, four) if addrs and ":" in addrs[0] else (four, six)
+    mixed = [a for pair in zip(first, second) for a in pair]
+    return (mixed + first[len(second):] + second[len(first):])[:MAX_ADDRESSES]
+
+
 class PinnedTransport(httpx.HTTPTransport):
     """Connects to ``request.extensions["pin"]`` (the validated addresses) instead of looking the name up again. The next address is tried only when the
     connection itself fails: after that the receiver may already have the event. No connection is kept: one opened to a shared address under one name
     must never carry another name's request."""
 
     def __init__(self) -> None:
-        super().__init__(limits=httpx.Limits(max_keepalive_connections=0), trust_env=False)
+        super().__init__(limits=httpx.Limits(max_keepalive_connections=0))     # an explicit transport never reads proxy variables
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         addrs = request.extensions.get("pin") or []
         if not addrs:
             raise httpx.ConnectError("no validated address", request=request)
         url, last = request.url, None
-        for addr in addrs:
+        for addr in _order(addrs):
             pinned = httpx.Request(request.method, url.copy_with(host=addr.split("%")[0]), headers=request.headers, content=request.content,
                                    extensions={**request.extensions, "sni_hostname": url.raw_host.decode("ascii")})
             try:
