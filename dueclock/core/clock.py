@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from datetime import date, timedelta
 from enum import Enum
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .rates import RateTable
 from . import rulings as _rulings
@@ -89,7 +89,7 @@ class ClockResult:
     adjustments_used: int = 0
     settled_interest: float = 0.0
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
         for k in ("base_date", "due_date"):
             d[k] = d[k].isoformat()
@@ -226,7 +226,7 @@ def evaluate(
     overdue = max(0, (as_of - due).days) if outstanding > 0 else 0
     is_overdue = overdue > 0
 
-    def _simulate(until: date):
+    def _simulate(until: date) -> Dict[str, float]:
         alloc = rl.payment_allocation if rl.payment_allocation != _rulings.UNDECIDED else "principal_first"
         cn = rl.credit_note_timing if rl.credit_note_timing != _rulings.UNDECIDED else "from_date"
         after_due = [a for a in invoice.adjustments if a.on > due]
