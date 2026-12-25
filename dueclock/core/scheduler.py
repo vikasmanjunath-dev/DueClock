@@ -190,8 +190,8 @@ class ReminderScheduler:
         if hasattr(self.control, "release_lease"):
             try:
                 self.control.release_lease("scheduler", self.holder)       # let another server take over at once
-            except Exception:                                              # noqa: BLE001
-                pass
+            except Exception as e:                                         # noqa: BLE001 - the lease then expires by itself
+                log.warning("could not release the scheduler lease: %s", type(e).__name__)
         if self._thread:
             self._thread.join(timeout=5)
 

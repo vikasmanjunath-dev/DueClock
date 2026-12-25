@@ -76,6 +76,8 @@ from .reminder_routes import mount_reminder_routes  # noqa: E402
 from .bank_routes import mount_bank_routes  # noqa: E402
 
 
+SLOW_REQUEST_S = 1.0
+
 def create_core_app(
     data_dir: Optional[str] = None,
     control_db_url: Optional[str] = None,
@@ -136,7 +138,12 @@ def create_core_app(
     async def baseline_headers(request: Request, call_next):
         """Defaults for every response (API JSON and CSV downloads included): no content sniffing, no referrer, no device permissions, and HSTS once the site is served over https.
         Pages set stricter values of their own (CSP, frame denial); those are never overridden."""
+        started = time.monotonic()
         resp = await call_next(request)
+        took = time.monotonic() - started
+        if took > SLOW_REQUEST_S:
+            route = getattr(request.scope.get("route"), "path", "-")          # the pattern, never the address: it can carry a buyer's link token
+            logging.getLogger("dueclock.slow").warning("slow request %s %s %.1fs", request.method, route, took)
         h = resp.headers
         if request.url.path.startswith(("/v1/", "/app", "/p/")):
             h.setdefault("Cache-Control", "no-store")                         # receivables and buyer details are never kept by a browser or proxy (B-045); static assets set their own
