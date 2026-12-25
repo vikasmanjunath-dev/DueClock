@@ -167,6 +167,8 @@ class ReminderEngine:
             if row is None or row["status"] in ("PAID", "DISPUTED") and step_key(ev["step"]) not in ("S6", "S7"):
                 c.store.update_event(ev["id"], status="failed", error="invoice no longer open")
                 continue
+            if row["paused"] or not c.store.claim_retry(ev["id"]):
+                continue
             self._send_existing(c, ev, row, seller)
             if c.out.status != "ok":
                 return
@@ -174,6 +176,8 @@ class ReminderEngine:
             row = c.store.get_invoice(ev["invoice_id"])
             if row is None or row["status"] in ("PAID", "DISPUTED"):
                 c.store.update_event(ev["id"], detail=json.dumps({**self._detail(ev), "fallback": "closed"}))
+                continue
+            if row["paused"] or not c.store.claim_fallback(ev["id"], ev["detail"]):
                 continue
             self._after_failed_delivery(c, ev, row, seller)
             if c.out.status != "ok":

@@ -179,7 +179,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
                     ev = store.event_by_provider_id(mid)
                     if ev is None:
                         continue
-                    if status in rank and rank[status] > rank.get(ev["status"], 0):
+                    if status in rank and ev["status"] != "failed" and rank[status] > rank.get(ev["status"], 0):     # a late receipt never undoes a failure
                         try:
                             ts = datetime.fromtimestamp(int(st.get("timestamp")), tz=timezone.utc).isoformat(timespec="seconds")
                         except (TypeError, ValueError, OSError):

@@ -1643,6 +1643,14 @@ class TenantStore:
     def due_retries(self, now_iso_: str) -> List[Dict[str, Any]]:
         return self.db.query("SELECT * FROM reminder_events WHERE tenant_id = ? AND status = 'retry' AND next_attempt_at <= ? ORDER BY created_at", (self.tid, now_iso_))
 
+    def claim_retry(self, event_id: str) -> bool:
+        """Take a due retry before sending it: of two overlapping passes only one gets True."""
+        return bool(self.db.execute("UPDATE reminder_events SET status = 'sending' WHERE id = ? AND tenant_id = ? AND status = 'retry'", (event_id, self.tid)))
+
+    def claim_fallback(self, event_id: str, detail: str) -> bool:
+        return bool(self.db.execute("UPDATE reminder_events SET detail = ? WHERE id = ? AND tenant_id = ? AND detail = ?",
+                                    (detail.replace('"pending"', '"claimed"'), event_id, self.tid, detail)))
+
     def read_history(self, buyer_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """Sent WhatsApp reminders with when they were read (None if not read): the optimiser's raw material."""
         sql = ("SELECT e.sent_at, e.read_at, e.delivered_at, i.buyer_id FROM reminder_events e JOIN invoices i ON i.id = e.invoice_id "
