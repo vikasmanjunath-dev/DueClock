@@ -176,19 +176,19 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-170 | M3 | Owner forms: every numeric field survives inf, nan, 1e400, 10k digits | test | P1 | 2 | ✅ | — | sweep over all POST forms: no 500 | KR4.3 |
 | T-171 | M3 | Owner and API date fields survive year 0, 9999, 31 Feb, huge strings | test | P1 | 2 | ✅ | — | sweep: no 500 | KR4.3 |
 | T-172 | M3 | API query parameters fuzz (limit, cursor, days, as_of) on every GET | test | P1 | 2 | ✅ | — | no 500 | KR4.3 |
-| T-173 | M3 | Cursor tampering on /v1/invoices and /v1/credits | test | P2 | 1 | ⬜ | — | 422 only | KR4.3 |
+| T-173 | M3 | Cursor tampering on /v1/invoices and /v1/credits | test | P2 | 1 | ✅ | — | 422 only | KR4.3 |
 | T-174 | M3 | Unicode: RTL marks, emoji, NUL in names and notes on every write route | test | P2 | 2 | ⬜ | — | no 500, pages escape | KR4.3 |
 | T-175 | M3 | HTML escaping sweep: hostile buyer and invoice names on every owner and buyer page | test | P1 | 2 | ✅ | — | no raw tag in any response | R-005 |
 | T-176 | M3 | WhatsApp webhook: replayed, reordered and unsigned deliveries | test | P2 | 2 | ⬜ | — | no double state change | KR3.3 |
 | T-177 | M3 | Idempotency-Key replay across key rotation and tenants | test | P2 | 2 | ⬜ | — | no cross-tenant replay | KR4.3 |
-| T-178 | M3 | Rate limit is per key, not shared across tenants behind one address | test | P2 | 2 | ⬜ | — | two-tenant test | KR4.3 |
-| T-179 | M3 | Public link rate limit cannot be bypassed with spoofed X-Forwarded-For when proxy untrusted | test | P2 | 2 | ⬜ | — | test | R-005 |
+| T-178 | M3 | Rate limit is per key, not shared across tenants behind one address | test | P2 | 2 | ✅ | — | two-tenant test | KR4.3 |
+| T-179 | M3 | Public link rate limit cannot be bypassed with spoofed X-Forwarded-For when proxy untrusted | test | P2 | 2 | ✅ | — | test | R-005 |
 | T-180 | M3 | Revoked and expired links: statement, csv, recon, dispute file routes all refuse | test | P1 | 2 | ⬜ | — | matrix test | R-006 |
-| T-181 | M3 | Erasure removes buyer data from webhook outbox and snapshots | test | P2 | 2 | ⬜ | — | test | R-006 |
+| T-181 | M3 | Erasure removes buyer data from webhook outbox and snapshots | test | P2 | 2 | ✅ | — | test | R-006 |
 | T-182 | M3 | Export zip contains no secrets (keys, webhook secrets, password hashes) | test | P2 | 1 | ⬜ | — | test | R-005 |
-| T-183 | M3 | Evidence download content types cannot run script (nosniff, attachment) | test | P2 | 2 | ⬜ | — | test | R-005 |
+| T-183 | M3 | Evidence download content types cannot run script (nosniff, attachment) | test | P2 | 2 | ✅ | — | test | R-005 |
 | T-184 | M3 | PDF and CSV upload bombs are bounded in time and memory | test | P2 | 2 | ⬜ | — | test with budget | R-005 |
-| T-185 | M3 | Webhook secret never appears in API reads, logs or export | test | P1 | 2 | ⬜ | — | test | R-005 |
+| T-185 | M3 | Webhook secret never appears in API reads, logs or export | test | P1 | 2 | ✅ | — | test | R-005 |
 | T-186 | M3 | Webhook pinning behind HTTP_PROXY with https URL still pins | feat | P2 | 2 | ⬜ | — | test | R-005 |
 | T-187 | M3 | IDN webhook host delivers with punycode SNI | test | P2 | 1 | ⬜ | — | test | R-003 |
 | T-188 | M3 | Webhook delivery honours remaining pass budget per attempt | test | P3 | 1 | ⬜ | — | test with fake clock | KR3.3 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 119/211 | 56% | 201 h open |
+| M3 | 125/211 | 59% | 190 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
