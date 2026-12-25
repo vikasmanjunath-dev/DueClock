@@ -4627,6 +4627,7 @@
   },
   "/v1/credits": {
    "get": {
+    "description": "Newest first. Up to ``limit`` rows (default 200; it used to stop silently at 200); follow ``next_cursor`` for the rest.",
     "operationId": "list_credits_v1_credits_get",
     "parameters": [
      {
@@ -4643,6 +4644,35 @@
         }
        ],
        "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 1000,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
       }
      },
      {
@@ -5731,6 +5761,7 @@
   },
   "/v1/invoices": {
    "get": {
+    "description": "All invoices, or ``limit`` of them (oldest first) with ``next_cursor`` to continue (T-122).",
     "operationId": "list_invoices_v1_invoices_get",
     "parameters": [
      {
@@ -5758,6 +5789,41 @@
        "default": false,
        "title": "Include Paid",
        "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 1000,
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Limit"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
       }
      },
      {

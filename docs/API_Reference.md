@@ -63,7 +63,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `DELETE` | `/v1/buyers/{buyer_id}/opt-in` | Opt Out | - | - |
 | `GET` | `/v1/buyers/{buyer_id}/terms` | List Terms | - | - |
 | `POST` | `/v1/buyers/{buyer_id}/terms` | Propose payment terms (1 to 45 days). The buyer accepts on their invoice link; acceptance becomes the written agreement from that day. | - | `days`, `note` |
-| `GET` | `/v1/invoices` | List Invoices | - | `as_of`, `include_paid` |
+| `GET` | `/v1/invoices` | All invoices, or ``limit`` of them (oldest first) with ``next_cursor`` to continue (T-122). | - | `as_of`, `include_paid`, `limit`, `cursor` |
 | `GET` | `/v1/invoices/{invoice_id}` | Get Invoice | - | `as_of` |
 | `PUT` | `/v1/invoices/{invoice_id}/dispute` | Resolve Dispute | `resolved`, `outcome`, `note` | - |
 | `GET` | `/v1/invoices/{invoice_id}/events` | Events | - | - |
@@ -118,7 +118,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/app/credits/{credit_id}/ignore` | Act Ignore | - | - |
 | `POST` | `/app/credits/{credit_id}/manual` | Act Manual | - | - |
 | `GET` | `/app/payments` | Payments | - | - |
-| `GET` | `/v1/credits` | List Credits | - | `status` |
+| `GET` | `/v1/credits` | Newest first. Up to ``limit`` rows (default 200; it used to stop silently at 200); follow ``next_cursor`` for the rest. | - | `status`, `limit`, `cursor` |
 | `POST` | `/v1/credits/import` | Import Credits | `format`, `text`, `content_base64`, `rows` | - |
 | `GET` | `/v1/credits/{credit_id}` | Get Credit | - | - |
 | `POST` | `/v1/credits/{credit_id}/ignore` | Ignore | - | - |

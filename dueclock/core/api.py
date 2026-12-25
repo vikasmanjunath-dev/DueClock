@@ -948,11 +948,18 @@ def create_core_app(
         return ingest_sync(store, body.model_dump(), today_fn())
 
     @app.get("/v1/invoices")
-    def list_invoices(as_of: Optional[date] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def list_invoices(as_of: Optional[date] = Query(default=None), include_paid: bool = False, limit: Optional[int] = Query(default=None, ge=1, le=1000),
+                      cursor: Optional[str] = Query(default=None, max_length=200), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+        """All invoices, or ``limit`` of them (oldest first) with ``next_cursor`` to continue (T-122)."""
         day = as_of or today_fn()
         sup = store.get_supplier()
-        items = [invoice_view(r, sup, day, rates) for r in store.list_invoices(include_paid)]
-        return {"as_of": day.isoformat(), "count": len(items), "invoices": items}
+        from . import paging
+        rows, nxt = paging.page(store.list_invoices(include_paid), lambda r: (str(r["invoice_date"]), str(r["invoice_number"])), limit, cursor)
+        items = [invoice_view(r, sup, day, rates) for r in rows]
+        out = {"as_of": day.isoformat(), "count": len(items), "invoices": items}
+        if limit is not None or cursor:
+            out["next_cursor"] = nxt
+        return out
 
     cert_secret = token_secret or load_secret(data_dir)
 
