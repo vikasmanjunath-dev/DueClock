@@ -115,12 +115,12 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-176 | M3 | JS SDK smoke test under node in CI | test | P3 | 3 | ⬜ | — | `node --test` calls 3 routes on a mock | D-012 |
 | T-177 | M3 | `openapi.json` routes all appear in `docs/API_Reference.md` | test | P2 | 2 | ✅ | — | drift test | KR4.2 |
 | T-178 | M3 | Every env var read in code is in `docs/CLI_and_Config.md` | test | P2 | 2 | ✅ | — | AST test | KR4.2 |
-| T-179 | M3 | Every audit action name is listed in the runbook | test | P2 | 2 | ⬜ | — | AST test | G4 |
-| T-180 | M3 | Audit chain verifies after the whole suite's main flow | test | P1 | 2 | ⬜ | — | flow test ends with `/v1/audit/verify` ok | G4 |
-| T-181 | M3 | Migrations open an older database fixture | test | P2 | 2 | ⬜ | — | fixture DB from tag opens, verify passes | KR3.2 |
+| T-179 | M3 | Every audit action name is listed in the runbook | test | P2 | 2 | ✅ | — | AST test | G4 |
+| T-180 | M3 | Audit chain verifies after the whole suite's main flow | test | P1 | 2 | ✅ | — | flow test ends with `/v1/audit/verify` ok | G4 |
+| T-181 | M3 | Migrations open an older database fixture | test | P2 | 2 | ✅ | — | fixture DB from tag opens, verify passes | KR3.2 |
 | T-182 | M3 | Backup round trip includes every table | test | P1 | 3 | ✅ | — | test enumerates tables from the schema | KR3.2,R-003 |
 | T-183 | M3 | Erasure sweep covers tables added since T-027 | test | P1 | 3 | ⬜ | — | test fails if a new buyer column is not classified | D-007 |
-| T-184 | M3 | Full export covers every buyer-facing table or names why not | test | P2 | 3 | ⬜ | — | test over schema | D-007 |
+| T-184 | M3 | Full export covers every buyer-facing table or names why not | test | P2 | 3 | ✅ | — | test over schema | D-007 |
 | T-185 | M3 | `scripts/scan_secrets.py --history` scans git history | feat | P2 | 3 | ✅ | — | planted secret in a temp repo is found | KR4.3 |
 | T-186 | M3 | CI job proves the secret scanner can fail | ci | P1 | 1 | ✅ | — | planted case in a temp dir exits 1 | KR4.3 |
 | T-187 | M3 | CI runs `scripts/check_os_files.py` self-test with a planted error | ci | P2 | 2 | ✅ | — | exit 1 observed | KR4.2 |
@@ -211,7 +211,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 104/181 | 57% | 207 h open |
+| M3 | 108/181 | 60% | 198 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |

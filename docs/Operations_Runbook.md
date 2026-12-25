@@ -87,3 +87,23 @@ Do these in order; nothing is deleted at any step.
 2. **Take a backup** of their data: `python3 -m dueclock.core.cli backup-create --data-dir ./data` (or `pg-backup-create` on PostgreSQL), then `backup-verify` on the file. Keep it for the retention period you agreed with them.
 3. **Deactivate**: `python3 -m dueclock.core.cli deactivate-tenant TENANT_ID`. Their API key stops working at once; reminders stop; their data is kept.
 4. **Erasure later** (only on a written request, or after the limitation period): follow the privacy-request flow in the owner guide; export first, because erasure cannot be undone.
+
+## Audit actions
+
+What each name in the audit log (`/v1/audit/export`) means. A test fails when the code records an action that is not listed here.
+
+| Area | Actions |
+|---|---|
+| Money entries | `adjustment.add`, `adjustment.delete` (credit note, tax deducted, advance or payment on an invoice); `supplier.set` (the business's own details) |
+| Bank matching | `credits.import`, `credits.import_pdf`, `credit.ignore`, `match.confirm`, `match.manual`, `match.reject`, `match.unconfirm` |
+| Tally write-back | `tally.batch`, `tally.reverse`; `ewaybill.checked` |
+| Buyers | `contacts.import`, `buyer.contact`, `buyer.opt_in`, `buyer.opt_out`, `buyer.agreement` |
+| Reminders | `reminders.pause`, `reminders.resume`, `invoice.pause`, `invoice.resume`, `approval.approve`, `anomaly.dismiss` |
+| Buyer page and notices | `link.create`, `link.revoke`, `notice.render`, `notice.export`, `dispute.resolve`, `evidence.add`, `evidence.delete`, `document.` + status of a read document, `document.read` |
+| Payment terms | `terms.offer`, `terms.code_sent`, `terms.accept`, `terms.withdraw`; `treds.package` |
+| Exports and webhooks | `collections.export`, `data.export`, `webhook.create`, `webhook.delete` |
+| Privacy | `privacy.request.` + kind, `privacy.code_sent`, `privacy.verified`, `privacy.erase`, `privacy.register_export`, `privacy.retention` |
+| Users and advisers | `user.create`, `user.update`, `user.digest`, `adviser.grant`, `adviser.revoke`, `adviser.open`, `adviser.bulk`, `adviser.export` |
+| Assistant and chat bot | `assistant.reply`, `bot.pair_code`, `bot.paired`, `bot.unpair` |
+| Settings and summaries | `settings.approval_firm_steps`, `settings.benchmark_share`, `settings.digest`, `settings.grievance`, `settings.industry_pack`, `settings.optimise_send_time`, `settings.reminders_paused`, `settings.weekly`, `digest.sent`, `digest.sent_person`, `weekly.sent` |
+| Operator | `flag.set`, `incident.contain`, `vault.rekey` |

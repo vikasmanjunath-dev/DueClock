@@ -53,7 +53,7 @@ def build_zip(store, include_contacts: bool, generated_on: str) -> bytes:
     files = tables(store, include_contacts)
     readme = (f"DueClock data export, {generated_on}.\r\n\r\nOne spreadsheet per kind of record; amounts are in rupees. "
               f"{'Buyer phone numbers and emails are included.' if include_contacts else 'Buyer phone numbers and emails are NOT included (owner only).'}\r\n"
-              "Files: " + ", ".join(FILES) + "\r\nThe audit log keeps its chain hashes so an auditor can check it was not edited.\r\n")
+              "Files: " + ", ".join(FILES) + "\r\nNot in this zip: proof files (download each invoice's evidence bundle), reminder history, proposed and accepted payment terms, and settings.\r\nThe audit log keeps its chain hashes so an auditor can check it was not edited.\r\n")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("README.txt", readme)
