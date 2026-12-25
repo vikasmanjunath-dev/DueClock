@@ -163,14 +163,14 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-157 | M3 | Sync budget on PostgreSQL | test | P2 | 2 | ⬜ | — | PASS on PG 16 | R-011 |
 | T-158 | M3 | Page timings at 20,000 invoices; fix the worst | test | P2 | 3 | ⬜ | — | perf_check 20000 worst <=10 s | G5 |
 | T-159 | M3 | Response size cap: /v1/invoices without limit at 20,000 rows | test | P2 | 2 | ⬜ | — | documented default or cap test | R-011 |
-| T-160 | M3 | Property test: paise conservation across adjustment, settlement, matching | test | P2 | 2 | ⬜ | — | 200 cases green | KR1.2 |
-| T-161 | M3 | Leap day, year end and IST midnight around due dates | test | P2 | 2 | ⬜ | — | boundary tests green | KR1.2 |
+| T-160 | M3 | Property test: paise conservation across adjustment, settlement, matching | test | P2 | 2 | ✅ | — | 200 cases green | KR1.2 |
+| T-161 | M3 | Leap day, year end and IST midnight around due dates | test | P2 | 2 | ✅ | — | boundary tests green | KR1.2 |
 | T-162 | M3 | Restore a backup made by the previous commit (schema self-heal) | test | P2 | 2 | ⬜ | — | upgrade test green | KR3.2 |
 | T-163 | M3 | Webhook SSRF: IPv6-mapped, redirects, DNS rebinding | test | P2 | 2 | ✅ | — | hostile URL table refused | R-005 |
 | T-164 | M3 | CSV formula neutralisation on every CSV export | test | P2 | 2 | ⬜ | — | route-walk test | KR4.3 |
 | T-165 | M3 | No personal data in any metric label | test | P3 | 1 | ✅ | — | render after rich flow has none | R-006 |
 | T-166 | M3 | Preflight and docs name every env var default identically | test | P3 | 2 | ⬜ | — | drift test | KR4.2 |
-| T-167 | M3 | Secrets never in error pages or 422 bodies on owner forms | test | P3 | 2 | ⬜ | — | sweep test | KR4.3 |
+| T-167 | M3 | Secrets never in error pages or 422 bodies on owner forms | test | P3 | 2 | ✅ | — | sweep test | KR4.3 |
 | T-168 | M3 | Remove unused imports and dead code (vulture/pyflakes) once peer edits land | chore | P3 | 1 | ⬜ | — | pyflakes clean | R-012 |
 | T-169 | M3 | Add pyflakes gate to CI | ci | P3 | 1 | ⬜ | — | seen failing on planted case | R-009 |
 | T-170 | M3 | Owner forms: every numeric field survives inf, nan, 1e400, 10k digits | test | P1 | 2 | ✅ | — | sweep over all POST forms: no 500 | KR4.3 |
@@ -229,7 +229,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-223 | M3 | Server starts with a read-only docs or static path | test | P3 | 2 | ✅ | — | test | KR3.1 |
 | T-224 | M3 | Time zones: suite subset passes under UTC-12 and UTC+14 | test | P2 | 1 | ✅ | — | run logged | KR1.2 |
 | T-225 | M3 | Interest is monotonic in days overdue (property) | test | P2 | 2 | ✅ | — | 200 cases | KR1.2 |
-| T-226 | M3 | Settlement never returns negative amounts (property) | test | P2 | 2 | ⬜ | — | 200 cases | KR1.2 |
+| T-226 | M3 | Settlement never returns negative amounts (property) | test | P2 | 2 | ✅ | — | 200 cases | KR1.2 |
 | T-227 | M3 | Bank CSV dialects: BOM, semicolons, quoted newlines, blank headers | test | P2 | 2 | ✅ | — | parse table test | R-003 |
 | T-228 | M3 | Tally sync with duplicate GUIDs inside one batch | test | P2 | 2 | ✅ | — | defined outcome test | R-002 |
 | T-229 | M3 | Delete merged test duplicates between audit and sweep files | chore | P3 | 1 | ⬜ | — | suite count explained | R-009 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 149/211 | 71% | 146 h open |
+| M3 | 153/211 | 73% | 138 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
