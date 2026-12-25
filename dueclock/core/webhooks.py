@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 import httpx
 
 from . import pinned
+from .metrics import REGISTRY
 EVENTS = ("invoice.created", "invoice.updated", "invoice.paid", "payment.matched", "reminder.sent", "reminder.failed", "buyer.promise", "buyer.dispute", "buyer.received",
           "buyer.reconciliation", "anomaly.detected", "webhook.test")
 BACKOFF_MIN = (1, 5, 30, 120, 360, 1440, 1440)
@@ -99,6 +100,7 @@ def _deliver(store, now: datetime, client: httpx.Client, resolver: Callable[[str
         bad, addrs = pinned.check_once(ep["url"], resolver, validate_url)
         if bad:
             err = bad
+            REGISTRY.inc("dueclock_webhook_blocked_total")
         else:
             try:
                 left = max(1.0, min(10.0, budget_s - (clock() - t0)))        # one attempt never outlasts what is left of the pass

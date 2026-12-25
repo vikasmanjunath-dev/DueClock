@@ -182,6 +182,7 @@ def create_core_app(
             recent = [t for t in public_posts.get(ip, []) if t > now - PUBLIC_WINDOW_S]
             if len(recent) >= PUBLIC_POSTS_PER_WINDOW:
                 public_posts[ip] = recent
+                METRICS.inc("dueclock_refused_requests_total", {"reason": "public_rate"})
                 return JSONResponse({"detail": "too many requests, try again later"}, status_code=429, headers={"Retry-After": str(int(PUBLIC_WINDOW_S - (now - recent[0])) + 1)})
             public_posts[ip] = recent + [now]
             if len(public_posts) > 10000:                                  # bounded memory: forget addresses that have been quiet for a whole window
@@ -270,6 +271,7 @@ def create_core_app(
                     if cl is None and request.headers.get("transfer-encoding") and not request.url.path.startswith("/v1/webhooks/"):          # providers' callbacks may be streamed: size is still capped when declared
                         return JSONResponse({"detail": "a declared Content-Length is required"}, status_code=411)
                     if cl is not None and (not cl.isdigit() or int(cl) > limit):
+                        METRICS.inc("dueclock_refused_requests_total", {"reason": "body_size"})
                         return JSONResponse({"detail": "request body too large"}, status_code=413)
         return await call_next(request)
 
@@ -284,6 +286,7 @@ def create_core_app(
             tokens = min(float(rate_per_min), tokens + (now - last) * rate_per_min / 60.0)
             if tokens < 1.0:
                 wait = max(1, int((1.0 - tokens) * 60.0 / rate_per_min) + 1)
+                METRICS.inc("dueclock_refused_requests_total", {"reason": "rate_limit"})
                 return JSONResponse({"detail": "rate limit exceeded"}, status_code=429, headers={"Retry-After": str(wait), "X-RateLimit-Limit": str(rate_per_min), "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(wait)})
             buckets[hashlib.sha256(key.encode()).hexdigest()] = [tokens - 1.0, now]
             left = tokens - 1.0
@@ -431,7 +434,8 @@ def create_core_app(
             control.db.one("SELECT 1 AS x")
         except Exception:                                    # noqa: BLE001
             return JSONResponse({"status": "unavailable"}, status_code=503)
-        return {"status": "ready", "build": os.environ.get("DUECLOCK_BUILD_ID") or os.environ.get("SOURCE_VERSION") or os.environ.get("VERCEL_GIT_COMMIT_SHA") or "dev"}
+        last = METRICS.gauge("dueclock_scheduler_last_run_timestamp")
+        return {"status": "ready", "scheduler_last_run_age_s": None if last is None else max(0, int(time.time() - last)), "build": os.environ.get("DUECLOCK_BUILD_ID") or os.environ.get("SOURCE_VERSION") or os.environ.get("VERCEL_GIT_COMMIT_SHA") or "dev"}
 
     @app.put("/v1/supplier")
     def put_supplier(body: SupplierIn, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:

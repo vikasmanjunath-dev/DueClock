@@ -47,3 +47,8 @@ groups:
         for: 5m
         labels: {severity: ticket}
         annotations: {summary: "Many amounts are being refused"}
+      - alert: FailedSigninSpike
+        expr: sum(increase(dueclock_failed_signins_total[1h])) > 20
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "Many sign-ins are failing"}

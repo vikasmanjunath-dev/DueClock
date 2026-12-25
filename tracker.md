@@ -213,10 +213,10 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-207 | M3 | One helper for the amount parsing used by bank import and owner forms | refactor | P3 | 3 | ⬜ | — | tests green | R-012 |
 | T-208 | M3 | Split api.py health, metrics and ops routes into a module | refactor | P3 | 4 | ⬜ | — | openapi unchanged | R-012 |
 | T-209 | M3 | Split api.py evidence and certificate routes into a module | refactor | P3 | 4 | ⬜ | — | openapi unchanged | R-012 |
-| T-210 | M3 | /v1/ready reports scheduler last-run age | feat | P3 | 2 | ⬜ | — | test | KR3.1 |
-| T-211 | M3 | Counter for webhook deliveries refused by address check | feat | P3 | 2 | ⬜ | — | metric test | KR3.1 |
-| T-212 | M3 | Counter for 429 and 413 refusals by route | feat | P3 | 2 | ⬜ | — | metric test | KR3.1 |
-| T-213 | M3 | Alert for repeated failed sign-ins | feat | P3 | 1 | ⬜ | — | evaluate test and runbook | R-005 |
+| T-210 | M3 | /v1/ready reports scheduler last-run age | feat | P3 | 2 | ✅ | — | test | KR3.1 |
+| T-211 | M3 | Counter for webhook deliveries refused by address check | feat | P3 | 2 | ✅ | — | metric test | KR3.1 |
+| T-212 | M3 | Counter for 429 and 413 refusals by route | feat | P3 | 2 | ✅ | — | metric test | KR3.1 |
+| T-213 | M3 | Alert for repeated failed sign-ins | feat | P3 | 1 | ✅ | — | evaluate test and runbook | R-005 |
 | T-214 | M3 | Security notes: pinning, no connection reuse, proxy behaviour | docs | P2 | 1 | ⬜ | — | doc names each | KR4.2 |
 | T-215 | M3 | Runbook: what to do when a webhook endpoint is auto-disabled | docs | P2 | 1 | ⬜ | — | section exists | KR3.1 |
 | T-216 | M3 | Connector guide: ETag reuse with the SDKs | docs | P3 | 1 | ⬜ | — | example runs | KR4.2 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 153/211 | 73% | 138 h open |
+| M3 | 157/211 | 74% | 131 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |

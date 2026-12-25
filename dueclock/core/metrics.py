@@ -23,6 +23,9 @@ HELP = {
     "dueclock_exports_total": ("counter", "File downloads (CSV, zip, PDF) by route template."),
     "dueclock_sessions_expired_total": ("counter", "Requests that arrived with an expired or idle owner session."),
     "dueclock_refused_amounts_total": ("counter", "Amounts refused as impossible or unreadable, by source (sync, api, bank, owner)."),
+    "dueclock_refused_requests_total": ("counter", "Requests refused before reaching a route, by reason (public_rate, body_size, rate_limit)."),
+    "dueclock_failed_signins_total": ("counter", "Owner sign-ins with an access key that was not recognised."),
+    "dueclock_webhook_blocked_total": ("counter", "Webhook deliveries refused by the address check."),
 }
 Key = Tuple[str, Tuple[Tuple[str, str], ...]]
 
@@ -41,7 +44,7 @@ class Registry:
             self.counters: Dict[Key, float] = {}
             self.gauges: Dict[Key, float] = {}
             self.hist: Dict[Key, List[float]] = {}          # cumulative bucket counts per bound, then [-2]=sum, [-1]=count
-            self.marks: List[Tuple[float, float]] = []      # (time, refused-amount total) at each evaluation, for the one-hour window
+            self.marks: Dict[str, List[Tuple[float, float]]] = {}     # per counter: (time, total) at each evaluation, for the one-hour windows
             self.started = time.time()                      # before this plus an hour, every count is within the window
 
     def inc(self, name: str, labels: Optional[Dict[str, str]] = None, v: float = 1.0) -> None:
@@ -184,7 +187,7 @@ def aggregate(own: "Registry", folder: str, role: str, pid: int, now: Optional[f
 REGISTRY = Registry()
 
 # ---- SLOs: what "healthy" means, in one place (alert_rules_yaml renders the same numbers for Prometheus)
-SLO = {"availability_min_requests": 20, "max_5xx_ratio": 0.01, "p95_seconds": 1.0, "scheduler_stale_factor": 3.0, "max_reminder_error_ratio": 0.2, "backup_stale_factor": 2.0, "max_webhook_backlog": 50, "max_failed_reminders_24h": 25, "max_refused_amounts": 50}
+SLO = {"availability_min_requests": 20, "max_5xx_ratio": 0.01, "p95_seconds": 1.0, "scheduler_stale_factor": 3.0, "max_reminder_error_ratio": 0.2, "backup_stale_factor": 2.0, "max_webhook_backlog": 50, "max_failed_reminders_24h": 25, "max_refused_amounts": 50, "max_failed_signins": 20}
 
 
 def evaluate(reg: Registry, now: float) -> List[Dict[str, str]]:
@@ -214,13 +217,15 @@ def evaluate(reg: Registry, now: float) -> List[Dict[str, str]]:
         alerts.append({"name": "ReminderSendsFailing", "severity": "page", "detail": f"more than {SLO['max_failed_reminders_24h']} reminders failed to send in 24 hours (provider or credentials?)"})
     if _last_hour(reg.counter_sum("dueclock_refused_amounts_total"), now) > SLO["max_refused_amounts"]:
         alerts.append({"name": "RefusedAmountSpike", "severity": "ticket", "detail": f"more than {SLO['max_refused_amounts']} amounts were refused within an hour (a broken export, a wrong column, or probing)"})
+    if _last_hour(reg.counter_sum("dueclock_failed_signins_total"), now, "signins") > SLO["max_failed_signins"]:
+        alerts.append({"name": "FailedSigninSpike", "severity": "ticket", "detail": f"more than {SLO['max_failed_signins']} sign-ins failed within an hour (someone guessing access keys?)"})
     return alerts
 
 
-def _last_hour(total: float, now: float) -> float:
+def _last_hour(total: float, now: float, name: str = "amounts") -> float:
     """Growth of a counter over the past hour, measured between evaluations (scrapes). A process younger than an hour counts from zero."""
     with REGISTRY._lock:                                   # two scrapes at once must not both drop the oldest mark
-        marks = REGISTRY.marks
+        marks = REGISTRY.marks.setdefault(name, [])
         marks.append((now, total))
         while len(marks) > 1 and marks[1][0] <= now - 3600:
             marks.pop(0)
@@ -280,4 +285,9 @@ groups:
         for: 5m
         labels: {{severity: ticket}}
         annotations: {{summary: "Many amounts are being refused"}}
+      - alert: FailedSigninSpike
+        expr: sum(increase(dueclock_failed_signins_total[1h])) > {SLO['max_failed_signins']}
+        for: 5m
+        labels: {{severity: ticket}}
+        annotations: {{summary: "Many sign-ins are failing"}}
 """
