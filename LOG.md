@@ -88,3 +88,4 @@ Format: date | what | test result | commit
 2026-12-25 | Owner_Guide.md: new section 'Your data, and staying signed in' (export zip, 2 h idle sign-out, amount cap) | committed
 2026-12-25 | Audit: tests/core/test_tally_parse_hostile.py: entity-expansion bomb refused by expat 2.5 (amplification limit), external entities undefined (no file read, no fetch), 5000-deep nesting survives; version guard test (expat >= 2.4). No bug found | committed
 2026-12-25 | Audit: evidence filenames (quotes, CRLF, traversal, unicode, NUL, 400 chars, bidi): download header always safe; found B-037 (names over 100 chars lost their extension and were refused), fixed in evidence.clean_filename; 16 related tests passed | committed
+2026-12-25 | Task list: 65 new tasks T-076..T-140 (input/PG audits, security sweeps, resilience, ops/docs, observability, i18n/a11y, hygiene) added to tracker.md; gate OK (140 tasks) | committed

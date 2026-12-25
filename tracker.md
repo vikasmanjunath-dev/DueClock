@@ -79,6 +79,71 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-075 | M3 | U33: mark the failing field (`aria-invalid`) on owner form errors (split from T-072) | fix | P2 | 3 | ⬜ | T-072 | `pytest tests/core/test_owner_ui.py` asserts `aria-invalid` on the rejected field | KR4.3,M3 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
+| T-076 | M3 | Fuzz every `/v1` POST/PUT JSON string field from the OpenAPI schema with NUL, 10k-char and Unicode values | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_fuzz_openapi.py`: 0 responses ≥500 on SQLite and the 3 PG passes | KR4.3,R-002 |
+| T-077 | M3 | Fuzz public buyer-page POSTs (promise, dispute, terms, privacy) with NUL, huge numbers and bad dates on PG | test | P1 | 2 | ⬜ | — | `bash scripts/test_postgres.sh tests/core/test_fuzz_public.py` 3 passes, 0 failed | KR4.3 |
+| T-078 | M3 | Audit SQL for SQLite-vs-PG differences (LIKE case, ORDER BY collation, boolean/int, NULL ordering) with mixed-case/Unicode names | test | P1 | 4 | ⬜ | — | `tests/core/test_sql_portability.py` green on SQLite and 3 PG passes; findings in BUGS.md | KR4.2,R-002 |
+| T-079 | M3 | Fuzz every GET query parameter (negative/huge `limit`, bad enums, repeated params) on `/v1` and `/app` | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_fuzz_query.py`: 0 responses ≥500 | KR4.3 |
+| T-080 | M3 | Clock and forecast with extreme dates (year 1, 9999, leap days, 29 Feb due dates): no OverflowError | test | P1 | 2 | ⬜ | — | `pytest tests/core/test_extreme_dates.py` green; property test 500 cases | KR1.2,R-001 |
+| T-081 | M3 | Sync field-length limits: invoice_number/buyer_name up to 10,000 chars refused or stored without index errors on PG | fix | P1 | 3 | ⬜ | — | `bash scripts/test_postgres.sh tests/core/test_sync_lengths.py` 3 passes | KR4.3,R-002 |
+| T-082 | M3 | Unicode normalisation of buyer names (NFC/NFKC, zero-width, Devanagari/Kannada joiners) for de-duplication | fix | P2 | 3 | ⬜ | — | `tests/core/test_buyer_names.py`: 12 name pairs that look equal map to one buyer | R-002 |
+| T-083 | M3 | Timestamp audit: stored UTC, shown IST; boundary cases at 23:30 UTC and 18:30 UTC on owner and buyer pages | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_time_display.py` green under 3 TZ env values | KR4.3 |
+| T-084 | M3 | Refuse JSON bodies nested deeper than 64 levels with 422, not RecursionError | fix | P1 | 2 | ⬜ | — | `pytest tests/core/test_json_depth.py`: depth 10,000 body → 422 on 5 routes | KR4.3 |
+| T-085 | M3 | Integer paise audit: every money column write goes through `to_paise`; grep test fails on a raw float insert | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_money_writes.py` green | KR1.2 |
+| T-086 | M3 | Cookie flag matrix: every `set_cookie` call is HttpOnly + SameSite and Secure on https (AST test) | test | P1 | 2 | ⬜ | — | `pytest tests/core/test_cookie_flags.py` green; fails when a flag is dropped (mutant) | KR4.3,R-005 |
+| T-087 | M3 | CSRF sweep: every owner POST without or with a wrong token returns 403 and changes nothing | test | P0 | 3 | ⬜ | — | `pytest tests/core/test_csrf_sweep.py`: all POST routes checked; DB row counts unchanged | KR4.3 |
+| T-088 | M3 | Open-redirect audit of login, flash and back redirects (`//evil`, `http:`, backslash forms) | test | P1 | 2 | ⬜ | — | `pytest tests/core/test_open_redirect.py`: 0 off-site Locations from 30 payloads | KR4.3 |
+| T-089 | M3 | Forwarded-header spoofing: `X-Forwarded-For/Host/Proto` ignored unless proxy trust is set; rate limits not bypassable | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_forwarded_headers.py` green | KR4.3,R-003 |
+| T-090 | M3 | API-key guessing: invalid keys are rate-limited per address and compared in constant time | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_key_guessing.py`: 61st bad key in a minute → 429; `hmac.compare_digest` used (AST) | KR4.3 |
+| T-091 | M3 | Owner/adviser login throttle: lockout after N bad passwords, resets, same message for unknown email | test | P1 | 2 | ⬜ | — | `pytest tests/core/test_login_throttle.py` green | KR4.3 |
+| T-092 | M3 | Password policy and hash cost: length ≥10, common-password list, hash parameters asserted | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_password_policy.py` green | KR4.3 |
+| T-093 | M3 | Buyer link forging matrix: tampered, expired, revoked, other-tenant, truncated tokens all give the same 404 | test | P0 | 2 | ⬜ | — | `pytest tests/core/test_link_matrix.py`: 12 variants, identical body and status | KR4.3,G2 |
+| T-094 | M3 | Tenant isolation sweep: with two tenants, every GET route given the other tenant's ids returns 404/403, never data | test | P0 | 4 | ⬜ | — | `pytest tests/core/test_tenant_isolation_sweep.py` covers every `/v1` and `/app` route with an id parameter | KR4.3,R-001 |
+| T-095 | M3 | Secrets-in-logs sweep: run 10 flows, capture all log output, assert no API key, token, mobile or email | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_log_secrets.py` green | KR4.3 |
+| T-096 | M3 | HTTP verb sweep: HEAD/OPTIONS/TRACE/PUT on every route gives 2xx/4xx, never 5xx | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_verb_sweep.py` green | KR4.3 |
+| T-097 | M3 | CORS audit: no wildcard with credentials; preflight answers asserted for `/v1` and none for `/app` | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_cors.py` green | KR4.3 |
+| T-098 | M3 | Content-type confusion: JSON routes given form/multipart/XML bodies return 4xx | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_content_types.py` green | KR4.3 |
+| T-099 | M3 | `docs/Security.md`: threat model, trust boundaries and the test that backs each control | docs | P2 | 3 | ⬜ | — | every control row names an existing test file (checked by `tests/core/test_security_doc.py`) | R-005,KR4.3 |
+| T-100 | M3 | API-level chaos: database connection killed mid-request returns 503 and the next request succeeds (SQLite and PG) | test | P1 | 4 | ⬜ | — | `tests/core/test_chaos_db.py` green on SQLite and PG pass 1 | KR3.1,R-003 |
+| T-101 | M3 | Scheduler lease takeover: worker killed mid-pass, second worker takes over after lease expiry, no double send | test | P0 | 3 | ⬜ | — | `pytest tests/core/test_lease_takeover.py` green; `reminder_events` unique per step | KR3.3,G2 |
+| T-102 | M3 | Webhook retry/backoff schedule asserted with a fake clock (attempt times, dead-letter after N) | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_webhook_backoff.py` green | KR3.1 |
+| T-103 | M3 | Large-sync budget: 5,000 records sync in ≤30 s and ≤300 MB peak on SQLite (`scripts/perf_check.py`) | test | P2 | 2 | ⬜ | — | `python3 scripts/perf_check.py --records 5000` prints PASS | A-007,R-011 |
+| T-104 | M3 | Concurrent syncs for one tenant from 4 threads: no duplicates, no deadlock, final counts exact | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_concurrent_sync.py` green on SQLite and PG | KR3.3,KR4.3 |
+| T-105 | M3 | Two reminder runs at once across 3 tenants: zero double sends (property test, 200 seeds) | test | P0 | 3 | ⬜ | — | `pytest tests/core/test_double_send_property.py` green | KR3.3,G2 |
+| T-106 | M3 | Backup/restore round trip: restore a backup then the full export zip equals the pre-backup export | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_backup_export_roundtrip.py` green | KR3.2 |
+| T-107 | M3 | Read-only or full data directory at start: preflight reports a clear failure, no traceback | fix | P2 | 2 | ⬜ | — | `pytest tests/core/test_data_dir_failures.py` green | KR3.1 |
+| T-108 | M3 | SIGTERM during a reminder pass: the pass finishes the current buyer, releases the lease, exit code 0 | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_worker_sigterm.py` green (subprocess test) | KR3.3,KR3.1 |
+| T-109 | M3 | Architecture doc refresh: module map after the `api.py` split, `envcfg`, `export_all`, `limits` | docs | P3 | 2 | ⬜ | — | `docs/Architecture.md` names every `dueclock/core/*.py` module (checked by test) | R-012 |
+| T-110 | M3 | Key-leak incident drill: runbook steps run against a sandbox tenant (create, contain, new key, audit) | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_incident_drill.py` runs the runbook commands and checks results | R-005,KR4.3 |
+| T-111 | M3 | Env-var drift test: every `DUECLOCK_*` name in code appears in `docs/CLI_and_Config.md` and `deploy/README_DEPLOY.md` | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_env_docs.py` green | KR4.2 |
+| T-112 | M3 | Preflight sanity ranges: warn on idle minutes >720, connections >5,000, statement timeout <1,000 ms | feat | P3 | 2 | ⬜ | — | `pytest tests/core/test_deploy.py -k ranges` green | KR3.1 |
+| T-113 | M3 | Expose the build id (git sha) in `/v1/ready` so `verify_deployment.py` can compare with the pushed commit | feat | P2 | 2 | ⬜ | — | `pytest tests/core/test_ready_build.py` green; `scripts/verify_deployment.py` prints the id | KR3.1,R-003 |
+| T-114 | M3 | Container: HEALTHCHECK using `worker --check` and `/v1/ready`; non-root user asserted | ci | P2 | 2 | ⬜ | — | `pytest tests/core/test_dockerfile.py` parses the Dockerfile and asserts USER and HEALTHCHECK | KR3.1 |
+| T-115 | M3 | Actions pinned by commit SHA in all workflows, asserted by a test | ci | P2 | 2 | ⬜ | — | `pytest tests/core/test_workflow_pins.py` green | R-005 |
+| T-116 | M3 | `.github/dependabot.yml` for pip and github-actions weekly | ci | P3 | 1 | ⬜ | — | YAML parses; ecosystems listed (test) | R-005,KR4.1 |
+| T-117 | M3 | CHANGELOG check: dates ascend, no empty days, every entry ≤ 300 chars | test | P3 | 1 | ⬜ | — | `pytest tests/core/test_changelog.py` green | KR4.2 |
+| T-118 | M3 | `check_os_files.py` also validates the LOG.md line format (date, text and result separated by bars) | test | P3 | 2 | ⬜ | — | `python3 scripts/check_os_files.py` fails on a malformed LOG.md line (test) | KR4.2 |
+| T-119 | M3 | Request-id header on every response and in every log line of that request | feat | P1 | 3 | ⬜ | — | `pytest tests/core/test_request_id.py`: header present, inbound id echoed if valid, appears in log record | KR3.1,KR4.3 |
+| T-120 | M3 | Optional JSON log lines (`DUECLOCK_LOG_JSON=1`) with level, time, request id, route, status, ms | feat | P2 | 3 | ⬜ | — | `pytest tests/core/test_json_logs.py` parses 10 lines as JSON | KR3.1 |
+| T-121 | M3 | Rate-limit headers (`X-RateLimit-Limit/Remaining/Reset`) on `/v1` responses | feat | P3 | 2 | ⬜ | — | `pytest tests/core/test_rate_headers.py` green | KR3.1 |
+| T-122 | M3 | Pagination for `/v1/invoices` and `/v1/credits` (`limit`, `cursor`) with stable order | feat | P1 | 5 | ⬜ | — | `pytest tests/core/test_pagination.py`: 5,000 rows read in pages of 200 with no gaps or repeats; docs regenerated | A-007,R-011 |
+| T-123 | M3 | ETag/If-None-Match on `/v1/invoices` and `/v1/invoices/{id}` (304 when unchanged) | feat | P3 | 3 | ⬜ | — | `pytest tests/core/test_etag.py` green | R-011 |
+| T-124 | M3 | OpenAPI examples for the 10 most used routes (sync, adjustments, settlement, credits import) | docs | P3 | 3 | ⬜ | — | `docs/openapi.json` has examples on 10 operations (test counts) | KR2.3 |
+| T-125 | M3 | Webhook event catalogue generated into docs (event names, payload fields) with a drift test | docs | P3 | 3 | ⬜ | — | `pytest tests/core/test_event_catalogue.py` green | KR4.2 |
+| T-126 | M3 | Metrics for exports, session expiries and refused amounts; alert rule for refused-amount spikes | feat | P3 | 3 | ⬜ | — | `pytest tests/core/test_metrics_new.py` green; `deploy/alerts.yml` regenerated | KR3.1 |
+| T-127 | M3 | `noindex` and `no-store` on every `/app` page; `/robots.txt` disallows `/app` and `/p` | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_noindex.py` green | KR4.3 |
+| T-128 | M3 | i18n completeness: every English key exists in hi and kn tables or is listed as intentionally English | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_i18n_complete.py` green | KR5.2,R-008 |
+| T-129 | M3 | Long-word overflow check: Hindi/Kannada buyer page at 320 px with 60-character words, no horizontal scroll | test | P2 | 3 | ⬜ | — | `pytest tests/core/test_long_words.py` asserts `overflow-wrap` rules; browser check logged | KR5.2,KR4.3 |
+| T-130 | M3 | Focus-visible and reduced-motion rules asserted in the shared stylesheet | test | P3 | 1 | ⬜ | — | `pytest tests/core/test_css_a11y_rules.py` green | KR4.3 |
+| T-131 | M3 | Heading order and landmark check on every owner and buyer page (one h1, no skipped levels) | test | P2 | 3 | ⬜ | — | `pytest tests/core/test_headings.py` green on 20 pages | KR4.3 |
+| T-132 | M3 | Form label audit: every input has a label or aria-label on every page | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_labels.py` green | KR4.3 |
+| T-133 | M3 | Field-level server errors: `aria-invalid` and message beside the field on the 6 most used owner forms (T-075 first slice) | feat | P2 | 5 | ⬜ | T-075 | `pytest tests/core/test_owner_ui.py -k invalid` green for 6 forms | KR4.3 |
+| T-134 | M3 | Type-hint gate: `mypy --strict` on `clock.py`, `rules.py`, `adjustments.py`, `settlement.py` with 0 errors | ci | P3 | 4 | ⬜ | — | `python3 -m mypy --strict dueclock/core/clock.py …` prints 0 errors | KR1.2,R-001 |
+| T-135 | M3 | Complexity report: list functions with cyclomatic complexity >15 in `dueclock/core` and split the worst 3 | refactor | P3 | 5 | ⬜ | — | `scripts/complexity.py` prints ≤0 functions >15 in the 3 files; tests green | R-012 |
+| T-136 | M3 | Split `store.py` (≈2,000 lines) into modules by area behind the same `TenantStore` interface (first slice: privacy and disputes) | refactor | P3 | 8 | ⬜ | — | `pytest tests -q` green; `store.py` ≤1,700 lines | R-012 |
+| T-137 | M3 | Test-time budget: mark the 20 slowest tests, report durations in CI, keep SQLite suite ≤10 min | ci | P3 | 3 | ⬜ | — | `pytest --durations=20` output stored in CI summary; suite wall time ≤10 min on CI | R-009 |
+| T-138 | M3 | Flaky-test detector: run the suite twice with random order (`-p randomly`) in a weekly workflow | ci | P3 | 3 | ⬜ | — | workflow YAML parses; one local random-order run green | R-009,KR4.2 |
+| T-139 | M3 | Mutation run on `adjustments.py` and `gstin.py` with `scripts/mutate_module.py` to ≥90% killed | test | P2 | 4 | ⬜ | — | `python3 scripts/mutate_module.py dueclock/core/adjustments.py` prints ≥90% | KR1.2,R-001 |
+| T-140 | M3 | Mutation run on `rules.py` and `rates.py`, surviving mutants turned into tests | test | P2 | 4 | ⬜ | — | both modules ≥90% killed (output in LOG.md) | KR1.2,R-001 |
 
 ## Progress
 <!-- progress:start -->
@@ -87,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 55/57 | 96% | 4 h open |
+| M3 | 55/122 | 45% | 183 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
