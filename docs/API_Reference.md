@@ -63,8 +63,8 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `DELETE` | `/v1/buyers/{buyer_id}/opt-in` | Opt Out | - | - |
 | `GET` | `/v1/buyers/{buyer_id}/terms` | List Terms | - | - |
 | `POST` | `/v1/buyers/{buyer_id}/terms` | Propose payment terms (1 to 45 days). The buyer accepts on their invoice link; acceptance becomes the written agreement from that day. | - | `days`, `note` |
-| `GET` | `/v1/invoices` | All invoices, or ``limit`` of them (oldest first) with ``next_cursor`` to continue (T-122). | - | `as_of`, `include_paid`, `limit`, `cursor` |
-| `GET` | `/v1/invoices/{invoice_id}` | Get Invoice | - | `as_of` |
+| `GET` | `/v1/invoices` | All invoices, or ``limit`` of them (oldest first) with ``next_cursor`` to continue (T-122). The answer carries an ETag; send it back as If-None-Match and an unchanged answer is a 304 with no body (T-123). | - | `as_of`, `include_paid`, `limit`, `cursor` |
+| `GET` | `/v1/invoices/{invoice_id}` | One invoice with its clock. The answer carries an ETag; send it back as If-None-Match and an unchanged answer is a 304 with no body (T-123). | - | `as_of` |
 | `PUT` | `/v1/invoices/{invoice_id}/dispute` | Resolve Dispute | `resolved`, `outcome`, `note` | - |
 | `GET` | `/v1/invoices/{invoice_id}/events` | Events | - | - |
 | `GET` | `/v1/invoices/{invoice_id}/explanation` | The clock result in plain sentences, each tied to its rule (F-038). | - | `as_of` |
