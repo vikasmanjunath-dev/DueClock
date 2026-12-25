@@ -1303,4 +1303,5 @@ def create_core_app(
     mount_scan(app, control, now_fn=now_fn, today_fn=today_fn, rates=rates, secret=token_secret or load_secret(data_dir), privacy_url=privacy_url)
     mount_owner_ui(app, UiContext(control, engine, rates, signer, SessionSigner(token_secret or load_secret(data_dir)), now_fn, today_fn, public_base_url,
                                   invoice_view, tuple(approved_languages), link_ttl_days, certify=certify, store_evidence=_store_evidence, bundle=_bundle, analytics=_analytics, worklist=_worklist, report=_report, clock_curve=_clock_curve, predictions=_predictions, onboarding=_onboarding, promise_stats=_promise_stats, filing_pack=_filing_pack, add_adjustment=_add_adjustment, question_items=_question_items, benchmarks=_benchmarks, treds_items=_treds_items))
+    http_extras.outermost(app, "request_id", "baseline_headers", "record_metrics")
     return app
