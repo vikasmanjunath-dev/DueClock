@@ -79,7 +79,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-075 | M3 | U33: mark the failing field (`aria-invalid`) on owner form errors (split from T-072) | fix | P2 | 3 | ⬜ | T-072 | `pytest tests/core/test_owner_ui.py` asserts `aria-invalid` on the rejected field | KR4.3,M3 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
-| T-076 | M3 | Fuzz every `/v1` POST/PUT JSON string field from the OpenAPI schema with NUL, 10k-char and Unicode values | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_fuzz_openapi.py`: 0 responses ≥500 on SQLite and the 3 PG passes | KR4.3,R-002 |
+| T-076 | M3 | Fuzz every `/v1` POST/PUT JSON string field from the OpenAPI schema with NUL, 10k-char and Unicode values | test | P1 | 3 | ✅ | — | `pytest tests/core/test_fuzz_openapi.py`: 0 responses ≥500 on SQLite and the 3 PG passes | KR4.3,R-002 |
 | T-077 | M3 | Fuzz public buyer-page POSTs (promise, dispute, terms, privacy) with NUL, huge numbers and bad dates on PG | test | P1 | 2 | ⬜ | — | `bash scripts/test_postgres.sh tests/core/test_fuzz_public.py` 3 passes, 0 failed | KR4.3 |
 | T-078 | M3 | Audit SQL for SQLite-vs-PG differences (LIKE case, ORDER BY collation, boolean/int, NULL ordering) with mixed-case/Unicode names | test | P1 | 4 | ⬜ | — | `tests/core/test_sql_portability.py` green on SQLite and 3 PG passes; findings in BUGS.md | KR4.2,R-002 |
 | T-079 | M3 | Fuzz every GET query parameter (negative/huge `limit`, bad enums, repeated params) on `/v1` and `/app` | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_fuzz_query.py`: 0 responses ≥500 | KR4.3 |
@@ -107,7 +107,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-101 | M3 | Scheduler lease takeover: worker killed mid-pass, second worker takes over after lease expiry, no double send | test | P0 | 3 | ✅ | — | `pytest tests/core/test_lease_takeover.py` green; `reminder_events` unique per step | KR3.3,G2 |
 | T-102 | M3 | Webhook retry/backoff schedule asserted with a fake clock (attempt times, dead-letter after N) | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_webhook_backoff.py` green | KR3.1 |
 | T-103 | M3 | Large-sync budget: 5,000 records sync in ≤30 s and ≤300 MB peak on SQLite (`scripts/perf_check.py`) | test | P2 | 2 | ⬜ | — | `python3 scripts/perf_check.py --records 5000` prints PASS | A-007,R-011 |
-| T-104 | M3 | Concurrent syncs for one tenant from 4 threads: no duplicates, no deadlock, final counts exact | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_concurrent_sync.py` green on SQLite and PG | KR3.3,KR4.3 |
+| T-104 | M3 | Concurrent syncs for one tenant from 4 threads: no duplicates, no deadlock, final counts exact | test | P1 | 3 | ✅ | — | `pytest tests/core/test_concurrent_sync.py` green on SQLite and PG | KR3.3,KR4.3 |
 | T-105 | M3 | Two reminder runs at once across 3 tenants: zero double sends (property test, 200 seeds) | test | P0 | 3 | ✅ | — | `pytest tests/core/test_double_send_property.py` green | KR3.3,G2 |
 | T-106 | M3 | Backup/restore round trip: restore a backup then the full export zip equals the pre-backup export | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_backup_export_roundtrip.py` green | KR3.2 |
 | T-107 | M3 | Read-only or full data directory at start: preflight reports a clear failure, no traceback | fix | P2 | 2 | ⬜ | — | `pytest tests/core/test_data_dir_failures.py` green | KR3.1 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 60/122 | 49% | 168 h open |
+| M3 | 62/122 | 51% | 162 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
