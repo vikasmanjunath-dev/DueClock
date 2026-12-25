@@ -8,7 +8,7 @@ from dueclock.core.clock import InvoiceFacts, SupplierFacts, evaluate
 SUP = SupplierFacts("MICRO", "MANUFACTURING", date(2020, 1, 1))
 from dueclock.core.limits import MAX_DATE, MIN_DATE
 
-DATES = st.dates(min_value=MIN_DATE, max_value=MAX_DATE)                                    # the range the API accepts (B-039)
+DATES = st.dates(min_value=MIN_DATE, max_value=MAX_DATE)                                    # the range the API accepts (B-043)
 NOW = st.dates(min_value=date(2000, 1, 1), max_value=date(2100, 12, 31))               # the as-of date is the server clock: 2000-2100 is every date it can really be
 
 

@@ -7,5 +7,5 @@ from typing import Annotated, Optional
 
 from pydantic import Field
 
-MIN_DATE, MAX_DATE = date(2000, 1, 1), date(2100, 12, 31)           # the MSMED Act is from 2006; due-date arithmetic must stay inside the calendar (year 9999 + 45 days raised OverflowError, B-039)
+MIN_DATE, MAX_DATE = date(2000, 1, 1), date(2100, 12, 31)           # the MSMED Act is from 2006; due-date arithmetic must stay inside the calendar (year 9999 + 45 days raised OverflowError, B-043)
 BoundedDate = Annotated[date, Field(ge=MIN_DATE, le=MAX_DATE)]
