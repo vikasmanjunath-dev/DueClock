@@ -33,7 +33,10 @@ def sha256(data: bytes) -> str:
 
 def clean_filename(name: str) -> str:
     base = re.split(r"[\\/]", name or "")[-1]
-    base = re.sub(r"[^A-Za-z0-9._ -]", "_", base).strip(" .")[:100]
+    base = re.sub(r"[^A-Za-z0-9._ -]", "_", base).strip(" .")
+    if len(base) > 100:                                                  # shorten the name, never the extension (the type check reads it)
+        stem, dot, ext = base.rpartition(".")
+        base = (stem[:100 - len(ext) - 1] + "." + ext) if dot and len(ext) <= 8 else base[:100]
     return base or "file"
 
 
