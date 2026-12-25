@@ -187,7 +187,7 @@ def create_core_app(
         if _transient_db_error(exc):                                    # a locked or dropped database is "try again shortly", not a bug (B-047)
             logging.getLogger("dueclock.api").warning("database unavailable ref=%s %s %s: %s", ref, request.method, request.url.path, type(exc).__name__)
             if request.url.path.startswith(("/app", "/p/")) and "text/html" in request.headers.get("accept", ""):
-                return HTMLResponse("<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Please try again</title></head><body><main><h1>Please try again in a minute</h1><p>The service is busy for a moment. Nothing was lost; reload this page shortly.</p></main></body></html>", status_code=503, headers={"Retry-After": "5", "Cache-Control": "no-store"})
+                return HTMLResponse("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Please try again</title></head><body><main><h1>Please try again in a minute</h1><p>The service is busy for a moment. Nothing was lost; reload this page shortly.</p></main></body></html>", status_code=503, headers={"Retry-After": "5", "Cache-Control": "no-store"})
             return JSONResponse({"detail": "temporarily unavailable, retry shortly", "reference": ref}, status_code=503, headers={"Retry-After": "5", "Cache-Control": "no-store"})
         logging.getLogger("dueclock.api").error("unhandled error ref=%s %s %s: %s", ref, request.method, request.url.path, type(exc).__name__, exc_info=exc)
         body = {"detail": "internal error", "reference": ref}
