@@ -104,3 +104,8 @@ Payments accepts a statement PDF as well as CSV, if its text can be selected (a 
 
 ## When a buyer asks about their data
 Access, correction and erasure requests now send a 6-digit code to the buyer's phone on file. The Privacy page shows "Confirmed by a code sent to the buyer's phone ending …" or "Not confirmed by phone code": check who is asking before releasing or erasing anything that is not confirmed. Stopping reminders needs no code.
+
+## Your data, and staying signed in
+- **Download everything:** Settings, "Your data", "Download all my data (zip)" (owners only). The zip holds six spreadsheets: invoices, buyers with their phone numbers and emails, adjustments, bank credits, what buyers did on their pages, and the audit log. Amounts are in rupees. The file contains buyer contact details, so keep it somewhere private. Each download is recorded in the audit log.
+- **Signing out by itself:** after 2 hours without opening or sending anything on the owner screen you are asked to sign in again; if you keep working you stay signed in, for at most 12 hours in a row. Whoever runs your server can change the 2 hours (`DUECLOCK_SESSION_IDLE_MINUTES`).
+- **Very large amounts:** an invoice or payment above ₹10,000 crore is refused as a probable typing mistake.
