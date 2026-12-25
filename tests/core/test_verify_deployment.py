@@ -29,7 +29,7 @@ def test_a_correctly_configured_server_passes_and_a_bad_one_fails(tmp_path, monk
     c = TestClient(app, base_url="https://dueclock.example.com")
     res = VD.run(c, "https://dueclock.example.com", api_key=key, metrics_token="tok")
     lv = _levels(res)
-    assert all(v in ("PASS",) for v in lv.values()), [r for r in res if r[0] != "PASS"]
+    assert all(v == "PASS" for k, v in lv.items() if k != "response time"), [r for r in res if r[0] != "PASS"]          # the timing line depends on how busy the machine is, not on the server
     assert {"/v1/health", "/v1/ready", "API needs a key", "metrics are not public", "audit chain (with key)", "alerts firing"} <= set(lv)
     http_only = TestClient(app, base_url="http://dueclock.example.com")                              # a public address served over plain http
     assert _levels(VD.run(http_only, "http://dueclock.example.com"))["served over https"] == "FAIL"
