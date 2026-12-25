@@ -133,3 +133,4 @@ Format: date | what | test result | commit
 2026-12-26 | Security notes name a test for every control, drop a stale rate-limit gap; runbook covers a switched-off webhook endpoint; SDK notes cover ETag reuse | committed
 2026-12-26 | mypy --strict gate now also covers paging, limits, csvsafe, reqid, tokens, metrics and scheduler | committed
 2026-12-26 | Metrics: eight threads lose no counts and made-up paths add no series; the page is 180 KB with every route hit, so T-218 stays open | committed
+2026-12-26 | Updated the ready-endpoint test for the new scheduler age field; the full run had failed on it | committed

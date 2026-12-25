@@ -70,7 +70,9 @@ def test_ready_reports_the_build(tmp_path, monkeypatch):
     monkeypatch.delenv("SOURCE_VERSION", raising=False)
     monkeypatch.delenv("VERCEL_GIT_COMMIT_SHA", raising=False)
     monkeypatch.delenv("DUECLOCK_BUILD_ID", raising=False)
-    assert e.c.get("/v1/ready").json() == {"status": "ready", "build": "dev"}
+    body = e.c.get("/v1/ready").json()
+    assert set(body) == {"status", "build", "scheduler_last_run_age_s"}        # the age is covered by test_ops_signals.py
+    assert (body["status"], body["build"]) == ("ready", "dev")
     monkeypatch.setenv("DUECLOCK_BUILD_ID", "abc1234")
     assert e.c.get("/v1/ready").json()["build"] == "abc1234"
 
