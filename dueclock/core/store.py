@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -1294,7 +1295,8 @@ class TenantStore:
                                     (uuid.uuid4().hex, self.tid, ep["id"], eid, event_type, _j.dumps(data, default=str), at, at))
                     n += 1
             return n
-        except Exception:                                                  # noqa: BLE001
+        except Exception:                                                  # noqa: BLE001 - a webhook must never fail the write that caused it
+            logging.getLogger("dueclock.store").exception(f"webhook event {event_type} could not be queued")      # no payload: it names buyers
             return 0
 
     def due_webhooks(self, now_iso_: str, limit: int = 50) -> List[Dict[str, Any]]:

@@ -153,10 +153,10 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-147 | M3 | Runbook entry for every alert in `alerts.yml`, checked by test | docs | P2 | 1 | ✅ | — | test: each alert name appears | KR3.1 |
 | T-148 | M3 | Every `/p/` and `/app` response carries security headers (CSP, nosniff, frame denial) | test | P1 | 2 | 🟥 | — | route-walk test | KR4.3 |
 | T-149 | M3 | Route walk: every GET without credentials is 401/303/public-listed | test | P2 | 2 | ✅ | — | test with explicit public list | KR4.3 |
-| T-150 | M3 | Direct tests for bank_routes, buyer_routes, reminder_routes, scan_ui error paths | test | P1 | 1 | ⬜ | — | branch coverage >=90% on each | R-009 |
+| T-150 | M3 | Direct tests for bank_routes, buyer_routes, reminder_routes, scan_ui error paths | test | P1 | 1 | ✅ | — | branch coverage >=90% on each | R-009 |
 | T-151 | M3 | Coverage report for `dueclock/core`; test the 10 least covered branches | test | P1 | 3 | ✅ | — | coverage output in LOG.md | R-009 |
-| T-152 | M3 | Review 11 `except Exception` in scheduler.py: log with traceback or narrow | refactor | P2 | 3 | ⬜ | — | each logs; test one | KR3.1 |
-| T-153 | M3 | Review 8 `except Exception` in store.py likewise | refactor | P2 | 2 | ⬜ | — | each logs or narrows | KR3.1 |
+| T-152 | M3 | Review 11 `except Exception` in scheduler.py: log with traceback or narrow | refactor | P2 | 3 | ✅ | — | each logs; test one | KR3.1 |
+| T-153 | M3 | Review 8 `except Exception` in store.py likewise | refactor | P2 | 2 | ✅ | — | each logs or narrows | KR3.1 |
 | T-154 | M3 | Split owner_ui.py (1,325 lines) by area | refactor | P3 | 5 | ⬜ | — | file <=800; suites green | R-012 |
 | T-155 | M3 | Perf budget in CI: `perf_check.py --records 5000` | test | P2 | 2 | ⬜ | — | workflow step seen failing on a planted budget | R-011 |
 | T-156 | M3 | Re-sync of 5,000 unchanged records within 10 s | test | P2 | 2 | ⬜ | — | perf_check prints PASS | R-011 |
@@ -173,6 +173,66 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-167 | M3 | Secrets never in error pages or 422 bodies on owner forms | test | P3 | 2 | ⬜ | — | sweep test | KR4.3 |
 | T-168 | M3 | Remove unused imports and dead code (vulture/pyflakes) once peer edits land | chore | P3 | 1 | ⬜ | — | pyflakes clean | R-012 |
 | T-169 | M3 | Add pyflakes gate to CI | ci | P3 | 1 | ⬜ | — | seen failing on planted case | R-009 |
+| T-170 | M3 | Owner forms: every numeric field survives inf, nan, 1e400, 10k digits | test | P1 | 2 | ✅ | — | sweep over all POST forms: no 500 | KR4.3 |
+| T-171 | M3 | Owner and API date fields survive year 0, 9999, 31 Feb, huge strings | test | P1 | 2 | ✅ | — | sweep: no 500 | KR4.3 |
+| T-172 | M3 | API query parameters fuzz (limit, cursor, days, as_of) on every GET | test | P1 | 2 | ✅ | — | no 500 | KR4.3 |
+| T-173 | M3 | Cursor tampering on /v1/invoices and /v1/credits | test | P2 | 1 | ⬜ | — | 422 only | KR4.3 |
+| T-174 | M3 | Unicode: RTL marks, emoji, NUL in names and notes on every write route | test | P2 | 2 | ⬜ | — | no 500, pages escape | KR4.3 |
+| T-175 | M3 | HTML escaping sweep: hostile buyer and invoice names on every owner and buyer page | test | P1 | 2 | ✅ | — | no raw tag in any response | R-005 |
+| T-176 | M3 | WhatsApp webhook: replayed, reordered and unsigned deliveries | test | P2 | 2 | ⬜ | — | no double state change | KR3.3 |
+| T-177 | M3 | Idempotency-Key replay across key rotation and tenants | test | P2 | 2 | ⬜ | — | no cross-tenant replay | KR4.3 |
+| T-178 | M3 | Rate limit is per key, not shared across tenants behind one address | test | P2 | 2 | ⬜ | — | two-tenant test | KR4.3 |
+| T-179 | M3 | Public link rate limit cannot be bypassed with spoofed X-Forwarded-For when proxy untrusted | test | P2 | 2 | ⬜ | — | test | R-005 |
+| T-180 | M3 | Revoked and expired links: statement, csv, recon, dispute file routes all refuse | test | P1 | 2 | ⬜ | — | matrix test | R-006 |
+| T-181 | M3 | Erasure removes buyer data from webhook outbox and snapshots | test | P2 | 2 | ⬜ | — | test | R-006 |
+| T-182 | M3 | Export zip contains no secrets (keys, webhook secrets, password hashes) | test | P2 | 1 | ⬜ | — | test | R-005 |
+| T-183 | M3 | Evidence download content types cannot run script (nosniff, attachment) | test | P2 | 2 | ⬜ | — | test | R-005 |
+| T-184 | M3 | PDF and CSV upload bombs are bounded in time and memory | test | P2 | 2 | ⬜ | — | test with budget | R-005 |
+| T-185 | M3 | Webhook secret never appears in API reads, logs or export | test | P1 | 2 | ⬜ | — | test | R-005 |
+| T-186 | M3 | Webhook pinning behind HTTP_PROXY with https URL still pins | feat | P2 | 2 | ⬜ | — | test | R-005 |
+| T-187 | M3 | IDN webhook host delivers with punycode SNI | test | P2 | 1 | ⬜ | — | test | R-003 |
+| T-188 | M3 | Webhook delivery honours remaining pass budget per attempt | test | P3 | 1 | ⬜ | — | test with fake clock | KR3.3 |
+| T-189 | M3 | Reminder send crash between claim and send: no double send on restart | test | P2 | 2 | ⬜ | — | fault test | KR3.3 |
+| T-190 | M3 | Database locked during reminder pass: retried next pass, not lost | test | P2 | 2 | ⬜ | — | fault test | KR3.3 |
+| T-191 | M3 | Clock jumps backwards: no repeated reminder steps | test | P2 | 2 | ⬜ | — | test | KR3.3 |
+| T-192 | M3 | Scheduler lease stolen mid-pass stops the loser | test | P2 | 1 | ⬜ | — | test | KR3.3 |
+| T-193 | M3 | Partial backup file (truncated at any byte) is rejected cleanly | test | P2 | 2 | ⬜ | — | property test | KR3.2 |
+| T-194 | M3 | Backup with wrong master key gives one line, no traceback | test | P2 | 1 | ⬜ | — | CLI test | KR3.2 |
+| T-195 | M3 | Restore refuses a non-empty data folder in every path | test | P2 | 2 | ⬜ | — | test | KR3.2 |
+| T-196 | M3 | CLI: unknown command arguments exit 2 with one line for every command | fix | P2 | 2 | ⬜ | — | parametrised test | KR3.1 |
+| T-197 | M3 | cli.py branches: serve, preflight, migrate-control, db-check, pg-backup usage | test | P2 | 2 | ⬜ | — | coverage >=85% | R-009 |
+| T-198 | M3 | rate_feed.py error paths | test | P3 | 2 | ⬜ | — | coverage >=95% | R-009 |
+| T-199 | M3 | reminders.py uncovered branches | test | P2 | 2 | ⬜ | — | coverage >=95% | R-009 |
+| T-200 | M3 | store.py uncovered statements on SQLite | test | P2 | 3 | ⬜ | — | coverage >=95% | R-009 |
+| T-201 | M3 | owner_ui.py uncovered statements | test | P3 | 2 | ⬜ | — | coverage >=95% | R-009 |
+| T-202 | M3 | api.py uncovered statements | test | P3 | 2 | ⬜ | — | coverage >=98% | R-009 |
+| T-203 | M3 | Coverage floor gate in CI (core >=90%) | ci | P2 | 2 | ⬜ | — | seen failing on planted case | R-009 |
+| T-204 | M3 | Branch coverage reported in CI summary | ci | P2 | 1 | ⬜ | — | workflow step | R-009 |
+| T-205 | M3 | mypy gate covers paging, limits, csvsafe, reqid, tokens | ci | P2 | 1 | ⬜ | — | 0 errors | R-012 |
+| T-206 | M3 | mypy --strict on metrics.py and scheduler.py | ci | P3 | 3 | ⬜ | — | 0 errors | R-012 |
+| T-207 | M3 | One helper for the amount parsing used by bank import and owner forms | refactor | P3 | 3 | ⬜ | — | tests green | R-012 |
+| T-208 | M3 | Split api.py health, metrics and ops routes into a module | refactor | P3 | 4 | ⬜ | — | openapi unchanged | R-012 |
+| T-209 | M3 | Split api.py evidence and certificate routes into a module | refactor | P3 | 4 | ⬜ | — | openapi unchanged | R-012 |
+| T-210 | M3 | /v1/ready reports scheduler last-run age | feat | P3 | 2 | ⬜ | — | test | KR3.1 |
+| T-211 | M3 | Counter for webhook deliveries refused by address check | feat | P3 | 2 | ⬜ | — | metric test | KR3.1 |
+| T-212 | M3 | Counter for 429 and 413 refusals by route | feat | P3 | 2 | ⬜ | — | metric test | KR3.1 |
+| T-213 | M3 | Alert for repeated failed sign-ins | feat | P3 | 1 | ⬜ | — | evaluate test and runbook | R-005 |
+| T-214 | M3 | Security notes: pinning, no connection reuse, proxy behaviour | docs | P2 | 1 | ⬜ | — | doc names each | KR4.2 |
+| T-215 | M3 | Runbook: what to do when a webhook endpoint is auto-disabled | docs | P2 | 1 | ⬜ | — | section exists | KR3.1 |
+| T-216 | M3 | Connector guide: ETag reuse with the SDKs | docs | P3 | 1 | ⬜ | — | example runs | KR4.2 |
+| T-217 | M3 | Every API example in docs executes against the sandbox | docs | P3 | 2 | ⬜ | — | test | KR4.2 |
+| T-218 | M3 | Metrics render stays under 100 KB with every route exercised | test | P2 | 2 | ⬜ | — | test | R-011 |
+| T-219 | M3 | Memory stays flat over 10,000 requests (idempotency, rate buckets, ETag) | test | P2 | 2 | ⬜ | — | tracemalloc test | R-011 |
+| T-220 | M3 | Bound the in-memory rate-limit and public-post maps | fix | P2 | 2 | ⬜ | — | size test with many keys | R-011 |
+| T-221 | M3 | Thread safety: 8 threads hammering metrics, marks and ETag routes | test | P2 | 2 | ⬜ | — | no error | R-011 |
+| T-222 | M3 | SQLite under 8 concurrent writers: no 500 (503 with Retry-After at worst) | test | P2 | 2 | ⬜ | — | test | KR3.1 |
+| T-223 | M3 | Server starts with a read-only docs or static path | test | P3 | 2 | ⬜ | — | test | KR3.1 |
+| T-224 | M3 | Time zones: suite subset passes under UTC-12 and UTC+14 | test | P2 | 1 | ⬜ | — | run logged | KR1.2 |
+| T-225 | M3 | Interest is monotonic in days overdue (property) | test | P2 | 2 | ⬜ | — | 200 cases | KR1.2 |
+| T-226 | M3 | Settlement never returns negative amounts (property) | test | P2 | 2 | ⬜ | — | 200 cases | KR1.2 |
+| T-227 | M3 | Bank CSV dialects: BOM, semicolons, quoted newlines, blank headers | test | P2 | 2 | ⬜ | — | parse table test | R-003 |
+| T-228 | M3 | Tally sync with duplicate GUIDs inside one batch | test | P2 | 2 | ⬜ | — | defined outcome test | R-002 |
+| T-229 | M3 | Delete merged test duplicates between audit and sweep files | chore | P3 | 1 | ⬜ | — | suite count explained | R-009 |
 
 ## Progress
 <!-- progress:start -->
@@ -181,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 112/151 | 74% | 102 h open |
+| M3 | 119/211 | 56% | 201 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
