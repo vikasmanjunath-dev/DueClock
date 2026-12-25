@@ -799,7 +799,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         w = csv.writer(buf)
         w.writerow(["seq", "at", "actor", "action", "detail", "prev_hash", "entry_hash"])
         for r in a[0].audit_export():
-            w.writerow([r["seq"], r["at"], r["actor"], r["action"], _csv_cell(r["detail"]), r["prev_hash"], r["entry_hash"]])
+            w.writerow([r["seq"], r["at"], _csv_cell(r["actor"]), _csv_cell(r["action"]), _csv_cell(r["detail"]), r["prev_hash"], r["entry_hash"]])
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="audit.csv"'})
 
     @app.get("/app/report", response_class=HTMLResponse)

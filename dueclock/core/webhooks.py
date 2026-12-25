@@ -62,7 +62,7 @@ def validate_url(url: str, resolver: Callable[[str], List[str]] = _resolve) -> s
         return "the host name does not resolve"
     for a in addrs:
         ip = ipaddress.ip_address(a.split("%")[0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+        if not ip.is_global or ip.is_multicast or ip.is_reserved:          # is_global also excludes shared space 100.64/10, where some clouds serve metadata (B-041)
             return "the URL points at a private or internal address"
     return ""
 

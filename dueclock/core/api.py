@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
+from .csvsafe import cell
 from .limits import SaneDate
 from .envcfg import number
 from .i18n import norm_lang, t as _tr
@@ -858,7 +859,7 @@ def create_core_app(
         w = csv.writer(buf)
         w.writerow(["seq", "at", "actor", "action", "detail", "prev_hash", "entry_hash"])
         for r in rows:
-            w.writerow([r["seq"], r["at"], r["actor"], r["action"], r["detail"], r["prev_hash"], r["entry_hash"]])
+            w.writerow([r["seq"], r["at"], cell(r["actor"]), cell(r["action"]), cell(r["detail"]), r["prev_hash"], r["entry_hash"]])
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="audit.csv"'})
 
     @app.get("/v1/export/all.zip")

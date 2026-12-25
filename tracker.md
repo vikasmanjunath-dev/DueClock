@@ -104,9 +104,9 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-100 | M7 | Property test: settlement waiver 100% leaves principal only | test | P2 | 2 | ⬜ | — | Hypothesis | KR1.2,M7 |
 | T-101 | M7 | Property test: ingest twice is a no-op for random records | test | P2 | 2 | ⬜ | — | Hypothesis: second run all unchanged | D-002,M7 |
 | T-102 | M7 | Property test: paise conversion round-trips up to the amount limit | test | P2 | 2 | ⬜ | — | Hypothesis to 1e11 rupees | KR1.2,M7 |
-| T-103 | M7 | CSV formula-injection sweep over every CSV download | test | P1 | 3 | ⬜ | — | each cell starting =+-@ is escaped | KR4.3,M7 |
-| T-104 | M7 | Webhook SSRF cases: IPv6-mapped, decimal IP, userinfo, redirect | test | P1 | 3 | ⬜ | — | each refused at create and at send | KR4.3,M7 |
-| T-105 | M7 | Signed link tampering: flip each character of a token | test | P1 | 2 | ⬜ | — | all answer not-found, none 500 | KR4.3,M7 |
+| T-103 | M7 | CSV formula-injection sweep over every CSV download | test | P1 | 3 | ✅ | — | each cell starting =+-@ is escaped | KR4.3,M7 |
+| T-104 | M7 | Webhook SSRF cases: IPv6-mapped, decimal IP, userinfo, redirect | test | P1 | 3 | ✅ | — | each refused at create and at send | KR4.3,M7 |
+| T-105 | M7 | Signed link tampering: flip each character of a token | test | P1 | 2 | ✅ | — | all answer not-found, none 500 | KR4.3,M7 |
 | T-106 | M7 | Session cookie tampering and expiry | test | P1 | 2 | ⬜ | — | altered, truncated, expired cookie → sign-in page | KR4.3,M7 |
 | T-107 | M7 | Idempotency-Key replayed concurrently | test | P2 | 3 | ⬜ | — | 20 threads, one effect | KR3.3,D-003,M7 |
 | T-108 | M7 | Reminder claim under 20 threads sends once | test | P1 | 3 | ⬜ | — | test with mock sender on SQLite and PG | KR3.3,D-003,M7 |
@@ -159,7 +159,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
-| M7 | 11/68 | 16% | 141 h open |
+| M7 | 14/68 | 21% | 133 h open |
 <!-- progress:end -->
 
 ## Blockers

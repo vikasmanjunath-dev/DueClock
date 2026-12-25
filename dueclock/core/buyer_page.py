@@ -16,6 +16,7 @@ from html import escape as e
 
 from .site_info import contact_line
 from .clock import ist_today
+from .csvsafe import cell
 from .i18n import LANGS, LANG_NAMES, norm_lang, reason_label, t
 from .theme import BASE_CSS, ROOT_CSS
 from .polish import readable_dates
@@ -266,12 +267,8 @@ def statement_csv(rows: List[StatementRow]) -> str:
     w = csv.writer(buf)
     w.writerow(["invoice", "invoice_date", "due_date", "outstanding_inr", "status", "overdue_days"])
     for r in rows:
-        w.writerow([_csv_safe(r.invoice_number), r.invoice_date.isoformat(), r.due_date.isoformat(), f"{r.outstanding:.2f}", r.status, r.overdue_days])
+        w.writerow([cell(r.invoice_number), r.invoice_date.isoformat(), r.due_date.isoformat(), f"{r.outstanding:.2f}", r.status, r.overdue_days])
     return buf.getvalue()
-
-
-def _csv_safe(v: str) -> str:
-    return "'" + v if v and v[0] in "=+-@\t\r" else v          # no spreadsheet formula injection from an invoice number
 
 
 def render_statement_page(d: StatementData) -> str:
