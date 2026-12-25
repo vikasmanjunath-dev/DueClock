@@ -29,10 +29,13 @@ class ReminderScheduler:
         self._thread: Optional[threading.Thread] = None
         self.last: Dict[str, Any] = {}
         self.holder = uuid.uuid4().hex                                    # who this server is, for the lease
+        self._passing = False                                              # a pass is running right now
         self.workers = number("DUECLOCK_SCHEDULER_WORKERS")
 
     def _run_tenant(self, t: Dict[str, Any]) -> Dict[str, int]:
         out = {"sent": 0, "failed": 0, "errors": 0, "webhook_stuck": 0, "failed_24h": 0}
+        if self._stop.is_set():                                            # asked to stop (SIGTERM): the customer in hand is finished, no new one is started (B-048)
+            return out
         try:
             store = self.control.store_for(self.control.context_by_id(t["id"]))
             res = self.engine.run(store)
@@ -75,10 +78,12 @@ class ReminderScheduler:
         and the others report ``skipped``. Customers are processed by a small pool of threads and isolated from each other."""
         if hasattr(self.control, "acquire_lease") and not self.control.acquire_lease("scheduler", self.holder, max(self.interval_s * 2, 300)):
             return {"tenants": 0, "sent": 0, "failed": 0, "errors": 0, "skipped": "another server holds the scheduler lease"}
+        self._passing = True
         try:
             return self._pass()
         finally:
-            if not keep_lease and hasattr(self.control, "release_lease"):
+            self._passing = False
+            if (not keep_lease or self._stop.is_set()) and hasattr(self.control, "release_lease"):
                 self.control.release_lease("scheduler", self.holder)         # a one-off run (cron, CLI) must not block the next one; the loop keeps it between passes
 
     def _pass(self) -> Dict[str, Any]:
@@ -187,7 +192,7 @@ class ReminderScheduler:
 
     def stop(self) -> None:
         self._stop.set()
-        if hasattr(self.control, "release_lease"):
+        if hasattr(self.control, "release_lease") and not self._passing:      # mid-pass the lease is kept until the pass ends (run_once releases it), so no second server starts on the same customers
             try:
                 self.control.release_lease("scheduler", self.holder)       # let another server take over at once
             except Exception:                                              # noqa: BLE001
