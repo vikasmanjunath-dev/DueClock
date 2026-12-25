@@ -110,3 +110,4 @@ Format: date | what | test result | commit
 2026-12-25 | CI fix: test_security_headers expected a 10-character error reference; it is now the 16-character request id (T-119); the failure was in my last api.py change, found by the sqlite and postgres jobs on 844cb67. Lesson: run the whole suite, not a keyword subset, before pushing api.py changes | committed
 2026-12-25 | T-103 (5,000 records: 2.8 s, 114 MB), T-123 ETags, T-126 metrics + RefusedAmountSpike (one-hour window), T-127 noindex; own tests caught a double-counted session expiry; tasks T-141..T-169 added | committed
 2026-12-25 | T-131/132/147/148/149/165 route sweep: found B-076 (403/429/413 early answers had no request id, baseline headers or metrics) and two alerts without a runbook entry; fixed | committed
+2026-12-25 | correction: T-131/132/148 are BLOCKED, not done: their tests pass only with uncommitted fixes from the UI session (tests/core/test_route_sweep_pending.py, left uncommitted) | committed

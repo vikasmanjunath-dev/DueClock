@@ -134,8 +134,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-128 | M3 | i18n completeness: every English key exists in hi and kn tables or is listed as intentionally English | test | P2 | 2 | ✅ | — | `pytest tests/core/test_i18n_complete.py` green | KR5.2,R-008 |
 | T-129 | M3 | Long-word overflow check: Hindi/Kannada buyer page at 320 px with 60-character words, no horizontal scroll | test | P2 | 3 | ⬜ | — | `pytest tests/core/test_long_words.py` asserts `overflow-wrap` rules; browser check logged | KR5.2,KR4.3 |
 | T-130 | M3 | Focus-visible and reduced-motion rules asserted in the shared stylesheet | test | P3 | 1 | ⬜ | — | `pytest tests/core/test_css_a11y_rules.py` green | KR4.3 |
-| T-131 | M3 | Heading order and landmark check on every owner and buyer page (one h1, no skipped levels) | test | P2 | 3 | ✅ | — | `pytest tests/core/test_headings.py` green on 20 pages | KR4.3 |
-| T-132 | M3 | Form label audit: every input has a label or aria-label on every page | test | P2 | 2 | ✅ | — | `pytest tests/core/test_labels.py` green | KR4.3 |
+| T-131 | M3 | Heading order and landmark check on every owner and buyer page (one h1, no skipped levels) | test | P2 | 3 | 🟥 | — | `pytest tests/core/test_headings.py` green on 20 pages | KR4.3 |
+| T-132 | M3 | Form label audit: every input has a label or aria-label on every page | test | P2 | 2 | 🟥 | — | `pytest tests/core/test_labels.py` green | KR4.3 |
 | T-133 | M3 | Field-level server errors: `aria-invalid` and message beside the field on the 6 most used owner forms (T-075 first slice) | feat | P2 | 5 | ⬜ | T-075 | `pytest tests/core/test_owner_ui.py -k invalid` green for 6 forms | KR4.3 |
 | T-134 | M3 | Type-hint gate: `mypy --strict` on `clock.py`, `rules.py`, `adjustments.py`, `settlement.py` with 0 errors | ci | P3 | 4 | ✅ | — | `python3 -m mypy --strict dueclock/core/clock.py …` prints 0 errors | KR1.2,R-001 |
 | T-135 | M3 | Complexity report: list functions with cyclomatic complexity >15 in `dueclock/core` and split the worst 3 | refactor | P3 | 5 | ⬜ | — | `scripts/complexity.py` prints ≤0 functions >15 in the 3 files; tests green | R-012 |
@@ -151,7 +151,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-145 | M3 | Count refused amounts from owner-screen forms (adjustment, settlement) | feat | P3 | 2 | ⬜ | — | counter test per form | KR3.1 |
 | T-146 | M3 | Refused-amount and expiry metrics across worker processes (MULTIPROC) | test | P2 | 2 | ⬜ | — | aggregate test | KR3.1 |
 | T-147 | M3 | Runbook entry for every alert in `alerts.yml`, checked by test | docs | P2 | 1 | ✅ | — | test: each alert name appears | KR3.1 |
-| T-148 | M3 | Every `/p/` and `/app` response carries security headers (CSP, nosniff, frame denial) | test | P1 | 2 | ✅ | — | route-walk test | KR4.3 |
+| T-148 | M3 | Every `/p/` and `/app` response carries security headers (CSP, nosniff, frame denial) | test | P1 | 2 | 🟥 | — | route-walk test | KR4.3 |
 | T-149 | M3 | Route walk: every GET without credentials is 401/303/public-listed | test | P2 | 2 | ✅ | — | test with explicit public list | KR4.3 |
 | T-150 | M3 | Direct tests for bank_routes, buyer_routes, reminder_routes, scan_ui error paths | test | P1 | 1 | ⬜ | — | branch coverage >=90% on each | R-009 |
 | T-151 | M3 | Coverage report for `dueclock/core`; test the 10 least covered branches | test | P1 | 3 | ⬜ | — | coverage output in LOG.md | R-009 |
@@ -181,7 +181,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 106/151 | 70% | 111 h open |
+| M3 | 103/151 | 68% | 118 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
