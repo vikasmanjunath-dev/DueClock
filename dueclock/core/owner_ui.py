@@ -17,6 +17,7 @@ from urllib.parse import parse_qs
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from .tokens import same
 from . import reconcile
 from .bank_import import parse_csv
 from .cadence_plan import STEPS
@@ -281,7 +282,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
         f = await form(request)
-        if not hmac.compare_digest(f.get("csrf", ""), a[2]):
+        if not same(f.get("csrf", ""), a[2]):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         return a + (f,)
 
@@ -327,7 +328,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         tok = u.sessions.verify(request.cookies.get("dc_oidc"), int(now))
         parts = tok[0].split("|") if tok else []
         q = request.query_params
-        if len(parts) != 4 or parts[0] != "oidc" or not hmac.compare_digest(parts[1], q.get("state", "")) or q.get("error") or not q.get("code"):
+        if len(parts) != 4 or parts[0] != "oidc" or not same(parts[1], q.get("state", "")) or q.get("error") or not q.get("code"):
             return _sso_fail("Sign-in was cancelled or expired. Please try again.", ip, now, recent)
         try:
             email = oidc.complete(cfg, u.public_base_url + "/app/oidc/callback", q["code"], {"state": parts[1], "nonce": parts[2], "verifier": parts[3]}, now)
@@ -458,7 +459,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         from urllib.parse import parse_qs as _pq
         f = _pq((await request.body())[:20000].decode("utf-8", "ignore"), keep_blank_values=True)
         one = lambda k: (f.get(k) or [""])[0]
-        if not hmac.compare_digest(one("csrf"), a[1]):
+        if not same(one("csrf"), a[1]):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         action, picked = one("action"), list(dict.fromkeys(f.get("tenant") or []))
         note = None
@@ -535,7 +536,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         a = _adviser(request)
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
-        if not hmac.compare_digest((await form(request)).get("csrf", ""), a[1]) or u.control.get_grant(a[0]["id"], tenant_id) is None:
+        if not same((await form(request)).get("csrf", ""), a[1]) or u.control.get_grant(a[0]["id"], tenant_id) is None:
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         ctx = u.control.context_by_id(tenant_id)
         u.control.store_for(ctx).audit(a[0]["email"], "adviser.open", f"opened as {u.control.get_grant(a[0]['id'], tenant_id)}")
@@ -546,7 +547,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         a = _adviser(request)
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
-        if not hmac.compare_digest((await form(request)).get("csrf", ""), a[1]):
+        if not same((await form(request)).get("csrf", ""), a[1]):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         return _issue(a[0]["id"], "-", request)
 
@@ -994,7 +995,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             return RedirectResponse("/app/login", status_code=303)
         store, _, csrf = a
         fm = await request.form()
-        if not hmac.compare_digest(str(fm.get("csrf", "")), csrf):
+        if not same(str(fm.get("csrf", "")), csrf):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         if store.get_invoice(invoice_id) is None or u.store_evidence is None:
             return html(not_found_page(), 404)
@@ -1108,7 +1109,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         problems = None
         if request.method == "POST":
             f = await form(request)
-            if not hmac.compare_digest(f.get("csrf", ""), csrf):
+            if not same(f.get("csrf", ""), csrf):
                 return html(not_found_page().replace("Not found", "Request not allowed"), 403)
             edited = f.get("text", "")[:20000]
             problems = NT.check_text(edited, kind, view, sup, u.today_fn())
@@ -1262,7 +1263,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         store, _ctx, csrf = a
         try:
             async with request.form() as fm:
-                if not hmac.compare_digest(str(fm.get("csrf", "")), csrf):
+                if not same(str(fm.get("csrf", "")), csrf):
                     return html(not_found_page().replace("Not found", "Request not allowed"), 403)
                 up = fm.get("file")
                 data = await up.read(5 * 1024 * 1024 + 1) if up is not None and hasattr(up, "read") else b""

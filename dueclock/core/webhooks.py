@@ -6,6 +6,7 @@ Endpoint URLs are checked against server-side request forgery: https only (unles
 link-local address, checked again at delivery time.
 """
 from __future__ import annotations
+from .tokens import same
 
 import hashlib
 import hmac
@@ -41,7 +42,7 @@ def verify_signature(secret: str, body: bytes, header: str, tolerance_s: int = 3
         return False
     if abs((int(time.time()) if now is None else now) - ts) > tolerance_s:
         return False
-    return hmac.compare_digest(sign(secret, body, ts), header)
+    return same(sign(secret, body, ts), header)
 
 
 def _resolve(host: str) -> List[str]:

@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from .tokens import same
 from .i18n import norm_lang
 from .language_review import offered_languages
 from .channels import CHANNELS, valid_email
@@ -124,7 +125,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
         secret = sms_webhook_secret or os.environ.get("DUECLOCK_SMS_WEBHOOK_SECRET")
         if not secret:
             raise HTTPException(status_code=403, detail="webhook not configured")
-        if not hmac.compare_digest(hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest(), request.headers.get("X-Signature", "")):
+        if not same(hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest(), request.headers.get("X-Signature", "")):
             raise HTTPException(status_code=403, detail="bad signature")
         try:
             data = json.loads(raw)
@@ -149,7 +150,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
     @app.get("/v1/webhooks/whatsapp")
     def wa_verify(request: Request):
         q = request.query_params
-        if wa_verify_token and q.get("hub.mode") == "subscribe" and hmac.compare_digest(q.get("hub.verify_token", ""), wa_verify_token):
+        if wa_verify_token and q.get("hub.mode") == "subscribe" and same(q.get("hub.verify_token", ""), wa_verify_token):
             return HTMLResponse(q.get("hub.challenge", ""))
         raise HTTPException(status_code=403, detail="verification failed")
 
@@ -159,7 +160,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
         if not wa_app_secret:
             raise HTTPException(status_code=403, detail="webhook not configured")
         want = "sha256=" + hmac.new(wa_app_secret.encode(), raw, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(want, request.headers.get("X-Hub-Signature-256", "")):
+        if not same(want, request.headers.get("X-Hub-Signature-256", "")):
             raise HTTPException(status_code=403, detail="bad signature")
         try:
             data = json.loads(raw)

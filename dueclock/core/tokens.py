@@ -26,6 +26,11 @@ def _unb64(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
+def same(a: str, b: str) -> bool:
+    """Constant-time comparison of two texts. `hmac.compare_digest` raises TypeError on non-ASCII text, and anyone can put that in a header or a form field (B-045)."""
+    return hmac.compare_digest(a.encode("utf-8", "replace"), b.encode("utf-8", "replace"))
+
+
 @dataclass(frozen=True)
 class Claims:
     tenant_id: str
@@ -97,7 +102,7 @@ class SessionSigner:
         """The same session (same expiry and nonce) with the idle clock restarted, or None when it needs no refresh yet or is not a valid idle-tracked cookie."""
         try:
             body, sig = (value or "").split(".")
-            if not hmac.compare_digest(sig, self._sig(body)):
+            if not same(sig, self._sig(body)):
                 return None
             d = json.loads(_unb64(body))
             if "i" not in d or now_epoch - int(d["i"]) < min_gap_s:
@@ -111,7 +116,7 @@ class SessionSigner:
     def verify(self, value: Optional[str], now_epoch: int, idle_s: Optional[int] = None) -> Optional[tuple]:
         try:
             body, sig = (value or "").split(".")
-            if not hmac.compare_digest(sig, self._sig(body)):
+            if not same(sig, self._sig(body)):
                 return None
             d = json.loads(_unb64(body))
             if int(d["e"]) <= now_epoch:

@@ -95,4 +95,4 @@ def verify_webhook(secret: str, body: bytes, signature_header: str, tolerance_s:
     if abs((int(time.time()) if now is None else now) - ts) > tolerance_s:
         return False
     want = "t=%d,v1=%s" % (ts, hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest())
-    return hmac.compare_digest(want, signature_header)
+    return hmac.compare_digest(want.encode(), signature_header.encode("utf-8", "replace"))   # text comparison raises on non-ASCII

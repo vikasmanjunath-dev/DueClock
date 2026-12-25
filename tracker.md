@@ -116,7 +116,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-112 | M7 | Tally XML parser on truncated replies | test | P2 | 2 | ✅ | — | every prefix of a fixture raises the typed error | KR2.1,R-002,M7 |
 | T-113 | M7 | Connector queue survives a kill between send and ack | test | P2 | 3 | ⬜ | — | test replays without duplicate | D-002,KR2.1,M7 |
 | T-114 | M7 | Connector retries with backoff when the server is down | test | P2 | 2 | ⬜ | — | fake server: bounded attempts | KR2.1,M7 |
-| T-115 | M7 | Python SDK client against the in-process app | test | P2 | 3 | ⬜ | — | each public method has one passing call | KR2.1,D-012,M7 |
+| T-115 | M7 | Python SDK client against the in-process app | test | P2 | 3 | ✅ | — | each public method has one passing call | KR2.1,D-012,M7 |
 | T-116 | M7 | JS SDK smoke test under node in CI | test | P3 | 3 | ⬜ | — | `node --test` calls 3 routes on a mock | D-012,M7 |
 | T-117 | M7 | `openapi.json` routes all appear in `docs/API_Reference.md` | test | P2 | 2 | ✅ | — | drift test | KR4.2,M7 |
 | T-118 | M7 | Every env var read in code is in `docs/CLI_and_Config.md` | test | P2 | 2 | ✅ | — | AST test | KR4.2,M7 |
@@ -159,7 +159,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
-| M7 | 23/68 | 34% | 115 h open |
+| M7 | 24/68 | 35% | 112 h open |
 <!-- progress:end -->
 
 ## Blockers

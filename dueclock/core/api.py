@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
+from .tokens import same
 from .csvsafe import cell
 from .limits import SaneDate
 from .envcfg import number
@@ -329,7 +330,7 @@ def create_core_app(
         secret = os.environ.get("DUECLOCK_METRICS_TOKEN")
         if not secret:
             raise HTTPException(status_code=404, detail="not found")           # off unless a token is configured
-        if not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip(), secret):
+        if not same((authorization or "").removeprefix("Bearer ").strip(), secret):
             raise HTTPException(status_code=401, detail="metrics token missing or wrong")
 
     @app.get("/v1/metrics", include_in_schema=False)
@@ -358,7 +359,7 @@ def create_core_app(
         """Serverless hosts (Vercel) call this on a schedule instead of running the in-process scheduler. Protected by DUECLOCK_CRON_SECRET
         (Vercel sends it as `Authorization: Bearer <CRON_SECRET>`). Safe to call twice: each reminder step is claimed by a UNIQUE row."""
         secret = os.environ.get("DUECLOCK_CRON_SECRET") or os.environ.get("CRON_SECRET")
-        if not secret or not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip(), secret):
+        if not secret or not same((authorization or "").removeprefix("Bearer ").strip(), secret):
             raise HTTPException(status_code=401, detail="cron secret missing or wrong")
         from .scheduler import ReminderScheduler
         return ReminderScheduler(control, engine).run_once()
