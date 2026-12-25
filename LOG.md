@@ -86,3 +86,4 @@ Format: date | what | test result | commit
 2026-12-25 | B-035 fixed (NUL in text params crashed PostgreSQL requests): found by test_fuzz_owner in CI postgres; local PG 3 modes x test_fuzz_owner = 3 passed each | committed
 2026-12-25 | Audit: tests/core/test_fuzz_api_numbers.py (huge/negative/non-finite amounts, impossible dates on sync, adjustments, settlements, bank import) found B-036 (OverflowError -> 500); fixed with limits.MAX_RUPEES. Full SQLite suite 955 passed 25 skipped; new tests green in 3 PG modes | committed
 2026-12-25 | Owner_Guide.md: new section 'Your data, and staying signed in' (export zip, 2 h idle sign-out, amount cap) | committed
+2026-12-25 | Audit: tests/core/test_tally_parse_hostile.py: entity-expansion bomb refused by expat 2.5 (amplification limit), external entities undefined (no file read, no fetch), 5000-deep nesting survives; version guard test (expat >= 2.4). No bug found | committed
