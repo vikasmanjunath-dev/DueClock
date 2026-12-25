@@ -120,3 +120,4 @@ Format: date | what | test result | commit
 2026-12-25 | T-173/178/179/181/183/185 cursor, cross-tenant replay and limits, dead links, secrets in exports: no bug | committed
 2026-12-25 | T-220 public-post map hard cap (rotating addresses could grow it for a whole window) | committed
 2026-12-25 | status: T-182 erasure scrubs queued webhook events, also after a re-sync. Done today: 41 tasks, B-076..B-081; blocked T-131/132/148 (UI session's uncommitted work); next T-174, T-188, T-196; full suite 1144 passed/26 skipped | committed
+2026-12-25 | correction: T-182 is BLOCKED: webhook scrubbing and the no-resurrection marker are only in the UI session's uncommitted store.py; test left uncommitted as test_erasure_outbox_pending.py | committed
