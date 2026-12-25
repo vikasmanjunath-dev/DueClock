@@ -49,3 +49,15 @@ def test_hostile_multipart_and_json_bodies_are_refused_not_crashed(tmp_path):
                             ("multipart/form-data", b"garbage"), ("application/json", b"{\"csrf\":\"" + csrf.encode() + b"\"}"), ("application/x-www-form-urlencoded", b"%ZZ&=&&csrf")):
             r = e.c.post(path, content=data, headers={"content-type": ctype})
             assert r.status_code < 500, (path, ctype, r.status_code)
+
+
+def test_a_nul_character_is_dropped_before_it_reaches_the_database(tmp_path):
+    """PostgreSQL refuses NUL in text (found by CI); the wrapper strips it for every backend so a name or note never crashes a request."""
+    from dueclock.core.store import Database, _no_nul
+    assert _no_nul(("a\x00b", 3, b"\x00", None)) == ("ab", 3, b"\x00", None)
+    db = Database(str(tmp_path / "t.db"))
+    db.execute("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT)")
+    db.execute("INSERT INTO t VALUES (?, ?)", ("k\x001", "na\x00me"))
+    assert db.insert_unique("INSERT INTO t VALUES (?, ?)", ("k2", "x\x00y")) is True
+    assert db.query("SELECT id, v FROM t ORDER BY id") == [{"id": "k1", "v": "name"}, {"id": "k2", "v": "xy"}]
+    assert db.one("SELECT v FROM t WHERE id = ?", ("k\x002",))["v"] == "xy"                  # lookups drop it too, so the same text finds the same row

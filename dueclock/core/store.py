@@ -174,6 +174,13 @@ def split_schema_param(url: str) -> Tuple[str, Optional[str]]:
     return urlunparse(parsed._replace(query=urlencode({k: v[0] for k, v in q.items()}))), schema
 
 
+def _no_nul(params: Tuple) -> Tuple:
+    """A NUL character is never part of a name, note or address, and PostgreSQL refuses it outright (SQLite would keep it). Dropped from every text parameter so both behave alike."""
+    if any(isinstance(v, str) and "\x00" in v for v in params):
+        return tuple(v.replace("\x00", "") if isinstance(v, str) else v for v in params)
+    return params
+
+
 def _plain(v: Any) -> Any:
     """PostgreSQL returns SUM() of bigint as Decimal; the rest of the code expects int/float."""
     if isinstance(v, Decimal):
@@ -319,6 +326,7 @@ class Database:
 
     def insert_unique(self, sql: str, params: Tuple = ()) -> bool:
         """INSERT that returns False on a UNIQUE violation (anything else raises). Never aborts an enclosing transaction (savepoint on PostgreSQL)."""
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             if self.kind == "pg":
@@ -355,6 +363,7 @@ class Database:
             return True
 
     def execute(self, sql: str, params: Tuple = ()) -> int:
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             try:
@@ -373,6 +382,7 @@ class Database:
             return cur.rowcount
 
     def query(self, sql: str, params: Tuple = ()) -> List[Dict[str, Any]]:
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             try:
