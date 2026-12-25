@@ -14,6 +14,31 @@ def rows(text, first_col_re):
     return [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in text.splitlines() if ln.startswith("|") and re.match(first_col_re, ln.strip("| ").split("|")[0].strip())]
 
 
+def log_errors(path: str) -> list:
+    """LOG.md is append-only: every entry starts with a real date, has at least a date and a text field separated by bars, dates never go backwards, and no control characters."""
+    import datetime as _dt
+    if not os.path.exists(path):
+        return []
+    errs, last = [], ""
+    for n, ln in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+        if re.search(r"[\x00-\x08\x0b-\x1f]", ln):
+            errs.append(f"LOG.md:{n}: control character")
+        if not re.match(r"^\d{4}-\d\d-\d\d \|", ln):
+            continue
+        d = ln[:10]
+        try:
+            _dt.date.fromisoformat(d)
+        except ValueError:
+            errs.append(f"LOG.md:{n}: not a date: {d}")
+            continue
+        if len([c for c in ln.split("|") if c.strip()]) < 2:
+            errs.append(f"LOG.md:{n}: needs a date and a text")
+        if d < last:
+            errs.append(f"LOG.md:{n}: date {d} goes back from {last}")
+        last = max(last, d)
+    return errs
+
+
 def main(check_only: bool = False) -> int:
     goals, bp, plan, tr = read("goals.md"), read("blueprint.md"), read("plan.md"), read("tracker.md")
     errs = []
@@ -72,6 +97,7 @@ def main(check_only: bool = False) -> int:
             errs.append("tracker.md progress block is stale: run python3 scripts/check_os_files.py")
         else:
             open(os.path.join(ROOT, "tracker.md"), "w", encoding="utf-8").write(new)
+    errs += log_errors(os.path.join(ROOT, "LOG.md"))
     for e in errs:
         print("FAIL", e)
     print("OK" if not errs else f"{len(errs)} problem(s)", "| tasks", len(tasks), "| KR", len(defined["KR"]), "| R", len(defined["R"]), "| D", len(defined["D"]))
