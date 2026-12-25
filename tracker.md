@@ -147,9 +147,9 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-141 | M3 | ETag routes on PostgreSQL: same tags, 304s | test | P1 | 1 | ⬜ | — | `test_etag.py` green in 3 PG passes | R-011 |
 | T-142 | M3 | Python and JS SDKs send If-None-Match and reuse the cached body | feat | P3 | 2 | ⬜ | — | SDK test: second read is a 304 | R-011 |
 | T-143 | M3 | Document ETag/304 in the API reference generator | docs | P3 | 1 | ⬜ | — | `make_docs.py` output names ETag; drift test green | KR4.2 |
-| T-144 | M3 | ETag under Idempotency-Key, rate limit and read-only key | test | P2 | 1 | ⬜ | — | test per combination | KR4.3 |
-| T-145 | M3 | Count refused amounts from owner-screen forms (adjustment, settlement) | feat | P3 | 2 | ⬜ | — | counter test per form | KR3.1 |
-| T-146 | M3 | Refused-amount and expiry metrics across worker processes (MULTIPROC) | test | P2 | 2 | ⬜ | — | aggregate test | KR3.1 |
+| T-144 | M3 | ETag under Idempotency-Key, rate limit and read-only key | test | P2 | 1 | ✅ | — | test per combination | KR4.3 |
+| T-145 | M3 | Count refused amounts from owner-screen forms (adjustment, settlement) | feat | P3 | 2 | ✅ | — | counter test per form | KR3.1 |
+| T-146 | M3 | Refused-amount and expiry metrics across worker processes (MULTIPROC) | test | P2 | 2 | ✅ | — | aggregate test | KR3.1 |
 | T-147 | M3 | Runbook entry for every alert in `alerts.yml`, checked by test | docs | P2 | 1 | ✅ | — | test: each alert name appears | KR3.1 |
 | T-148 | M3 | Every `/p/` and `/app` response carries security headers (CSP, nosniff, frame denial) | test | P1 | 2 | 🟥 | — | route-walk test | KR4.3 |
 | T-149 | M3 | Route walk: every GET without credentials is 401/303/public-listed | test | P2 | 2 | ✅ | — | test with explicit public list | KR4.3 |
@@ -181,7 +181,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 105/151 | 70% | 114 h open |
+| M3 | 108/151 | 72% | 109 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |

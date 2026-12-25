@@ -28,6 +28,7 @@ from .store import SIGNED_IN_ACTOR
 from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, ROLE, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
 from .buyer_page import fmt_date
 from .metrics import REGISTRY
+from .http_extras import form_amount
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
 from .tokens import SessionSigner, TokenSigner
 
@@ -1172,7 +1173,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     async def act_adjustment(invoice_id: str, request: Request):
         def fn(s, r, f):
             try:
-                u.add_adjustment(s, invoice_id, f.get("kind", ""), date.fromisoformat(f.get("date", "")), float((f.get("amount") or "").replace(",", "")), (f.get("note") or "")[:200], "owner screen")
+                u.add_adjustment(s, invoice_id, f.get("kind", ""), date.fromisoformat(f.get("date", "")), form_amount(f.get("amount")), (f.get("note") or "")[:200], "owner screen")
             except (ValueError, LookupError):
                 return ("", "invalid")
             return "adjustment"
@@ -1290,7 +1291,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     @app.post("/app/credits/{credit_id}/manual")
     async def act_manual(credit_id: str, request: Request):
         def fn(s, f):
-            amount = float(f.get("amount", "").replace(",", ""))
+            amount = form_amount(f.get("amount"))
             inv = s.get_invoice(f.get("invoice_id", ""))
             if inv is None:
                 raise reconcile.ReconError("invoice not found", 422)
