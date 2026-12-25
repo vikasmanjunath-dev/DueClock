@@ -96,8 +96,11 @@ def parse_csv(text: str, source: str = "csv") -> ImportResult:
         r = ImportResult()
         r.errors.append("no header row with a date and a narration column was found")
         return r
-    reader = csv.DictReader(io.StringIO("\n".join(lines[start:])))
-    return parse_rows([dict(r) for r in reader], source)
+    try:
+        rows = [dict(r) for r in csv.DictReader(io.StringIO("\n".join(lines[start:])))]
+    except csv.Error:                                                        # not a ValueError, so no caller would catch it (B-043)
+        raise ValueError("this file is not a readable CSV: one of its lines is too long or a quote is left open")
+    return parse_rows(rows, source)
 
 
 # ---- PDF statements (text layer only; no OCR). Layout differs per bank, so the reader leans on the one thing every statement has: a running balance.
