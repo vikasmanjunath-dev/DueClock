@@ -99,7 +99,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-093 | M3 | Buyer link forging matrix: tampered, expired, revoked, other-tenant, truncated tokens all give the same 404 | test | P0 | 2 | ✅ | — | `pytest tests/core/test_link_matrix.py`: 12 variants, identical body and status | KR4.3,G2 |
 | T-094 | M3 | Tenant isolation sweep: with two tenants, every GET route given the other tenant's ids returns 404/403, never data | test | P0 | 4 | ✅ | — | `pytest tests/core/test_tenant_isolation_sweep.py` covers every `/v1` and `/app` route with an id parameter | KR4.3,R-001 |
 | T-095 | M3 | Secrets-in-logs sweep: run 10 flows, capture all log output, assert no API key, token, mobile or email | test | P1 | 3 | ✅ | — | `pytest tests/core/test_log_secrets.py` green | KR4.3 |
-| T-096 | M3 | HTTP verb sweep: HEAD/OPTIONS/TRACE/PUT on every route gives 2xx/4xx, never 5xx | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_verb_sweep.py` green | KR4.3 |
+| T-096 | M3 | HTTP verb sweep: HEAD/OPTIONS/TRACE/PUT on every route gives 2xx/4xx, never 5xx | test | P2 | 2 | ✅ | — | `pytest tests/core/test_verb_sweep.py` green | KR4.3 |
 | T-097 | M3 | CORS audit: no wildcard with credentials; preflight answers asserted for `/v1` and none for `/app` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_cors.py` green | KR4.3 |
 | T-098 | M3 | Content-type confusion: JSON routes given form/multipart/XML bodies return 4xx | test | P2 | 2 | ✅ | — | `pytest tests/core/test_content_types.py` green | KR4.3 |
 | T-099 | M3 | `docs/Security.md`: threat model, trust boundaries and the test that backs each control | docs | P2 | 3 | ⬜ | — | every control row names an existing test file (checked by `tests/core/test_security_doc.py`) | R-005,KR4.3 |
@@ -189,9 +189,9 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-183 | M3 | Evidence download content types cannot run script (nosniff, attachment) | test | P2 | 2 | ✅ | — | test | R-005 |
 | T-184 | M3 | PDF and CSV upload bombs are bounded in time and memory | test | P2 | 2 | ✅ | — | test with budget | R-005 |
 | T-185 | M3 | Webhook secret never appears in API reads, logs or export | test | P1 | 2 | ✅ | — | test | R-005 |
-| T-186 | M3 | Webhook pinning behind HTTP_PROXY with https URL still pins | feat | P2 | 2 | ⬜ | — | test | R-005 |
-| T-187 | M3 | IDN webhook host delivers with punycode SNI | test | P2 | 1 | ⬜ | — | test | R-003 |
-| T-188 | M3 | Webhook delivery honours remaining pass budget per attempt | test | P3 | 1 | ⬜ | — | test with fake clock | KR3.3 |
+| T-186 | M3 | Webhook pinning behind HTTP_PROXY with https URL still pins | feat | P2 | 2 | ✅ | — | test | R-005 |
+| T-187 | M3 | IDN webhook host delivers with punycode SNI | test | P2 | 1 | ✅ | — | test | R-003 |
+| T-188 | M3 | Webhook delivery honours remaining pass budget per attempt | test | P3 | 1 | ✅ | — | test with fake clock | KR3.3 |
 | T-189 | M3 | Reminder send crash between claim and send: no double send on restart | test | P2 | 2 | ✅ | — | fault test | KR3.3 |
 | T-190 | M3 | Database locked during reminder pass: retried next pass, not lost | test | P2 | 2 | ✅ | — | fault test | KR3.3 |
 | T-191 | M3 | Clock jumps backwards: no repeated reminder steps | test | P2 | 2 | ✅ | — | test | KR3.3 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 145/211 | 69% | 152 h open |
+| M3 | 149/211 | 71% | 146 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
