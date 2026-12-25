@@ -6,7 +6,8 @@ behaviour and generated docs are the same. Names it needs from the app are passe
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
+from . import paging as _paging
 from . import reconcile
 from .bank_import import parse_csv, parse_rows
 from .ingest import MAX_RECORDS
@@ -56,8 +57,10 @@ def mount_bank_routes(app: FastAPI, *, auto_confirm_at, now_fn, tenant) -> None:
         return reconcile.import_credits(store, parsed, auto_confirm_at=auto_confirm_at)
 
     @app.get("/v1/credits")
-    def list_credits(status: Optional[str] = None, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
-        return {"credits": [_credit_view(store, c) for c in store.list_credits(status)]}
+    def list_credits(status: Optional[str] = None, limit: int = Query(default=200, ge=1, le=1000), cursor: Optional[str] = Query(default=None, max_length=200), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+        """Newest first. Up to ``limit`` rows (default 200; it used to stop silently at 200); follow ``next_cursor`` for the rest."""
+        rows, nxt = _paging.page(store.list_credits(status, limit=1_000_000), lambda r: (str(r["txn_date"]), str(r.get("imported_at") or "")), limit, cursor, reverse=True)
+        return {"credits": [_credit_view(store, c) for c in rows], "next_cursor": nxt}
 
     @app.get("/v1/credits/{credit_id}")
     def get_credit(credit_id: str, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
