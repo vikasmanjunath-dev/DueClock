@@ -230,7 +230,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-224 | M3 | Time zones: suite subset passes under UTC-12 and UTC+14 | test | P2 | 1 | ⬜ | — | run logged | KR1.2 |
 | T-225 | M3 | Interest is monotonic in days overdue (property) | test | P2 | 2 | ⬜ | — | 200 cases | KR1.2 |
 | T-226 | M3 | Settlement never returns negative amounts (property) | test | P2 | 2 | ⬜ | — | 200 cases | KR1.2 |
-| T-227 | M3 | Bank CSV dialects: BOM, semicolons, quoted newlines, blank headers | test | P2 | 2 | ⬜ | — | parse table test | R-003 |
+| T-227 | M3 | Bank CSV dialects: BOM, semicolons, quoted newlines, blank headers | test | P2 | 2 | ✅ | — | parse table test | R-003 |
 | T-228 | M3 | Tally sync with duplicate GUIDs inside one batch | test | P2 | 2 | ⬜ | — | defined outcome test | R-002 |
 | T-229 | M3 | Delete merged test duplicates between audit and sweep files | chore | P3 | 1 | ⬜ | — | suite count explained | R-009 |
 
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 127/211 | 60% | 186 h open |
+| M3 | 128/211 | 61% | 184 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
