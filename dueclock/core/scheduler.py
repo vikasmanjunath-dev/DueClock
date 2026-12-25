@@ -14,7 +14,7 @@ import os
 from datetime import datetime, timezone
 import sys
 import threading
-from typing import Any, Dict, Optional
+from typing import Any, AsyncIterator, Callable, Dict, Optional
 
 from .envcfg import number
 
@@ -24,6 +24,8 @@ log = logging.getLogger("dueclock.scheduler")
 class ReminderScheduler:
     def __init__(self, control: Any, engine: Any, interval_s: int = 3600, first_delay_s: int = 60):
         self.control, self.engine = control, engine
+        self.digest_fn: Optional[Callable[..., Any]] = None          # set by attach()
+        self.worklist_fn: Optional[Callable[..., Any]] = None
         self.interval_s, self.first_delay_s = max(60, int(interval_s)), max(0, int(first_delay_s))
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -203,17 +205,17 @@ class ReminderScheduler:
             self._thread.join(timeout=5)
 
 
-class _StdoutHandler(logging.StreamHandler):
+class _StdoutHandler(logging.StreamHandler):   # type: ignore[type-arg]
     """Writes to whatever sys.stdout is at the moment of logging (stays correct if stdout is redirected or replaced)."""
     def __init__(self) -> None:
         super().__init__(sys.stdout)
 
     @property
-    def stream(self):                                          # type: ignore[override]
+    def stream(self) -> Any:
         return sys.stdout
 
     @stream.setter
-    def stream(self, value) -> None:
+    def stream(self, value: Any) -> None:
         pass
 
 
@@ -246,7 +248,7 @@ def attach(app: Any, env: Any) -> Optional[ReminderScheduler]:
     inner = app.router.lifespan_context
 
     @asynccontextmanager
-    async def lifespan(a):
+    async def lifespan(a: Any) -> AsyncIterator[Any]:
         start()
         try:
             async with inner(a) as state:

@@ -7,7 +7,7 @@ import sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-STRICT = ["clock", "rules", "adjustments", "settlement", "pinned", "http_extras"]
+STRICT = ["clock", "rules", "adjustments", "settlement", "pinned", "http_extras", "paging", "limits", "csvsafe", "reqid", "tokens", "metrics", "scheduler"]
 
 
 @pytest.mark.skipif(importlib.util.find_spec("mypy") is None, reason="mypy is not installed")
