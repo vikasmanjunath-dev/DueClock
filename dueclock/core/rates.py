@@ -101,4 +101,4 @@ class RateTable:
         return json.dumps({
             "verified_through": self.verified_through.isoformat() if self.verified_through else None,
             "rows": [{"effective_from": e.effective_from.isoformat(), "bank_rate_pct": e.bank_rate_pct, "confirmed": e.confirmed, "source": e.source, "source_url": e.source_url}
-                     for e in self.entries]}, indent=2)
+                     for e in self.entries]}, indent=2)  # nomut: pretty-printing width only
