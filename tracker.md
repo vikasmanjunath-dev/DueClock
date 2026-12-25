@@ -103,7 +103,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-097 | M3 | CORS audit: no wildcard with credentials; preflight answers asserted for `/v1` and none for `/app` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_cors.py` green | KR4.3 |
 | T-098 | M3 | Content-type confusion: JSON routes given form/multipart/XML bodies return 4xx | test | P2 | 2 | ✅ | — | `pytest tests/core/test_content_types.py` green | KR4.3 |
 | T-099 | M3 | `docs/Security.md`: threat model, trust boundaries and the test that backs each control | docs | P2 | 3 | ⬜ | — | every control row names an existing test file (checked by `tests/core/test_security_doc.py`) | R-005,KR4.3 |
-| T-100 | M3 | API-level chaos: database connection killed mid-request returns 503 and the next request succeeds (SQLite and PG) | test | P1 | 4 | ⬜ | — | `tests/core/test_chaos_db.py` green on SQLite and PG pass 1 | KR3.1,R-003 |
+| T-100 | M3 | API-level chaos: database connection killed mid-request returns 503 and the next request succeeds (SQLite and PG) | test | P1 | 4 | ✅ | — | `tests/core/test_chaos_db.py` green on SQLite and PG pass 1 | KR3.1,R-003 |
 | T-101 | M3 | Scheduler lease takeover: worker killed mid-pass, second worker takes over after lease expiry, no double send | test | P0 | 3 | ✅ | — | `pytest tests/core/test_lease_takeover.py` green; `reminder_events` unique per step | KR3.3,G2 |
 | T-102 | M3 | Webhook retry/backoff schedule asserted with a fake clock (attempt times, dead-letter after N) | test | P2 | 2 | ✅ | — | `pytest tests/core/test_webhook_backoff.py` green | KR3.1 |
 | T-103 | M3 | Large-sync budget: 5,000 records sync in ≤30 s and ≤300 MB peak on SQLite (`scripts/perf_check.py`) | test | P2 | 2 | ⬜ | — | `python3 scripts/perf_check.py --records 5000` prints PASS | A-007,R-011 |
@@ -131,7 +131,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-125 | M3 | Webhook event catalogue generated into docs (event names, payload fields) with a drift test | docs | P3 | 3 | ⬜ | — | `pytest tests/core/test_event_catalogue.py` green | KR4.2 |
 | T-126 | M3 | Metrics for exports, session expiries and refused amounts; alert rule for refused-amount spikes | feat | P3 | 3 | ⬜ | — | `pytest tests/core/test_metrics_new.py` green; `deploy/alerts.yml` regenerated | KR3.1 |
 | T-127 | M3 | `noindex` and `no-store` on every `/app` page; `/robots.txt` disallows `/app` and `/p` | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_noindex.py` green | KR4.3 |
-| T-128 | M3 | i18n completeness: every English key exists in hi and kn tables or is listed as intentionally English | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_i18n_complete.py` green | KR5.2,R-008 |
+| T-128 | M3 | i18n completeness: every English key exists in hi and kn tables or is listed as intentionally English | test | P2 | 2 | ✅ | — | `pytest tests/core/test_i18n_complete.py` green | KR5.2,R-008 |
 | T-129 | M3 | Long-word overflow check: Hindi/Kannada buyer page at 320 px with 60-character words, no horizontal scroll | test | P2 | 3 | ⬜ | — | `pytest tests/core/test_long_words.py` asserts `overflow-wrap` rules; browser check logged | KR5.2,KR4.3 |
 | T-130 | M3 | Focus-visible and reduced-motion rules asserted in the shared stylesheet | test | P3 | 1 | ⬜ | — | `pytest tests/core/test_css_a11y_rules.py` green | KR4.3 |
 | T-131 | M3 | Heading order and landmark check on every owner and buyer page (one h1, no skipped levels) | test | P2 | 3 | ⬜ | — | `pytest tests/core/test_headings.py` green on 20 pages | KR4.3 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 80/122 | 66% | 123 h open |
+| M3 | 82/122 | 67% | 117 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
