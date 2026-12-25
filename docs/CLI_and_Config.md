@@ -23,6 +23,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_BACKUP_HOURS` | `dueclock/core/envcfg.py` |
 | `DUECLOCK_BACKUP_KEEP` | `dueclock/core/envcfg.py` |
 | `DUECLOCK_BENCH_RELEASE` | `dueclock/core/benchmarks.py` |
+| `DUECLOCK_BUILD_ID` | `dueclock/core/api.py` |
 | `DUECLOCK_CONTROL_DB_URL` | `dueclock/core/cli.py` |
 | `DUECLOCK_CRON_SECRET` | `dueclock/core/api.py` |
 | `DUECLOCK_DATA_DIR` | `dueclock/core/api.py` |

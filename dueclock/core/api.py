@@ -23,6 +23,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
+from . import reqid
 from .envcfg import number
 from .i18n import norm_lang, t as _tr
 from .language_review import offered_languages
@@ -180,10 +181,25 @@ def create_core_app(
                     public_posts.pop(k, None)
         return await call_next(request)
 
+    reqid.install()
+
+    @app.middleware("http")
+    async def request_id(request: Request, call_next):
+        rid = reqid.new_id(request.headers.get("x-request-id", ""))
+        request.state.request_id = rid                              # the 500 handler runs outside this middleware and reads it from here
+        token = reqid.set_current(rid)
+        try:
+            resp = await call_next(request)
+        finally:
+            reqid.reset(token)
+        resp.headers["X-Request-ID"] = rid
+        return resp
+
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception):
         """Anything unexpected: log it once with a short reference and answer with a generic message (never a stack trace, file path or customer data)."""
-        ref = uuid.uuid4().hex[:10]
+        ref = getattr(request.state, "request_id", None) or uuid.uuid4().hex[:10]
+        reqid.set_current(ref)                                                                    # this handler runs outside the request middleware: log lines still carry the id          # the reference a user quotes is the request id, so support finds the log lines at once
         if _transient_db_error(exc):                                    # a locked or dropped database is "try again shortly", not a bug (B-047)
             logging.getLogger("dueclock.api").warning("database unavailable ref=%s %s %s: %s", ref, request.method, request.url.path, type(exc).__name__)
             if request.url.path.startswith(("/app", "/p/")) and "text/html" in request.headers.get("accept", ""):
@@ -248,18 +264,25 @@ def create_core_app(
     async def api_rate_limit(request: Request, call_next):
         key = request.headers.get("x-api-key")
         path = request.url.path
+        left = None
         if rate_per_min > 0 and key and path.startswith("/v1/") and not path.startswith(("/v1/webhooks/", "/v1/health", "/v1/ready", "/v1/cron", "/v1/metrics", "/v1/slo")):
             now = time.monotonic()                                  # real elapsed time, immune to the app's (possibly injected) clock
             tokens, last = buckets.get(hashlib.sha256(key.encode()).hexdigest(), [float(rate_per_min), now])
             tokens = min(float(rate_per_min), tokens + (now - last) * rate_per_min / 60.0)
             if tokens < 1.0:
                 wait = max(1, int((1.0 - tokens) * 60.0 / rate_per_min) + 1)
-                return JSONResponse({"detail": "rate limit exceeded"}, status_code=429, headers={"Retry-After": str(wait)})
+                return JSONResponse({"detail": "rate limit exceeded"}, status_code=429, headers={"Retry-After": str(wait), "X-RateLimit-Limit": str(rate_per_min), "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(wait)})
             buckets[hashlib.sha256(key.encode()).hexdigest()] = [tokens - 1.0, now]
+            left = tokens - 1.0
             if len(buckets) > 5000:                                 # bound memory: drop the stalest
                 for k in sorted(buckets, key=lambda k: buckets[k][1])[:1000]:
                     buckets.pop(k, None)
-        return await call_next(request)
+        resp = await call_next(request)
+        if left is not None:                                        # how much of the allowance is left, and in how many seconds it is full again (T-121)
+            resp.headers["X-RateLimit-Limit"] = str(rate_per_min)
+            resp.headers["X-RateLimit-Remaining"] = str(max(0, int(left)))
+            resp.headers["X-RateLimit-Reset"] = str(max(0, int((rate_per_min - left) * 60.0 / rate_per_min + 0.999)))
+        return resp
 
     from .metrics import REGISTRY as METRICS, evaluate as slo_evaluate
 
@@ -395,7 +418,7 @@ def create_core_app(
             control.db.one("SELECT 1 AS x")
         except Exception:                                    # noqa: BLE001
             return JSONResponse({"status": "unavailable"}, status_code=503)
-        return {"status": "ready"}
+        return {"status": "ready", "build": os.environ.get("DUECLOCK_BUILD_ID") or os.environ.get("SOURCE_VERSION") or os.environ.get("VERCEL_GIT_COMMIT_SHA") or "dev"}
 
     @app.put("/v1/supplier")
     def put_supplier(body: SupplierIn, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:

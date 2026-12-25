@@ -35,7 +35,7 @@ def run(client: httpx.Client, base: str, api_key: Optional[str] = None, metrics_
 
     def ready():
         r = get("/v1/ready")
-        return ok(r.status_code == 200 and r.json().get("status") == "ready", "databases reachable", f"status {r.status_code}: {r.text[:80]}")
+        return ok(r.status_code == 200 and r.json().get("status") == "ready", "databases reachable, build " + str(r.json().get("build", "unknown")) if r.status_code == 200 else "", f"status {r.status_code}: {r.text[:80]}")
     check("/v1/ready", ready)
 
     def latency():

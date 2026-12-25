@@ -100,7 +100,7 @@ def test_probe_reports_connection_failures_without_secrets(monkeypatch):
 def test_ready_endpoint_reflects_the_control_database(tmp_path):
     app = create_core_app(str(tmp_path))
     c = TestClient(app)
-    assert c.get("/v1/health").json()["status"] == "ok" and c.get("/v1/ready").json() == {"status": "ready"}
+    assert c.get("/v1/health").json()["status"] == "ok" and c.get("/v1/ready").json()["status"] == "ready"
     db = app.state.control.db
     good_dsn = getattr(db, "_dsn", None)
     db.close()
@@ -111,7 +111,7 @@ def test_ready_endpoint_reflects_the_control_database(tmp_path):
     assert c.get("/v1/ready").status_code == 503
     if good_dsn:
         db._dsn = good_dsn
-        assert c.get("/v1/ready").json() == {"status": "ready"}          # and it recovers once the database is back
+        assert c.get("/v1/ready").json()["status"] == "ready"          # and it recovers once the database is back
 
 
 def test_serve_passes_host_port_and_proxy_settings(monkeypatch):

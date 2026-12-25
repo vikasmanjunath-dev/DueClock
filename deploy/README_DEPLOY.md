@@ -94,3 +94,7 @@ The files above must be on a persistent disk or baked into the image (a containe
 ### Connection limits for `serve`
 `DUECLOCK_KEEPALIVE_SECONDS` (default 5), `DUECLOCK_MAX_CONNECTIONS` (default 500; 0 = no cap) and `DUECLOCK_MAX_HEADER_BYTES` (default 16384) keep one slow or abusive client from holding the process. A bad value falls back to the default and preflight reports it.
 `DUECLOCK_SESSION_IDLE_MINUTES` (default 120): an owner-screen session ends after this long without a request; activity keeps it alive up to its 12-hour limit.
+
+## Build id and request ids
+
+`/v1/ready` reports `build`: set `DUECLOCK_BUILD_ID` to the git commit at build time (for example `docker build --build-arg BUILD_ID=$(git rev-parse --short HEAD)`), then compare it with the commit you pushed. Every response carries `X-Request-ID` (a caller's own id is kept if it is 8 to 64 plain characters); a 500 page quotes that id as its reference, and every log line made during the request carries it as `request_id`. `/v1` responses with an API key also send `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (seconds until the allowance is full again).
