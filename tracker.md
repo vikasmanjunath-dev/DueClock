@@ -90,14 +90,14 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-084 | M3 | Refuse JSON bodies nested deeper than 64 levels with 422, not RecursionError | fix | P1 | 2 | ⬜ | — | `pytest tests/core/test_json_depth.py`: depth 10,000 body → 422 on 5 routes | KR4.3 |
 | T-085 | M3 | Integer paise audit: every money column write goes through `to_paise`; grep test fails on a raw float insert | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_money_writes.py` green | KR1.2 |
 | T-086 | M3 | Cookie flag matrix: every `set_cookie` call is HttpOnly + SameSite and Secure on https (AST test) | test | P1 | 2 | ⬜ | — | `pytest tests/core/test_cookie_flags.py` green; fails when a flag is dropped (mutant) | KR4.3,R-005 |
-| T-087 | M3 | CSRF sweep: every owner POST without or with a wrong token returns 403 and changes nothing | test | P0 | 3 | ⬜ | — | `pytest tests/core/test_csrf_sweep.py`: all POST routes checked; DB row counts unchanged | KR4.3 |
+| T-087 | M3 | CSRF sweep: every owner POST without or with a wrong token returns 403 and changes nothing | test | P0 | 3 | ✅ | — | `pytest tests/core/test_csrf_sweep.py`: all POST routes checked; DB row counts unchanged | KR4.3 |
 | T-088 | M3 | Open-redirect audit of login, flash and back redirects (`//evil`, `http:`, backslash forms) | test | P1 | 2 | ⬜ | — | `pytest tests/core/test_open_redirect.py`: 0 off-site Locations from 30 payloads | KR4.3 |
 | T-089 | M3 | Forwarded-header spoofing: `X-Forwarded-For/Host/Proto` ignored unless proxy trust is set; rate limits not bypassable | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_forwarded_headers.py` green | KR4.3,R-003 |
 | T-090 | M3 | API-key guessing: invalid keys are rate-limited per address and compared in constant time | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_key_guessing.py`: 61st bad key in a minute → 429; `hmac.compare_digest` used (AST) | KR4.3 |
 | T-091 | M3 | Owner/adviser login throttle: lockout after N bad passwords, resets, same message for unknown email | test | P1 | 2 | ⬜ | — | `pytest tests/core/test_login_throttle.py` green | KR4.3 |
 | T-092 | M3 | Password policy and hash cost: length ≥10, common-password list, hash parameters asserted | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_password_policy.py` green | KR4.3 |
-| T-093 | M3 | Buyer link forging matrix: tampered, expired, revoked, other-tenant, truncated tokens all give the same 404 | test | P0 | 2 | ⬜ | — | `pytest tests/core/test_link_matrix.py`: 12 variants, identical body and status | KR4.3,G2 |
-| T-094 | M3 | Tenant isolation sweep: with two tenants, every GET route given the other tenant's ids returns 404/403, never data | test | P0 | 4 | ⬜ | — | `pytest tests/core/test_tenant_isolation_sweep.py` covers every `/v1` and `/app` route with an id parameter | KR4.3,R-001 |
+| T-093 | M3 | Buyer link forging matrix: tampered, expired, revoked, other-tenant, truncated tokens all give the same 404 | test | P0 | 2 | ✅ | — | `pytest tests/core/test_link_matrix.py`: 12 variants, identical body and status | KR4.3,G2 |
+| T-094 | M3 | Tenant isolation sweep: with two tenants, every GET route given the other tenant's ids returns 404/403, never data | test | P0 | 4 | ✅ | — | `pytest tests/core/test_tenant_isolation_sweep.py` covers every `/v1` and `/app` route with an id parameter | KR4.3,R-001 |
 | T-095 | M3 | Secrets-in-logs sweep: run 10 flows, capture all log output, assert no API key, token, mobile or email | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_log_secrets.py` green | KR4.3 |
 | T-096 | M3 | HTTP verb sweep: HEAD/OPTIONS/TRACE/PUT on every route gives 2xx/4xx, never 5xx | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_verb_sweep.py` green | KR4.3 |
 | T-097 | M3 | CORS audit: no wildcard with credentials; preflight answers asserted for `/v1` and none for `/app` | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_cors.py` green | KR4.3 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 55/122 | 45% | 183 h open |
+| M3 | 58/122 | 48% | 174 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
