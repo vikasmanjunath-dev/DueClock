@@ -33,3 +33,6 @@ python sdk/python/dueclock_connector.py check export.csv mapping.json
 
 ## Limits
 A contract test keeps the SDK's rules identical to the server's (`tests/core/test_connector_sdk.py`). Only Tally has a production connector; no other system's connector has been written or tried.
+
+## Reading without re-downloading
+The Python and JavaScript API clients remember the `ETag` of the last 100 reads and send it back as `If-None-Match`. An unchanged answer is a `304` with no body, and the client returns the copy it kept, so callers need no code for it. Other clients can do the same on `GET /v1/invoices` and `GET /v1/invoices/{id}`.

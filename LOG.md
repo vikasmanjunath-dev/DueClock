@@ -130,3 +130,4 @@ Format: date | what | test result | commit
 2026-12-26 | Webhook edges and verb sweep: international host names looked up in the form connected to, attempts capped by the pass budget, no verb causes a 5xx | committed
 2026-12-26 | Proved paise conservation, date boundaries and that refusals never echo secrets; T-226 was already covered by the money properties; no bug | committed
 2026-12-26 | Operational signals: scheduler age on ready, counters for refused requests, blocked webhooks and failed sign-ins, plus a sign-in alert | committed
+2026-12-26 | Security notes name a test for every control, drop a stale rate-limit gap; runbook covers a switched-off webhook endpoint; SDK notes cover ETag reuse | committed
