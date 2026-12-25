@@ -30,7 +30,7 @@ from .upi import payref
 from .buyer_page import BIG as BUYER_BIG
 from .buyer_page import (DISPUTE_REASONS, MAX_PAGE_BYTES, PROMISE_MAX_DAYS, PageData, StatementData, StatementRow, render_invoice_page, render_notice_page,
                          render_statement_page, render_privacy_page, render_privacy_verify_page, render_terms_page, security_headers, statement_csv)
-from .clock import financial_year, financial_year_end
+from .clock import financial_year, financial_year_end, ist_today
 from .coverage_doctor import diagnose
 from .evaluation import evaluate_row, facts_from_row
 from . import certificate as _cert, evidence as _ev, rulings as _rulings_mod
@@ -67,12 +67,6 @@ def invoice_view(row: Dict[str, Any], supplier: Optional[Dict[str, Any]], as_of:
         "status": row["status"], "written_agreement": bool(row["buyer_agreement"]), "clock": result.to_dict(),
         "coverage_doctor": diagnose(result.to_dict(), supplier),
     }
-
-
-def ist_today(now: Optional[datetime] = None) -> date:
-    """Today's date in India (IST). The server's own date is UTC on most hosts, which is a day behind in India from 18:30 to midnight UTC: interest days, due dates, digests and promise limits must follow the Indian calendar."""
-    from .reminders import IST
-    return (now or datetime.now(timezone.utc)).astimezone(IST).date()
 
 
 from .buyer_routes import mount_buyer_routes  # noqa: E402  (it imports api lazily inside, so the cycle is harmless)

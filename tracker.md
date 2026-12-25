@@ -84,8 +84,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-080 | M7 | Every owner POST without CSRF token changes nothing | test | P0 | 2 | ✅ | — | sweeps test: 4xx/303 for each, audit count unchanged | KR4.3,D-005,M7 |
 | T-081 | M7 | Security headers on every GET response | test | P1 | 2 | ✅ | — | sweeps test: CSP, nosniff, frame and referrer headers present | KR4.3,M7 |
 | T-082 | M7 | Authenticated responses carry `Cache-Control: no-store` | test | P1 | 2 | ✅ | — | sweeps test over `/app` and `/v1` GETs; static assets listed | KR4.3,R-006,M7 |
-| T-083 | M7 | Buyer error pages use the Indian calendar, not `date.today()` (`buyer_page.py`) | fix | P1 | 1 | ⬜ | — | test with a clock at 20:00 UTC on 31 March | KR1.2,D-006,M7 |
-| T-084 | M7 | Lint test: no naive `date.today()`/`datetime.now()` in `dueclock/core` | test | P1 | 2 | ⬜ | — | AST test with an allow list | KR1.2,D-006,M7 |
+| T-083 | M7 | Buyer error pages use the Indian calendar, not `date.today()` (`buyer_page.py`) | fix | P1 | 1 | ✅ | — | test with a clock at 20:00 UTC on 31 March | KR1.2,D-006,M7 |
+| T-084 | M7 | Lint test: no naive `date.today()`/`datetime.now()` in `dueclock/core` | test | P1 | 2 | ✅ | — | AST test with an allow list | KR1.2,D-006,M7 |
 | T-085 | M7 | Mutation run: `matching.py` | test | P1 | 3 | ⬜ | — | `python3 scripts/mutate_module.py` kill rate ≥90% | KR1.2,M7 |
 | T-086 | M7 | Mutation run: `adjustments.py` | test | P1 | 3 | ⬜ | — | kill rate ≥90% or survivors marked with reason | KR1.2,R-001,M7 |
 | T-087 | M7 | Mutation run: `reconcile.py` | test | P1 | 3 | ⬜ | — | kill rate ≥90% | KR1.2,KR3.3,M7 |
@@ -99,8 +99,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-095 | M7 | Mutation run: `redact.py` | test | P2 | 2 | ⬜ | — | kill rate ≥90% | R-006,M7 |
 | T-096 | M7 | Mutation run: `messaging.py` and `channels.py` | test | P2 | 3 | ⬜ | — | kill rate ≥90% | KR5.1,M7 |
 | T-097 | M7 | Mutation run: `promises.py` and `disputes.py` | test | P2 | 3 | ⬜ | — | kill rate ≥90% | M3,M7 |
-| T-098 | M7 | Property test: interest never decreases as days pass | test | P1 | 2 | ⬜ | — | Hypothesis, 2000 cases, rate constant | KR1.2,R-001,M7 |
-| T-099 | M7 | Property test: a part payment never increases what is owed | test | P1 | 2 | ⬜ | — | Hypothesis over amounts and dates | KR1.2,R-001,M7 |
+| T-098 | M7 | Property test: interest never decreases as days pass | test | P1 | 2 | ✅ | — | Hypothesis, 2000 cases, rate constant | KR1.2,R-001,M7 |
+| T-099 | M7 | Property test: a part payment never increases what is owed | test | P1 | 2 | ✅ | — | Hypothesis over amounts and dates | KR1.2,R-001,M7 |
 | T-100 | M7 | Property test: settlement waiver 100% leaves principal only | test | P2 | 2 | ⬜ | — | Hypothesis | KR1.2,M7 |
 | T-101 | M7 | Property test: ingest twice is a no-op for random records | test | P2 | 2 | ⬜ | — | Hypothesis: second run all unchanged | D-002,M7 |
 | T-102 | M7 | Property test: paise conversion round-trips up to the amount limit | test | P2 | 2 | ⬜ | — | Hypothesis to 1e11 rupees | KR1.2,M7 |
@@ -159,7 +159,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
-| M7 | 7/68 | 10% | 148 h open |
+| M7 | 11/68 | 16% | 141 h open |
 <!-- progress:end -->
 
 ## Blockers
