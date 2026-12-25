@@ -84,7 +84,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-078 | M3 | Audit SQL for SQLite-vs-PG differences (LIKE case, ORDER BY collation, boolean/int, NULL ordering) with mixed-case/Unicode names | test | P1 | 4 | ⬜ | — | `tests/core/test_sql_portability.py` green on SQLite and 3 PG passes; findings in BUGS.md | KR4.2,R-002 |
 | T-079 | M3 | Fuzz every GET query parameter (negative/huge `limit`, bad enums, repeated params) on `/v1` and `/app` | test | P1 | 3 | ✅ | — | `pytest tests/core/test_fuzz_query.py`: 0 responses ≥500 | KR4.3 |
 | T-080 | M3 | Clock and forecast with extreme dates (year 1, 9999, leap days, 29 Feb due dates): no OverflowError | test | P1 | 2 | ✅ | — | `pytest tests/core/test_extreme_dates.py` green; property test 500 cases | KR1.2,R-001 |
-| T-081 | M3 | Sync field-length limits: invoice_number/buyer_name up to 10,000 chars refused or stored without index errors on PG | fix | P1 | 3 | ⬜ | — | `bash scripts/test_postgres.sh tests/core/test_sync_lengths.py` 3 passes | KR4.3,R-002 |
+| T-081 | M3 | Sync field-length limits: invoice_number/buyer_name up to 10,000 chars refused or stored without index errors on PG | fix | P1 | 3 | ✅ | — | `bash scripts/test_postgres.sh tests/core/test_sync_lengths.py` 3 passes | KR4.3,R-002 |
 | T-082 | M3 | Unicode normalisation of buyer names (NFC/NFKC, zero-width, Devanagari/Kannada joiners) for de-duplication | fix | P2 | 3 | ⬜ | — | `tests/core/test_buyer_names.py`: 12 name pairs that look equal map to one buyer | R-002 |
 | T-083 | M3 | Timestamp audit: stored UTC, shown IST; boundary cases at 23:30 UTC and 18:30 UTC on owner and buyer pages | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_time_display.py` green under 3 TZ env values | KR4.3 |
 | T-084 | M3 | Refuse JSON bodies nested deeper than 64 levels with 422, not RecursionError | fix | P1 | 2 | ✅ | — | `pytest tests/core/test_json_depth.py`: depth 10,000 body → 422 on 5 routes | KR4.3 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 84/122 | 69% | 111 h open |
+| M3 | 85/122 | 70% | 108 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
