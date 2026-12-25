@@ -45,6 +45,18 @@ def _explain_db_error(e: Exception) -> str:
     return f"{type(e).__name__}: {text[:200]}"
 
 
+def _need_data_dir(path: str) -> None:
+    """Fail with one clear line (exit 2), not a traceback, when the data folder cannot be created or written (read-only disk, wrong path, a file in the way) (B-046)."""
+    import tempfile
+    try:
+        os.makedirs(path, exist_ok=True)
+        with tempfile.TemporaryFile(dir=path):
+            pass
+    except OSError as e:
+        print(f"error: the data folder {path!r} cannot be used ({e.strerror or e}). Point --data-dir or DUECLOCK_DATA_DIR at a folder this program may write to.", file=sys.stderr)
+        sys.exit(2)
+
+
 def serve_limits(env=None) -> dict:
     """Connection limits for ``serve`` so one slow or abusive client cannot hold the process: short keep-alive, a cap on open connections (0 = no cap) and a cap on header size."""
     from .envcfg import number
@@ -71,6 +83,7 @@ def main() -> None:
     p.add_argument("--db-url", default=os.environ.get("DUECLOCK_TENANT_DB_URL"), help="create-tenant: put this customer on its own database (postgresql://user@host/dbname); default is a SQLite file. Keep passwords out of the URL (use PGPASSWORD or a .pgpass file): the URL is stored in the control database.")
     a = p.parse_args()
     if a.command == "serve":
+        _need_data_dir(a.data_dir)
         import uvicorn
         os.environ["DUECLOCK_DATA_DIR"] = a.data_dir
         trust = bool(os.environ.get("DUECLOCK_TRUST_PROXY"))
@@ -154,6 +167,7 @@ def main() -> None:
         except BK.BackupError as ex:
             print(f"backup: {ex}", file=sys.stderr)
             sys.exit(2)
+    _need_data_dir(a.data_dir)
     cp = ControlPlane(a.data_dir)
     if a.command == "send-reminders":
         from dataclasses import asdict
