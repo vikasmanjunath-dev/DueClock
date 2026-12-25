@@ -90,6 +90,10 @@ def check_env(env: Mapping[str, str], probe_db: bool = False) -> List[Dict[str, 
     if not env.get("DUECLOCK_TRUST_PROXY"):
         out.append(_f("warn", "PROXY_NOT_TRUSTED", "DUECLOCK_TRUST_PROXY is not set: behind a proxy every visitor looks like one IP, so login and scan rate limits are shared by everyone. Set it to 1 when the app is reachable only through the host's proxy."))
 
+    from .envcfg import odd_values as _odd_values
+    for msg in _odd_values(env):
+        out.append(_f("warn", "ODD_NUMBER", msg))
+
     from .envcfg import problems as _numeric_problems
     for msg in _numeric_problems(env):
         out.append(_f("fail", "BAD_NUMBER", msg + "; the default would be used, but fix it so the setting does what you intend"))

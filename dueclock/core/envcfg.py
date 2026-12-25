@@ -46,3 +46,25 @@ def number(name: str, env: Optional[Mapping[str, str]] = None) -> Any:
 
 def problems(env: Mapping[str, str]) -> List[str]:
     return [f"{n}={env[n]!r} is not a number of at least {NUMERIC[n][1]:g}" for n in NUMERIC if env.get(n) not in (None, "") and _parse(n, env[n]) is None]
+
+
+# values that are valid numbers but almost certainly not what was meant (T-112): (name, test, message)
+ODD = (
+    ("DUECLOCK_SESSION_IDLE_MINUTES", lambda v: v > 720, "a session that stays open for more than 12 hours of silence defeats the idle timeout"),
+    ("DUECLOCK_MAX_CONNECTIONS", lambda v: v > 5000, "more than 5,000 simultaneous connections will exhaust file handles and memory on a small host"),
+    ("DUECLOCK_DB_STATEMENT_TIMEOUT_MS", lambda v: 0 < v < 1000, "under one second will cancel normal reports and imports (a value meant as seconds?)"),
+    ("DUECLOCK_API_RATE_PER_MIN", lambda v: 0 < v < 10, "fewer than 10 requests a minute per key will block the connector's normal sync"),
+    ("DUECLOCK_SCHEDULER_MINUTES", lambda v: v > 1440, "reminders would run less than once a day"),
+)
+
+
+def odd_values(env: Optional[Mapping[str, str]] = None) -> list:
+    """Warnings for settings that parse but look wrong. Unset or invalid settings are not reported here (problems() covers invalid ones)."""
+    env = os.environ if env is None else env
+    out = []
+    for name, test, why in ODD:
+        raw = env.get(name)
+        v = _parse(name, raw) if raw not in (None, "") else None
+        if v is not None and test(v):
+            out.append(f"{name}={raw}: {why}")
+    return out
