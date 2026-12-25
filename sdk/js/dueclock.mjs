@@ -9,14 +9,24 @@ export class ApiError extends Error {
 }
 
 export class DueClock {
-  constructor(baseUrl, apiKey, fetchImpl = globalThis.fetch) { this.base = baseUrl.replace(/\/+$/, ""); this.key = apiKey; this.fetch = fetchImpl; }
+  constructor(baseUrl, apiKey, fetchImpl = globalThis.fetch) { this.seen = new Map(); this.base = baseUrl.replace(/\/+$/, ""); this.key = apiKey; this.fetch = fetchImpl; }
 
   async request(method, path, { json, params } = {}, retry = true) {
     const qs = params ? "?" + new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])) : "";
-    const r = await this.fetch(this.base + path + qs, { method, headers: { "X-API-Key": this.key, ...(json ? { "Content-Type": "application/json" } : {}) }, body: json ? JSON.stringify(json) : undefined });
+    const slot = method === "GET" ? path + qs : "";          // GET answers that carried an ETag are kept, at most 100
+    const known = this.seen.get(slot);
+    const r = await this.fetch(this.base + path + qs, { method, headers: { "X-API-Key": this.key, ...(known ? { "If-None-Match": known.tag } : {}), ...(json ? { "Content-Type": "application/json" } : {}) }, body: json ? JSON.stringify(json) : undefined });
     if (r.status === 429 && retry) { await new Promise((ok) => setTimeout(ok, Math.min(Number(r.headers.get("Retry-After") || 1), 30) * 1000)); return this.request(method, path, { json, params }, false); }
     if (r.status >= 400) { let d; try { d = (await r.json()).detail; } catch { d = await r.text(); } throw new ApiError(r.status, d); }
-    return (r.headers.get("content-type") || "").startsWith("application/json") ? r.json() : Buffer.from(await r.arrayBuffer());
+    if (r.status === 304 && known) return JSON.parse(known.text);
+    if (!(r.headers.get("content-type") || "").startsWith("application/json")) return Buffer.from(await r.arrayBuffer());
+    const text = await r.text(), tag = r.headers.get("etag");
+    if (slot && tag) {
+      this.seen.delete(slot);
+      this.seen.set(slot, { tag, text });
+      if (this.seen.size > 100) this.seen.delete(this.seen.keys().next().value);
+    }
+    return JSON.parse(text);
   }
 
   invoices(includePaid = false) { return this.request("GET", "/v1/invoices", { params: { include_paid: includePaid } }); }

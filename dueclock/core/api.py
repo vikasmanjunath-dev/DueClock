@@ -959,7 +959,7 @@ def create_core_app(
     @app.get("/v1/invoices")
     def list_invoices(as_of: Optional[date] = Query(default=None), include_paid: bool = False, limit: Optional[int] = Query(default=None, ge=1, le=1000),
                       cursor: Optional[str] = Query(default=None, max_length=200), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
-        """All invoices, or ``limit`` of them (oldest first) with ``next_cursor`` to continue (T-122)."""
+        """All invoices, or ``limit`` of them (oldest first) with ``next_cursor`` to continue (T-122). The answer carries an ETag; send it back as If-None-Match and an unchanged answer is a 304 with no body (T-123)."""
         day = as_of or today_fn()
         sup = store.get_supplier()
         from . import paging
@@ -1183,6 +1183,7 @@ def create_core_app(
 
     @app.get("/v1/invoices/{invoice_id}")
     def get_invoice(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+        """One invoice with its clock. The answer carries an ETag; send it back as If-None-Match and an unchanged answer is a 304 with no body (T-123)."""
         row = store.get_invoice(invoice_id)
         if row is None:
             raise HTTPException(status_code=404, detail="invoice not found")

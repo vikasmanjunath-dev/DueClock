@@ -95,3 +95,13 @@ def test_refused_amounts_add_up_across_worker_processes(tmp_path):
     both = aggregate(REGISTRY, str(tmp_path), "web", 1, now=110)
     assert both.counter_sum("dueclock_refused_amounts_total") == 60
     assert "RefusedAmountSpike" in [a["name"] for a in evaluate(both, 110)]
+
+
+def test_first_check_of_a_long_running_process_does_not_report_old_refusals():
+    REGISTRY.inc("dueclock_refused_amounts_total", {"source": "api"}, 500)
+    REGISTRY.started -= 7 * 86400
+    names = lambda t: [a["name"] for a in evaluate(REGISTRY, t)]
+    now = REGISTRY.started + 7 * 86400
+    assert "RefusedAmountSpike" not in names(now)
+    REGISTRY.inc("dueclock_refused_amounts_total", {"source": "api"}, 51)
+    assert "RefusedAmountSpike" in names(now + 60)

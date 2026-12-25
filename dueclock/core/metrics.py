@@ -6,6 +6,7 @@ and a scrape returns the combined view (see ``publish`` and ``aggregate``).
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 BUCKETS = (0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0)
@@ -41,6 +42,7 @@ class Registry:
             self.gauges: Dict[Key, float] = {}
             self.hist: Dict[Key, List[float]] = {}          # cumulative bucket counts per bound, then [-2]=sum, [-1]=count
             self.marks: List[Tuple[float, float]] = []      # (time, refused-amount total) at each evaluation, for the one-hour window
+            self.started = time.time()                      # before this plus an hour, every count is within the window
 
     def inc(self, name: str, labels: Optional[Dict[str, str]] = None, v: float = 1.0) -> None:
         with self._lock:
@@ -222,7 +224,9 @@ def _last_hour(total: float, now: float) -> float:
         marks.append((now, total))
         while len(marks) > 1 and marks[1][0] <= now - 3600:
             marks.pop(0)
-        return total - (marks[0][1] if marks[0][0] <= now - 3600 else 0.0)
+        if marks[0][0] <= now - 3600:
+            return total - marks[0][1]
+        return total - (0.0 if now - REGISTRY.started < 3600 else marks[0][1])     # an old process first checked now: its history is not "the last hour"
 
 
 def alert_rules_yaml() -> str:

@@ -145,8 +145,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-139 | M3 | Mutation run on `adjustments.py` and `gstin.py` with `scripts/mutate_module.py` to ≥90% killed | test | P2 | 4 | ✅ | — | `python3 scripts/mutate_module.py dueclock/core/adjustments.py` prints ≥90% | KR1.2,R-001 |
 | T-140 | M3 | Mutation run on `rules.py` and `rates.py`, surviving mutants turned into tests | test | P2 | 4 | ✅ | — | both modules ≥90% killed (output in LOG.md) | KR1.2,R-001 |
 | T-141 | M3 | ETag routes on PostgreSQL: same tags, 304s | test | P1 | 1 | ✅ | — | `test_etag.py` green in 3 PG passes | R-011 |
-| T-142 | M3 | Python and JS SDKs send If-None-Match and reuse the cached body | feat | P3 | 2 | ⬜ | — | SDK test: second read is a 304 | R-011 |
-| T-143 | M3 | Document ETag/304 in the API reference generator | docs | P3 | 1 | ⬜ | — | `make_docs.py` output names ETag; drift test green | KR4.2 |
+| T-142 | M3 | Python and JS SDKs send If-None-Match and reuse the cached body | feat | P3 | 2 | ✅ | — | SDK test: second read is a 304 | R-011 |
+| T-143 | M3 | Document ETag/304 in the API reference generator | docs | P3 | 1 | ✅ | — | `make_docs.py` output names ETag; drift test green | KR4.2 |
 | T-144 | M3 | ETag under Idempotency-Key, rate limit and read-only key | test | P2 | 1 | ✅ | — | test per combination | KR4.3 |
 | T-145 | M3 | Count refused amounts from owner-screen forms (adjustment, settlement) | feat | P3 | 2 | ✅ | — | counter test per form | KR3.1 |
 | T-146 | M3 | Refused-amount and expiry metrics across worker processes (MULTIPROC) | test | P2 | 2 | ✅ | — | aggregate test | KR3.1 |
