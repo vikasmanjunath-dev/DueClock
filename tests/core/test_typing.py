@@ -1,4 +1,4 @@
-"""Type gate (T-134): the statutory-clock modules pass mypy --strict with zero errors. Skipped only where mypy is not installed (CI installs it from requirements-dev.txt)."""
+"""Type gate (T-134): the statutory-clock modules, and the webhook pinning and response helpers, pass mypy --strict with zero errors. Skipped only where mypy is not installed (CI installs it from requirements-dev.txt)."""
 import importlib.util
 import os
 import subprocess
@@ -7,7 +7,7 @@ import sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-STRICT = ["clock", "rules", "adjustments", "settlement"]
+STRICT = ["clock", "rules", "adjustments", "settlement", "pinned", "http_extras"]
 
 
 @pytest.mark.skipif(importlib.util.find_spec("mypy") is None, reason="mypy is not installed")

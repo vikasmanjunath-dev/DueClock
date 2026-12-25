@@ -167,6 +167,7 @@ def main() -> None:
         except BK.BackupError as ex:
             print(f"backup: {ex}", file=sys.stderr)
             sys.exit(2)
+        return                                   # done: opening the control database here would create a data folder as a side effect
     _need_data_dir(a.data_dir)
     cp = ControlPlane(a.data_dir)
     if a.command == "send-reminders":

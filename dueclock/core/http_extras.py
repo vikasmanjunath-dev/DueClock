@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import math
-from typing import Optional
+from typing import Any, Optional
 
-from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.responses import Response
 
 from .limits import MAX_RUPEES
@@ -19,7 +19,7 @@ def _matches(header: str, tag: str) -> bool:
     return any(t in ("*", tag, tag[2:]) for t in (p.strip() for p in header.split(",")))
 
 
-async def apply(request: Request, resp: Response) -> Response:
+async def apply(request: Request, resp: Any) -> Any:            # Any: a streaming response from call_next, which has no public type
     route = getattr(request.scope.get("route"), "path", "")
     if request.method != "GET" or resp.status_code != 200:
         return resp
@@ -37,10 +37,10 @@ async def apply(request: Request, resp: Response) -> Response:
     return Response(body, status_code=200, headers=headers)
 
 
-def outermost(app, *names: str) -> None:
+def outermost(app: FastAPI, *names: str) -> None:
     """Move these HTTP middlewares outside all others (first name = outermost), so an early answer from a role check, a rate limit or a size cap still
     carries the request id and the baseline headers, and is counted."""
-    def name(m) -> str:
+    def name(m: Any) -> str:
         return getattr(getattr(m, "kwargs", {}).get("dispatch"), "__name__", "")
 
     first = [m for n in names for m in app.user_middleware if name(m) == n]
