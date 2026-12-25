@@ -50,3 +50,7 @@ Technical controls only. Legal and privacy-law review is a separate task (tracke
 
 ## Reporting
 Treat any broken audit chain, unexpected key use or evidence hash mismatch as an incident: revoke keys, preserve the database, check hosting access logs.
+
+## Service worker and static assets
+- The service worker caches a fixed offline page and icons only; signed-in responses are sent `no-store`.
+- Static asset routes serve fixed bytes and take nothing from the request (B-060: a query value once replaced the script body). Any new static route must be a handler with no parameters.

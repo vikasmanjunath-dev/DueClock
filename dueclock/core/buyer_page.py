@@ -15,6 +15,8 @@ from datetime import date
 from html import escape as e
 
 from .site_info import contact_line
+from .clock import ist_today
+from .csvsafe import cell
 from .i18n import LANGS, LANG_NAMES, norm_lang, reason_label, t
 from .theme import BASE_CSS, ROOT_CSS
 from .polish import readable_dates
@@ -265,12 +267,8 @@ def statement_csv(rows: List[StatementRow]) -> str:
     w = csv.writer(buf)
     w.writerow(["invoice", "invoice_date", "due_date", "outstanding_inr", "status", "overdue_days"])
     for r in rows:
-        w.writerow([_csv_safe(r.invoice_number), r.invoice_date.isoformat(), r.due_date.isoformat(), f"{r.outstanding:.2f}", r.status, r.overdue_days])
+        w.writerow([cell(r.invoice_number), r.invoice_date.isoformat(), r.due_date.isoformat(), f"{r.outstanding:.2f}", r.status, r.overdue_days])
     return buf.getvalue()
-
-
-def _csv_safe(v: str) -> str:
-    return "'" + v if v and v[0] in "=+-@\t\r" else v          # no spreadsheet formula injection from an invoice number
 
 
 def render_statement_page(d: StatementData) -> str:
@@ -290,8 +288,8 @@ def render_statement_page(d: StatementData) -> str:
                f'<p class="s"><a href="/p/{e(d.token)}/statement.csv{q}">{e(t(L, "stmt_csv"))}</a> · <a href="/p/{e(d.token)}{q}">{e(t(L, "stmt_back"))}</a></p></div>')
     out.append(f'<div class="c"><h2>{e(t(L, "recon_h"))}</h2><form method="post" action="/p/{e(d.token)}/recon{q}"><label for="rn">{e(t(L, "recon_label"))}</label>'
                f'<input id="rn" name="note" maxlength="300"><button type="submit">{e(t(L, "recon_btn"))}</button></form></div>')
-    return _shell(title, "".join(out) + _footer(PageData(token=d.token, today=date.today(), seller_name=d.seller_name, invoice_number="", invoice_date=date.today(), amount=0, outstanding=0,
-                                                         due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
+    return _shell(title, "".join(out) + _footer(PageData(token=d.token, today=ist_today(), seller_name=d.seller_name, invoice_number="", invoice_date=ist_today(), amount=0, outstanding=0,
+                                                         due_date=ist_today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
 
 
 def render_privacy_page(token: str, seller: str, lang: str = "en", languages: tuple = LANGS, notice: str = "") -> str:
@@ -305,8 +303,8 @@ def render_privacy_page(token: str, seller: str, lang: str = "en", languages: tu
     out.append(f'<div class="c"><p>{e(t(L, "priv_intro", seller=seller))}</p><form method="post" action="/p/{e(token)}/privacy{q}">{opts}'
                f'<label for="pn">{e(t(L, "priv_note"))}</label><input id="pn" name="note" maxlength="500"><button type="submit">{e(t(L, "priv_btn"))}</button></form>'
                f'<p class="s"><a href="/p/{e(token)}{q}">{e(t(L, "stmt_back"))}</a></p></div>')
-    return _shell(title, "".join(out) + _footer(PageData(token=token, today=date.today(), seller_name=seller, invoice_number="", invoice_date=date.today(), amount=0, outstanding=0,
-                                                         due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
+    return _shell(title, "".join(out) + _footer(PageData(token=token, today=ist_today(), seller_name=seller, invoice_number="", invoice_date=ist_today(), amount=0, outstanding=0,
+                                                         due_date=ist_today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
 
 
 def render_privacy_verify_page(token: str, rid: str, last4: str, seller: str, lang: str = "en", languages: tuple = LANGS, error: bool = False) -> str:
@@ -321,8 +319,8 @@ def render_privacy_verify_page(token: str, rid: str, last4: str, seller: str, la
            f'<button type="submit">{e(t(L, "priv_verify_btn"))}</button></form>'
            f'<form method="post" action="/p/{e(token)}/privacy/verify{q}"><input type="hidden" name="rid" value="{e(rid, quote=True)}"><input type="hidden" name="resend" value="1"><button class="alt" type="submit">{e(t(L, "priv_resend_btn"))}</button></form>'
            f'<p class="s"><a href="/p/{e(token)}/privacy{q}&done=priv">{e(t(L, "priv_skip"))}</a></p></div>']
-    return _shell(title, "".join(out) + _footer(PageData(token=token, today=date.today(), seller_name=seller, invoice_number="", invoice_date=date.today(), amount=0, outstanding=0,
-                                                         due_date=date.today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
+    return _shell(title, "".join(out) + _footer(PageData(token=token, today=ist_today(), seller_name=seller, invoice_number="", invoice_date=ist_today(), amount=0, outstanding=0,
+                                                         due_date=ist_today(), days_remaining=0, overdue_days=0, status="OPEN", statutory_ok=False, fy_label="", fy_end_year=0, lang=L)), L)
 
 
 def render_terms_page(token: str, seller: str, buyer: str, offer: Optional[Dict[str, Any]], accepted: Optional[Dict[str, Any]] = None, error: str = "", lang: str = "en", phone_end: str = "", code_sent: bool = False, name: str = "") -> str:

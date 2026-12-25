@@ -30,6 +30,7 @@ def test_erasure_leaves_no_trace_of_the_buyer_anywhere_in_the_database(tmp_path)
     e.c.post(f"/v1/buyers/{b}/terms?days=30", headers=e.h)
     e.run()
     e.store.put_alias("zenith tooling systems", b)
+    assert e.c.post(f"/v1/invoices/{iid}/adjustments", json={"kind": "tds", "date": "2027-01-05", "amount": 10, "note": f"told by {PERSON} on {MOBILE}"}, headers=e.h).status_code == 200
     before = dump(e.store)
     assert MOBILE in before and EMAIL in before and PERSON in before and NAME in before            # the test data really is in the database
     PV.erase_buyer(e.store, b, "owner@acme.example")

@@ -6,6 +6,7 @@ button text, DUECLOCK_OIDC_ENFORCE=1 to switch off email+password sign-in for pe
 The redirect URI to register at the provider is ``<public base URL>/app/oidc/callback``.
 """
 from __future__ import annotations
+from .tokens import same
 
 import base64
 import hashlib
@@ -114,7 +115,7 @@ def check_claims(claims: Dict[str, Any], cfg: Config, nonce: str, now: float) ->
         raise OidcError("the token was issued for a different application")
     if float(claims.get("exp", 0)) <= now - 30 or float(claims.get("iat", now)) > now + 300:
         raise OidcError("the token has expired")
-    if not secrets.compare_digest(str(claims.get("nonce", "")), nonce):
+    if not same(str(claims.get("nonce", "")), nonce):
         raise OidcError("nonce mismatch")
     email = str(claims.get("email", "")).strip().lower()
     if not email or claims.get("email_verified") not in (True, "true"):

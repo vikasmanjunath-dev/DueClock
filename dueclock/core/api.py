@@ -23,6 +23,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
+from .tokens import same
+from .csvsafe import cell
+from .limits import BoundedDate
 from .envcfg import number
 from .i18n import norm_lang, t as _tr
 from .language_review import offered_languages
@@ -30,7 +33,7 @@ from .upi import payref
 from .buyer_page import BIG as BUYER_BIG
 from .buyer_page import (DISPUTE_REASONS, MAX_PAGE_BYTES, PROMISE_MAX_DAYS, PageData, StatementData, StatementRow, render_invoice_page, render_notice_page,
                          render_statement_page, render_privacy_page, render_privacy_verify_page, render_terms_page, security_headers, statement_csv)
-from .clock import financial_year, financial_year_end
+from .clock import financial_year, financial_year_end, ist_today
 from .coverage_doctor import diagnose
 from .evaluation import evaluate_row, facts_from_row
 from . import certificate as _cert, evidence as _ev, rulings as _rulings_mod
@@ -69,16 +72,12 @@ def invoice_view(row: Dict[str, Any], supplier: Optional[Dict[str, Any]], as_of:
     }
 
 
-def ist_today(now: Optional[datetime] = None) -> date:
-    """Today's date in India (IST). The server's own date is UTC on most hosts, which is a day behind in India from 18:30 to midnight UTC: interest days, due dates, digests and promise limits must follow the Indian calendar."""
-    from .reminders import IST
-    return (now or datetime.now(timezone.utc)).astimezone(IST).date()
-
-
 from .buyer_routes import mount_buyer_routes  # noqa: E402  (it imports api lazily inside, so the cycle is harmless)
 from .reminder_routes import mount_reminder_routes  # noqa: E402
 from .bank_routes import mount_bank_routes  # noqa: E402
 
+
+SLOW_REQUEST_S = 1.0
 
 def create_core_app(
     data_dir: Optional[str] = None,
@@ -140,8 +139,15 @@ def create_core_app(
     async def baseline_headers(request: Request, call_next):
         """Defaults for every response (API JSON and CSV downloads included): no content sniffing, no referrer, no device permissions, and HSTS once the site is served over https.
         Pages set stricter values of their own (CSP, frame denial); those are never overridden."""
+        started = time.monotonic()
         resp = await call_next(request)
+        took = time.monotonic() - started
+        if took > SLOW_REQUEST_S:
+            route = getattr(request.scope.get("route"), "path", "-")          # the pattern, never the address: it can carry a buyer's link token
+            logging.getLogger("dueclock.slow").warning("slow request %s %s %.1fs", request.method, route, took)
         h = resp.headers
+        if request.url.path.startswith(("/v1/", "/app", "/p/")):
+            h.setdefault("Cache-Control", "no-store")                         # receivables and buyer details are never kept by a browser or proxy (B-061); static assets set their own
         h.setdefault("X-Content-Type-Options", "nosniff")
         h.setdefault("Referrer-Policy", "no-referrer")
         h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
@@ -338,7 +344,7 @@ def create_core_app(
         secret = os.environ.get("DUECLOCK_METRICS_TOKEN")
         if not secret:
             raise HTTPException(status_code=404, detail="not found")           # off unless a token is configured
-        if not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip(), secret):
+        if not same((authorization or "").removeprefix("Bearer ").strip(), secret):
             raise HTTPException(status_code=401, detail="metrics token missing or wrong")
 
     @app.get("/v1/metrics", include_in_schema=False)
@@ -367,7 +373,7 @@ def create_core_app(
         """Serverless hosts (Vercel) call this on a schedule instead of running the in-process scheduler. Protected by DUECLOCK_CRON_SECRET
         (Vercel sends it as `Authorization: Bearer <CRON_SECRET>`). Safe to call twice: each reminder step is claimed by a UNIQUE row."""
         secret = os.environ.get("DUECLOCK_CRON_SECRET") or os.environ.get("CRON_SECRET")
-        if not secret or not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip(), secret):
+        if not secret or not same((authorization or "").removeprefix("Bearer ").strip(), secret):
             raise HTTPException(status_code=401, detail="cron secret missing or wrong")
         from .scheduler import ReminderScheduler
         return ReminderScheduler(control, engine).run_once()
@@ -379,7 +385,8 @@ def create_core_app(
             control.db.one("SELECT 1 AS x")
         except Exception:                                    # noqa: BLE001
             return JSONResponse({"status": "unavailable"}, status_code=503)
-        return {"status": "ready"}
+        sched = getattr(app.state, "scheduler", None)          # only when this process runs the reminders; still 200: restarting the web server would not help the buyer
+        return {"status": "ready", **({"scheduler": sched.health()} if sched else {})}
 
     @app.put("/v1/supplier")
     def put_supplier(body: SupplierIn, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
@@ -448,7 +455,7 @@ def create_core_app(
     app.state.clock_curve = _clock_curve
 
     @app.get("/v1/report")
-    def report(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def report(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """The board report as data: headline numbers, ageing, buyers, year-end position, top overdue invoices and the basis (rule set, rates, rulings)."""
         return _report(store, as_of or today_fn(), "")
 
@@ -521,7 +528,7 @@ def create_core_app(
     app.state.forecast = _forecast
 
     @app.get("/v1/forecast")
-    def forecast(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def forecast(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Expected collections for the next 13 weeks with a 10th-90th percentile range."""
         return _forecast(store, as_of or today_fn())
 
@@ -627,7 +634,7 @@ def create_core_app(
                         headers={**security_headers(), "Content-Disposition": 'attachment; filename="treds-package.zip"'})
 
     @app.get("/v1/predictions")
-    def predictions(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def predictions(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """When each open invoice is likely to be paid, from the buyer's own payment history (see predict.py)."""
         return _predictions(store, as_of or today_fn())
 
@@ -702,7 +709,7 @@ def create_core_app(
         return TV.propose([invoice_view(r, supplier, as_of, rates) for r in store.list_invoices(include_paid=False)], store.tally_exported_paise(), as_of.isoformat())
 
     @app.get("/v1/tally/interest-vouchers/preview")
-    def tally_preview(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def tally_preview(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Dry run: the interest vouchers that WOULD be proposed, nothing recorded and nothing written anywhere."""
         _tally_on()
         rows = _tally_rows(store, as_of or today_fn())
@@ -779,7 +786,7 @@ def create_core_app(
         return {"status": "dismissed"}
 
     @app.get("/v1/analytics")
-    def analytics(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def analytics(as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Ageing, DSO, buyer concentration, buyer league table and the year-end (Section 43B(h)) position of every open invoice."""
         return _analytics(store, as_of or today_fn())
 
@@ -868,7 +875,7 @@ def create_core_app(
         w = csv.writer(buf)
         w.writerow(["seq", "at", "actor", "action", "detail", "prev_hash", "entry_hash"])
         for r in rows:
-            w.writerow([r["seq"], r["at"], r["actor"], r["action"], r["detail"], r["prev_hash"], r["entry_hash"]])
+            w.writerow([r["seq"], r["at"], cell(r["actor"]), cell(r["action"]), cell(r["detail"]), r["prev_hash"], r["entry_hash"]])
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="audit.csv"'})
 
     @app.get("/v1/export/all.zip")
@@ -909,7 +916,7 @@ def create_core_app(
         return ingest_sync(store, body.model_dump(), today_fn())
 
     @app.get("/v1/invoices")
-    def list_invoices(as_of: Optional[date] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def list_invoices(as_of: Optional[BoundedDate] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         day = as_of or today_fn()
         sup = store.get_supplier()
         items = [invoice_view(r, sup, day, rates) for r in store.list_invoices(include_paid)]
@@ -923,7 +930,7 @@ def create_core_app(
     app.state.certify = certify
 
     @app.get("/v1/invoices/{invoice_id}/certificate")
-    def invoice_certificate(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def invoice_certificate(invoice_id: str, as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Signed, recomputable calculation certificate for one invoice (see certificate.py)."""
         row = store.get_invoice(invoice_id)
         if row is None:
@@ -1127,7 +1134,7 @@ def create_core_app(
         return Response(_bundle(store, row), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="evidence-bundle.zip"'})
 
     @app.get("/v1/invoices/{invoice_id}")
-    def get_invoice(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def get_invoice(invoice_id: str, as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         row = store.get_invoice(invoice_id)
         if row is None:
             raise HTTPException(status_code=404, detail="invoice not found")
@@ -1163,7 +1170,7 @@ def create_core_app(
         return {"ok": not v, "violations": v}
 
     @app.get("/v1/invoices/{invoice_id}/explanation")
-    def invoice_explanation(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def invoice_explanation(invoice_id: str, as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """The clock result in plain sentences, each tied to its rule (F-038)."""
         from .explain import explain
         row = store.get_invoice(invoice_id)

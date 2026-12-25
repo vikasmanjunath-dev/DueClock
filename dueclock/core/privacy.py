@@ -19,7 +19,7 @@ REQUEST_KINDS = ("access", "correction", "erasure", "withdraw")
 RESPONSE_DAYS = 30
 PURPOSES = {"payment_reminders": "Contact you about unpaid invoices"}
 RETENTION_DAYS = {"buyer_page_views": 365, "delivered_webhooks": 30, "dead_webhooks": 90, "dismissed_data_checks": 365}
-KEPT_ON_ERASURE = ("invoice numbers, dates and amounts, the buyer's GSTIN, payment and bank-match records, evidence files (including files the buyer sent), accepted payment-terms agreements "
+KEPT_ON_ERASURE = ("invoice numbers, dates and amounts, the buyer's GSTIN, payment and bank-match records (bank statement lines stay as the bank wrote them), evidence files (including files the buyer sent), accepted payment-terms agreements "
                    "(their exact text, the typed name and the phone ending that confirmed them) and the audit log: "
                    "accounting records and proof for the limitation period outrank an erasure request")
 

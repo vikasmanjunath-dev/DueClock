@@ -13,7 +13,7 @@ Open questions are kept as review flags, never silently decided (see QA Plan E11
 from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from enum import Enum
 from typing import List, Optional, Tuple
 
@@ -105,6 +105,14 @@ def assess_coverage(supplier: SupplierFacts) -> Coverage:
     if cat in ("MICRO", "SMALL") and act in ("MANUFACTURING", "SERVICES"):
         return Coverage.COVERED
     return Coverage.UNKNOWN
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def ist_today(now: Optional[datetime] = None) -> date:
+    """Today's date in India. A UTC host is a day behind from 18:30 to midnight, and interest days and due dates follow the Indian calendar (D-006)."""
+    return (now or datetime.now(timezone.utc)).astimezone(IST).date()
 
 
 def compound_interest(principal: float, overdue_days: int, annual_rate_pct: float, rest_days: int = MSMED_2006.rest_days) -> float:

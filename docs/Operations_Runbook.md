@@ -87,3 +87,36 @@ Do these in order; nothing is deleted at any step.
 2. **Take a backup** of their data: `python3 -m dueclock.core.cli backup-create --data-dir ./data` (or `pg-backup-create` on PostgreSQL), then `backup-verify` on the file. Keep it for the retention period you agreed with them.
 3. **Deactivate**: `python3 -m dueclock.core.cli deactivate-tenant TENANT_ID`. Their API key stops working at once; reminders stop; their data is kept.
 4. **Erasure later** (only on a written request, or after the limitation period): follow the privacy-request flow in the owner guide; export first, because erasure cannot be undone.
+
+## Audit actions
+
+What each name in the audit log (`/v1/audit/export`) means. A test fails when the code records an action that is not listed here.
+
+| Area | Actions |
+|---|---|
+| Money entries | `adjustment.add`, `adjustment.delete` (credit note, tax deducted, advance or payment on an invoice); `supplier.set` (the business's own details) |
+| Bank matching | `credits.import`, `credits.import_pdf`, `credit.ignore`, `match.confirm`, `match.manual`, `match.reject`, `match.unconfirm` |
+| Tally write-back | `tally.batch`, `tally.reverse`; `ewaybill.checked` |
+| Buyers | `contacts.import`, `buyer.contact`, `buyer.opt_in`, `buyer.opt_out`, `buyer.agreement` |
+| Reminders | `reminders.pause`, `reminders.resume`, `invoice.pause`, `invoice.resume`, `approval.approve`, `anomaly.dismiss` |
+| Buyer page and notices | `link.create`, `link.revoke`, `notice.render`, `notice.export`, `dispute.resolve`, `evidence.add`, `evidence.delete`, `document.` + status of a read document, `document.read` |
+| Payment terms | `terms.offer`, `terms.code_sent`, `terms.accept`, `terms.withdraw`; `treds.package` |
+| Exports and webhooks | `collections.export`, `data.export`, `webhook.create`, `webhook.delete` |
+| Privacy | `privacy.request.` + kind, `privacy.code_sent`, `privacy.verified`, `privacy.erase`, `privacy.register_export`, `privacy.retention` |
+| Users and advisers | `user.create`, `user.update`, `user.digest`, `adviser.grant`, `adviser.revoke`, `adviser.open`, `adviser.bulk`, `adviser.export` |
+| Assistant and chat bot | `assistant.reply`, `bot.pair_code`, `bot.paired`, `bot.unpair` |
+| Settings and summaries | `settings.approval_firm_steps`, `settings.benchmark_share`, `settings.digest`, `settings.grievance`, `settings.industry_pack`, `settings.optimise_send_time`, `settings.reminders_paused`, `settings.weekly`, `digest.sent`, `digest.sent_person`, `weekly.sent` |
+| Operator | `flag.set`, `incident.contain`, `vault.rekey` |
+
+## Rotating the token secret and API keys
+- **One business's API key:** `python -m dueclock.core.cli rotate-key TENANT_ID --copy-key`. The old key stops at once: update the connector on that PC and any SDK script.
+- **Extra keys:** `list-keys`, then `revoke-key` for each that is not needed.
+- **Token secret (`DUECLOCK_TOKEN_SECRET`):** replace the value and restart every server together. Every owner is signed out and every buyer link already sent stops working, so create new links and tell owners first. Do this only after a suspected leak of the secret.
+- After either: run `audit-verify` and read the log for use of the old credential.
+
+## PostgreSQL restore on a new host
+1. Install the same release and set `DUECLOCK_MASTER_KEYS` to the keys in use when the backup was made.
+2. `python -m dueclock.core.cli pg-backup-verify FILE`: stop if it fails.
+3. For each database, create an empty one and run `pg-backup-restore FILE --db-url NEW_URL`. Then point `DUECLOCK_CONTROL_DB_URL` and `DUECLOCK_TENANT_DB_URL` at the new databases.
+4. Run `preflight`, `migrate-status`, `db-check`, then `audit-verify` for each business.
+5. Keep `DUECLOCK_TOKEN_SECRET` unchanged so buyer links keep working; then move the public address and run `synthetic-check`.
