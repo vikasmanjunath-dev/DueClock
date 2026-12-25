@@ -20,14 +20,14 @@ MAX_RECORDS = 5000
 
 
 class SyncRecord(BaseModel):
-    guid: Optional[str] = None
-    invoice_number: str = Field(min_length=1)
+    guid: Optional[str] = Field(default=None, max_length=200)                    # lengths: a value past ~2.7 KB cannot be indexed on PostgreSQL and failed the whole sync (B-049)
+    invoice_number: str = Field(min_length=1, max_length=100)
     invoice_date: BoundedDate
     delivery_date: Optional[BoundedDate] = None
-    buyer_name: str = Field(min_length=1)
-    buyer_gstin: Optional[str] = None
-    buyer_mobile: Optional[str] = None
-    buyer_email: Optional[str] = None
+    buyer_name: str = Field(min_length=1, max_length=300)
+    buyer_gstin: Optional[str] = Field(default=None, max_length=15)
+    buyer_mobile: Optional[str] = Field(default=None, max_length=30)
+    buyer_email: Optional[str] = Field(default=None, max_length=254)
     amount: float = Field(gt=0, le=MAX_RUPEES, allow_inf_nan=False)
     pending_amount: float = Field(ge=0, le=MAX_RUPEES, allow_inf_nan=False)
     agreed_credit_days: int = Field(default=0, ge=0, le=3650)
@@ -66,7 +66,9 @@ def ingest_sync(store: TenantStore, payload: Dict[str, Any], today=None) -> Dict
             counts[outcome] += 1
             if outcome in ("inserted", "updated"):
                 ev = ("invoice.paid" if rec.pending_amount <= 0 and outcome == "updated" else "invoice." + ("created" if outcome == "inserted" else "updated"))
-                store.emit(ev, {"invoice_number": rec.invoice_number.strip(), "buyer": rec.buyer_name, "amount": rec.amount, "outstanding": rec.pending_amount})
+                held = store.get_buyer(buyer_id)
+                shown = held["name"] if held["name_key"].startswith("erased:") else rec.buyer_name
+                store.emit(ev, {"invoice_number": rec.invoice_number.strip(), "buyer": shown, "amount": rec.amount, "outstanding": rec.pending_amount})
         store.detect_duplicates()
         status = "ok" if not errors else ("partial" if sum(counts.values()) else "failed")
         sync_id = store.record_sync(
