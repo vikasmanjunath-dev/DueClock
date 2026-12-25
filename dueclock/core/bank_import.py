@@ -97,13 +97,13 @@ def parse_rows(rows: List[Dict[str, Any]], source: str = "import") -> ImportResu
 
 def parse_csv(text: str, source: str = "csv") -> ImportResult:
     """Finds the header row (banks add preamble lines) and reads the rows below it."""
-    lines = [ln for ln in text.splitlines()]
+    lines = [ln for ln in text.lstrip("\ufeff").splitlines()]          # Excel saves UTF-8 CSV with a byte-order mark
     start = next((i for i, ln in enumerate(lines) if any(c in _norm(ln) for c in ("date",)) and any(c in _norm(ln) for c in NARR_COLS)), None)
     if start is None:
         r = ImportResult()
         r.errors.append("no header row with a date and a narration column was found")
         return r
-    reader = csv.DictReader(io.StringIO("\n".join(lines[start:])))
+    reader = csv.DictReader(io.StringIO("\n".join(lines[start:])), delimiter=max(",;\t|", key=lines[start].count))       # the header row tells the separator
     return parse_rows([dict(r) for r in reader], source)
 
 
