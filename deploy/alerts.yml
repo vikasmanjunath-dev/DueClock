@@ -42,3 +42,8 @@ groups:
         for: 15m
         labels: {severity: page}
         annotations: {summary: "Many reminders failed to send in 24 hours"}
+      - alert: RefusedAmountSpike
+        expr: sum(increase(dueclock_refused_amounts_total[1h])) > 50
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "Many amounts are being refused"}

@@ -27,6 +27,7 @@ from .envcfg import number
 from .store import SIGNED_IN_ACTOR
 from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, ROLE, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
 from .buyer_page import fmt_date
+from .metrics import REGISTRY
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
 from .tokens import SessionSigner, TokenSigner
 
@@ -215,6 +216,9 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         """(tenant id, user or None, nonce) from the cookie; user is None for a tenant-key sign-in (full owner rights)."""
         tok = u.sessions.verify(request.cookies.get(COOKIE), int(u.now_fn().timestamp()), idle_s=number("DUECLOCK_SESSION_IDLE_MINUTES") * 60)       # idle too long: sign in again
         if tok is None:
+            if not getattr(request.state, "expiry_counted", False) and u.sessions.verify(request.cookies.get(COOKIE), 0) is not None:  # our signature, but expired or idle
+                request.state.expiry_counted = True                                # _session runs more than once per request
+                REGISTRY.inc("dueclock_sessions_expired_total")
             return None
         tid, _, uid = tok[0].partition(":")
         user = None

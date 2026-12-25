@@ -23,7 +23,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
-from . import reqid
+from . import http_extras, reqid
+from .metrics import REGISTRY
 from .envcfg import number
 from .i18n import norm_lang, t as _tr
 from .language_review import offered_languages
@@ -149,6 +150,10 @@ def create_core_app(
     buckets: Dict[str, List[float]] = {}
 
     @app.middleware("http")
+    async def response_extras(request: Request, call_next):
+        return await http_extras.apply(request, await call_next(request))            # innermost: sees the uncompressed body
+
+    @app.middleware("http")
     async def baseline_headers(request: Request, call_next):
         """Defaults for every response (API JSON and CSV downloads included): no content sniffing, no referrer, no device permissions, and HSTS once the site is served over https.
         Pages set stricter values of their own (CSP, frame denial); those are never overridden."""
@@ -157,6 +162,8 @@ def create_core_app(
         h.setdefault("X-Content-Type-Options", "nosniff")
         h.setdefault("Referrer-Policy", "no-referrer")
         h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        if request.url.path.startswith(("/app", "/p/")):
+            h.setdefault("X-Robots-Tag", "noindex")             # redirects, CSV and icons too, not only the HTML pages (T-127)
         if public_base_url.startswith("https") or request.url.scheme == "https":
             h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return resp
@@ -215,6 +222,8 @@ def create_core_app(
     async def invalid_request(request: Request, exc: RequestValidationError):
         """422 with where and why, but never the offending value: a body of NaN or Infinity made FastAPI's own answer unserialisable (a 500), and echoing input back can reflect secrets (B-044)."""
         errs = [{"type": e.get("type"), "loc": [str(x) for x in e.get("loc", ())], "msg": str(e.get("msg", ""))[:300]} for e in exc.errors()[:50]]
+        if any(e["loc"] and e["loc"][-1].endswith("amount") for e in errs):
+            REGISTRY.inc("dueclock_refused_amounts_total", {"source": "api"})
         return JSONResponse({"detail": errs}, status_code=422, headers={"Cache-Control": "no-store"})
 
     @app.exception_handler(StarletteHTTPException)

@@ -19,6 +19,9 @@ HELP = {
     "dueclock_webhook_failures_total": ("counter", "Webhook deliveries that failed."),
     "dueclock_webhook_pending": ("gauge", "Webhook deliveries still waiting after an hour, all customers."),
     "dueclock_reminders_failed_24h": ("gauge", "Reminders that failed to send in the last 24 hours, all customers."),
+    "dueclock_exports_total": ("counter", "File downloads (CSV, zip, PDF) by route template."),
+    "dueclock_sessions_expired_total": ("counter", "Requests that arrived with an expired or idle owner session."),
+    "dueclock_refused_amounts_total": ("counter", "Amounts refused as impossible or unreadable, by source (sync, api, bank)."),
 }
 Key = Tuple[str, Tuple[Tuple[str, str], ...]]
 
@@ -37,6 +40,7 @@ class Registry:
             self.counters: Dict[Key, float] = {}
             self.gauges: Dict[Key, float] = {}
             self.hist: Dict[Key, List[float]] = {}          # cumulative bucket counts per bound, then [-2]=sum, [-1]=count
+            self.marks: List[Tuple[float, float]] = []      # (time, refused-amount total) at each evaluation, for the one-hour window
 
     def inc(self, name: str, labels: Optional[Dict[str, str]] = None, v: float = 1.0) -> None:
         with self._lock:
@@ -178,7 +182,7 @@ def aggregate(own: "Registry", folder: str, role: str, pid: int, now: Optional[f
 REGISTRY = Registry()
 
 # ---- SLOs: what "healthy" means, in one place (alert_rules_yaml renders the same numbers for Prometheus)
-SLO = {"availability_min_requests": 20, "max_5xx_ratio": 0.01, "p95_seconds": 1.0, "scheduler_stale_factor": 3.0, "max_reminder_error_ratio": 0.2, "backup_stale_factor": 2.0, "max_webhook_backlog": 50, "max_failed_reminders_24h": 25}
+SLO = {"availability_min_requests": 20, "max_5xx_ratio": 0.01, "p95_seconds": 1.0, "scheduler_stale_factor": 3.0, "max_reminder_error_ratio": 0.2, "backup_stale_factor": 2.0, "max_webhook_backlog": 50, "max_failed_reminders_24h": 25, "max_refused_amounts": 50}
 
 
 def evaluate(reg: Registry, now: float) -> List[Dict[str, str]]:
@@ -206,7 +210,18 @@ def evaluate(reg: Registry, now: float) -> List[Dict[str, str]]:
         alerts.append({"name": "WebhookBacklog", "severity": "ticket", "detail": f"more than {SLO['max_webhook_backlog']} webhook deliveries have waited over an hour"})
     if (reg.gauge("dueclock_reminders_failed_24h") or 0) > SLO["max_failed_reminders_24h"]:
         alerts.append({"name": "ReminderSendsFailing", "severity": "page", "detail": f"more than {SLO['max_failed_reminders_24h']} reminders failed to send in 24 hours (provider or credentials?)"})
+    if _last_hour(reg.counter_sum("dueclock_refused_amounts_total"), now) > SLO["max_refused_amounts"]:
+        alerts.append({"name": "RefusedAmountSpike", "severity": "ticket", "detail": f"more than {SLO['max_refused_amounts']} amounts were refused within an hour (a broken export, a wrong column, or probing)"})
     return alerts
+
+
+def _last_hour(total: float, now: float) -> float:
+    """Growth of a counter over the past hour, measured between evaluations (scrapes). A process younger than an hour counts from zero."""
+    marks = REGISTRY.marks
+    marks.append((now, total))
+    while len(marks) > 1 and marks[1][0] <= now - 3600:
+        marks.pop(0)
+    return total - (marks[0][1] if marks[0][0] <= now - 3600 else 0.0)
 
 
 def alert_rules_yaml() -> str:
@@ -255,4 +270,9 @@ groups:
         for: 15m
         labels: {{severity: page}}
         annotations: {{summary: "Many reminders failed to send in 24 hours"}}
+      - alert: RefusedAmountSpike
+        expr: sum(increase(dueclock_refused_amounts_total[1h])) > {SLO['max_refused_amounts']}
+        for: 5m
+        labels: {{severity: ticket}}
+        annotations: {{summary: "Many amounts are being refused"}}
 """
