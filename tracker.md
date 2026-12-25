@@ -117,11 +117,11 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-111 | M3 | Env-var drift test: every `DUECLOCK_*` name in code appears in `docs/CLI_and_Config.md` and `deploy/README_DEPLOY.md` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_env_docs.py` green | KR4.2 |
 | T-112 | M3 | Preflight sanity ranges: warn on idle minutes >720, connections >5,000, statement timeout <1,000 ms | feat | P3 | 2 | ⬜ | — | `pytest tests/core/test_deploy.py -k ranges` green | KR3.1 |
 | T-113 | M3 | Expose the build id (git sha) in `/v1/ready` so `verify_deployment.py` can compare with the pushed commit | feat | P2 | 2 | ⬜ | — | `pytest tests/core/test_ready_build.py` green; `scripts/verify_deployment.py` prints the id | KR3.1,R-003 |
-| T-114 | M3 | Container: HEALTHCHECK using `worker --check` and `/v1/ready`; non-root user asserted | ci | P2 | 2 | ⬜ | — | `pytest tests/core/test_dockerfile.py` parses the Dockerfile and asserts USER and HEALTHCHECK | KR3.1 |
+| T-114 | M3 | Container: Dockerfile rules asserted by test (non-root user, HEALTHCHECK on `/v1/health`, pinned base image, production mode) | ci | P2 | 2 | ✅ | — | `pytest tests/core/test_dockerfile.py` parses the Dockerfile and asserts USER and HEALTHCHECK | KR3.1 |
 | T-115 | M3 | Actions pinned by commit SHA in all workflows, asserted by a test | ci | P2 | 2 | ✅ | — | `pytest tests/core/test_workflow_pins.py` green | R-005 |
 | T-116 | M3 | `.github/dependabot.yml` for pip and github-actions weekly | ci | P3 | 1 | ✅ | — | YAML parses; ecosystems listed (test) | R-005,KR4.1 |
 | T-117 | M3 | CHANGELOG check: dates ascend, no empty days, every entry ≤ 300 chars | test | P3 | 1 | ⬜ | — | `pytest tests/core/test_changelog.py` green | KR4.2 |
-| T-118 | M3 | `check_os_files.py` also validates the LOG.md line format (date, text and result separated by bars) | test | P3 | 2 | ⬜ | — | `python3 scripts/check_os_files.py` fails on a malformed LOG.md line (test) | KR4.2 |
+| T-118 | M3 | `check_os_files.py` also validates the LOG.md line format (date, text and result separated by bars) | test | P3 | 2 | ✅ | — | `python3 scripts/check_os_files.py` fails on a malformed LOG.md line (test) | KR4.2 |
 | T-119 | M3 | Request-id header on every response and in every log line of that request | feat | P1 | 3 | ⬜ | — | `pytest tests/core/test_request_id.py`: header present, inbound id echoed if valid, appears in log record | KR3.1,KR4.3 |
 | T-120 | M3 | Optional JSON log lines (`DUECLOCK_LOG_JSON=1`) with level, time, request id, route, status, ms | feat | P2 | 3 | ⬜ | — | `pytest tests/core/test_json_logs.py` parses 10 lines as JSON | KR3.1 |
 | T-121 | M3 | Rate-limit headers (`X-RateLimit-Limit/Remaining/Reset`) on `/v1` responses | feat | P3 | 2 | ⬜ | — | `pytest tests/core/test_rate_headers.py` green | KR3.1 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 87/122 | 71% | 100 h open |
+| M3 | 89/122 | 73% | 96 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
