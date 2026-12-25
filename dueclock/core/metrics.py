@@ -21,7 +21,7 @@ HELP = {
     "dueclock_reminders_failed_24h": ("gauge", "Reminders that failed to send in the last 24 hours, all customers."),
     "dueclock_exports_total": ("counter", "File downloads (CSV, zip, PDF) by route template."),
     "dueclock_sessions_expired_total": ("counter", "Requests that arrived with an expired or idle owner session."),
-    "dueclock_refused_amounts_total": ("counter", "Amounts refused as impossible or unreadable, by source (sync, api, bank)."),
+    "dueclock_refused_amounts_total": ("counter", "Amounts refused as impossible or unreadable, by source (sync, api, bank, owner)."),
 }
 Key = Tuple[str, Tuple[Tuple[str, str], ...]]
 

@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import hashlib
+import math
+from typing import Optional
 
 from fastapi import Request
 from fastapi.responses import Response
 
+from .limits import MAX_RUPEES
 from .metrics import REGISTRY
 
 ETAG_PATHS = ("/v1/invoices", "/v1/invoices/{invoice_id}")
@@ -44,3 +47,13 @@ def outermost(app, *names: str) -> None:
     if len(first) != len(names):
         raise RuntimeError(f"middleware not found among {names}")
     app.user_middleware = first + [m for m in app.user_middleware if m not in first]
+
+
+def form_amount(text: Optional[str]) -> float:
+    """An amount typed into an owner form. Raises ValueError for text that is no number; infinity, not-a-number and anything beyond the database's range
+    are also counted as refused (they once reached ``to_paise`` and ended as a 500)."""
+    value = float((text or "").replace(",", ""))
+    if not math.isfinite(value) or abs(value) > MAX_RUPEES:
+        REGISTRY.inc("dueclock_refused_amounts_total", {"source": "owner"})
+        raise ValueError("amount out of range")
+    return value

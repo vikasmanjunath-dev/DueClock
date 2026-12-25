@@ -1,9 +1,10 @@
 import pathlib
+import re
 from datetime import timedelta
 
 import pytest
 
-from dueclock.core.metrics import REGISTRY, alert_rules_yaml, evaluate
+from dueclock.core.metrics import REGISTRY, Registry, aggregate, alert_rules_yaml, evaluate, publish
 from tests.core.test_reminders import Env, rec
 from tests.core.test_users_roles import FORM
 
@@ -67,3 +68,30 @@ def test_refused_spike_is_a_one_hour_window():
 
 def test_alert_file_is_current():
     assert pathlib.Path("deploy/alerts.yml").read_text(encoding="utf-8") == alert_rules_yaml()
+
+
+def test_hostile_amounts_on_owner_forms_are_refused_not_a_server_error(tmp_path):
+    e = Env(tmp_path)
+    e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)
+    iid = e.invoices()["INV/1"]["id"]
+    e.c.post("/v1/credits/import", json={"text": "date,narration,deposit\n05/01/2027,NEFT X,500\n"}, headers=e.h)
+    cid = e.c.get("/v1/credits", headers=e.h).json()["credits"][0]["id"]
+    csrf = re.search(r'name="csrf" value="(\w+)"', e.c.get(f"/app/invoices/{iid}").text).group(1)
+    bad = ("inf", "-inf", "nan", "1e400", "1e20", "abc", "")
+    for value in bad:
+        manual = e.c.post(f"/app/credits/{cid}/manual", content=f"csrf={csrf}&invoice_id={iid}&amount={value}", headers=FORM)
+        adjust = e.c.post(f"/app/invoices/{iid}/adjustments", content=f"csrf={csrf}&kind=CREDIT_NOTE&date=2027-01-05&amount={value}", headers=FORM)
+        assert manual.status_code < 500 and adjust.status_code < 500, value
+    assert n("dueclock_refused_amounts_total", source="owner") == 2 * 5          # the five out-of-range values, on both forms
+    assert e.invoices()["INV/1"]["outstanding"] == 100000
+
+
+def test_refused_amounts_add_up_across_worker_processes(tmp_path):
+    other = Registry()
+    other.inc("dueclock_refused_amounts_total", {"source": "bank"}, 40)
+    publish(other, str(tmp_path), "worker", 2, now=100)
+    REGISTRY.inc("dueclock_refused_amounts_total", {"source": "api"}, 20)
+    REGISTRY.inc("dueclock_sessions_expired_total")
+    both = aggregate(REGISTRY, str(tmp_path), "web", 1, now=110)
+    assert both.counter_sum("dueclock_refused_amounts_total") == 60
+    assert "RefusedAmountSpike" in [a["name"] for a in evaluate(both, 110)]

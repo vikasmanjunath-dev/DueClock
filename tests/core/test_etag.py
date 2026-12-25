@@ -23,3 +23,11 @@ def test_etag_never_answers_without_a_key_and_not_elsewhere(tmp_path):
     assert "etag" not in e.c.get("/v1/worklist", headers=e.h).headers
     big = e.c.get("/v1/invoices", headers={**e.h, "Accept-Encoding": "gzip"})
     assert big.json()["invoices"] and big.headers["etag"]
+
+
+def test_etag_with_a_read_only_key_and_under_the_rate_limit(tmp_path):
+    e = Env(tmp_path, api_rate_per_min=4, optin=False)                        # setup uses two calls
+    reader = {"X-API-Key": e.app.state.control.create_key(e.tid, "reports", "read")[1]}
+    tag = e.c.get("/v1/invoices", headers=reader).headers["etag"]
+    codes = [e.c.get("/v1/invoices", headers={**reader, "If-None-Match": tag}).status_code for _ in range(5)]
+    assert codes[0] == 304 and codes[-1] == 429                               # a 304 costs a request like any other; a refused one is never turned into a 304

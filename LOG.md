@@ -112,3 +112,4 @@ Format: date | what | test result | commit
 2026-12-25 | T-131/132/147/148/149/165 route sweep: found B-076 (403/429/413 early answers had no request id, baseline headers or metrics) and two alerts without a runbook entry; fixed | committed
 2026-12-25 | correction: T-131/132/148 are BLOCKED, not done: their tests pass only with uncommitted fixes from the UI session (tests/core/test_route_sweep_pending.py, left uncommitted) | committed
 2026-12-25 | T-163 webhook DNS rebinding (B-077) fixed, TLS name check confirmed live (wrong.host.badssl.com refused); T-109 module map with drift test | committed
+2026-12-25 | T-144/145/146 ETag with read key and rate limit, owner-form amounts (B-078 fixed), refused totals across processes | committed
