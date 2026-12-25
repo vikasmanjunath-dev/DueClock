@@ -125,3 +125,4 @@ Format: date | what | test result | commit
 2026-12-25 | T-227 bank CSV dialects: BOM, semicolon, tab and pipe files imported nothing (B-082) | committed
 2026-12-25 | T-224/225/228 properties (200 cases each) and repeated id in one sync: no bug. Slip: my comment broke the working copy of bank_import.py for a few minutes (committed code unaffected), repaired, all files compile | committed
 2026-12-26 | T-193..195 damaged backups and wrong key refused cleanly; T-222/223 8-thread load: no error, nothing lost; T-082 buyer name keys (B-083) | committed
+2026-12-26 | T-180/184/196 spoofed client address, evidence downloads, bad command lines: no bug | committed

@@ -183,11 +183,11 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-177 | M3 | Idempotency-Key replay across key rotation and tenants | test | P2 | 2 | ⬜ | — | no cross-tenant replay | KR4.3 |
 | T-178 | M3 | Rate limit is per key, not shared across tenants behind one address | test | P2 | 2 | ✅ | — | two-tenant test | KR4.3 |
 | T-179 | M3 | Public link rate limit cannot be bypassed with spoofed X-Forwarded-For when proxy untrusted | test | P2 | 2 | ✅ | — | test | R-005 |
-| T-180 | M3 | Revoked and expired links: statement, csv, recon, dispute file routes all refuse | test | P1 | 2 | ⬜ | — | matrix test | R-006 |
+| T-180 | M3 | Revoked and expired links: statement, csv, recon, dispute file routes all refuse | test | P1 | 2 | ✅ | — | matrix test | R-006 |
 | T-181 | M3 | Erasure removes buyer data from webhook outbox and snapshots | test | P2 | 2 | ✅ | — | test | R-006 |
 | T-182 | M3 | Export zip contains no secrets (keys, webhook secrets, password hashes) | test | P2 | 1 | 🟥 | — | test | R-005 |
 | T-183 | M3 | Evidence download content types cannot run script (nosniff, attachment) | test | P2 | 2 | ✅ | — | test | R-005 |
-| T-184 | M3 | PDF and CSV upload bombs are bounded in time and memory | test | P2 | 2 | ⬜ | — | test with budget | R-005 |
+| T-184 | M3 | PDF and CSV upload bombs are bounded in time and memory | test | P2 | 2 | ✅ | — | test with budget | R-005 |
 | T-185 | M3 | Webhook secret never appears in API reads, logs or export | test | P1 | 2 | ✅ | — | test | R-005 |
 | T-186 | M3 | Webhook pinning behind HTTP_PROXY with https URL still pins | feat | P2 | 2 | ⬜ | — | test | R-005 |
 | T-187 | M3 | IDN webhook host delivers with punycode SNI | test | P2 | 1 | ⬜ | — | test | R-003 |
@@ -199,7 +199,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-193 | M3 | Partial backup file (truncated at any byte) is rejected cleanly | test | P2 | 2 | ✅ | — | property test | KR3.2 |
 | T-194 | M3 | Backup with wrong master key gives one line, no traceback | test | P2 | 1 | ✅ | — | CLI test | KR3.2 |
 | T-195 | M3 | Restore refuses a non-empty data folder in every path | test | P2 | 2 | ✅ | — | test | KR3.2 |
-| T-196 | M3 | CLI: unknown command arguments exit 2 with one line for every command | fix | P2 | 2 | ⬜ | — | parametrised test | KR3.1 |
+| T-196 | M3 | CLI: unknown command arguments exit 2 with one line for every command | fix | P2 | 2 | ✅ | — | parametrised test | KR3.1 |
 | T-197 | M3 | cli.py branches: serve, preflight, migrate-control, db-check, pg-backup usage | test | P2 | 2 | ⬜ | — | coverage >=85% | R-009 |
 | T-198 | M3 | rate_feed.py error paths | test | P3 | 2 | ⬜ | — | coverage >=95% | R-009 |
 | T-199 | M3 | reminders.py uncovered branches | test | P2 | 2 | ⬜ | — | coverage >=95% | R-009 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 137/211 | 65% | 167 h open |
+| M3 | 140/211 | 66% | 161 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
