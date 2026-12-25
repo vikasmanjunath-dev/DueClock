@@ -5,7 +5,7 @@ Source of truth: `dueclock/core/theme.py`. Server-rendered HTML, one inline styl
 ## Tokens
 - Colour: `COLORS` (light, dark). Light values are the ones the product already used. Dark values were derived on 2026-12-23 and await the owner's acceptance.
 - Type `--t1..--t5` (12, 14, 16, 20, 30 px); line height 1.2 on headings.
-- Space `--s1..--s5` (4, 8, 12, 16, 24 px), radius `--r1` 6, `--r2` 8, tap height `--tap` 44 px. Hover styles sit inside `@media (hover:hover)`.
+- Space `--s1..--s4` (4, 8, 12, 16 px), radius `--r1` 6, `--r2` 8, tap height `--tap` 44 px. Hover styles sit inside `@media (hover:hover)`.
 
 ## Rules
 - Components use `var(--…)`, never a hex value. Exception: the QR box stays white so it scans, and print is black on white.

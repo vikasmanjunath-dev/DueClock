@@ -107,4 +107,4 @@ def year_end_plan(items: Sequence[Dict[str, Any]], as_of: date, rates: RateTable
     return {"as_of": as_of.isoformat(), "year_end": fye.isoformat(), "days_to_year_end": (fye - as_of).days, "invoices": rows,
             "totals": {k: round(sum(r["outstanding"] for r in rows if r["status"] == k), 2) for k in ("PAST_LIMIT", "CROSSES_BY_YEAR_END", "WITHIN_LIMIT", "NOT_COVERED")},
             "buyers_at_risk": sorted(by_buyer.values(), key=lambda b: -b["at_risk"]),
-            "note": "Position on 31 March against the payment limit. Whether paying after year-end but before the return date helps the buyer is awaiting a reviewer ruling (Q3); this is information for a collection call, not advice."}
+            "note": "Position on 31 March against the payment limit. A reviewer has not yet ruled whether paying after year-end, before the return date, helps the buyer (Q3). This is information for a collection call, not advice."}

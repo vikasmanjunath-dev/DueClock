@@ -1,4 +1,8 @@
 # Vibe audit
+Last updated: 2026-12-25 · Current raw score: 29
+
+## 2026-12-25
+Score unchanged (29, gate FAIL on TR05, TR06, TR07). Wording now checked against [content-rules.md](content-rules.md): seven sentences over 25 words split and one "unlocked" removed. Coverage: main pages with sample data, not reminder templates or notices.
 
 ## 2026-12-24
 Raw score 29, band "visibly generated". Ship gate: **FAIL**: TR05 and TR06 (Critical) and TR07 (Major) wait for the owner's wording and company facts.

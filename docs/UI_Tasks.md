@@ -41,7 +41,7 @@ From the two design prompts, applied to the owner and buyer pages. `[x]` done, `
 - [ ] U30 Terms of Service and Privacy Policy pages (tells TR05, TR06): wording is the owner's to supply
 - [x] U31 Buyer repeat submits: accepted exception (design-brief.md)
 - [ ] U32 Company name, address and support contact on public pages (tell TR07): owner supplies them
-- [ ] U33 Point an error at its field (`aria-invalid`), not only at the top of the page. Done for amounts (the browser checks the format at the field); server errors still show at the top
+- [x] U33 An error about one field marks that field, moves focus to it and ties the message to it; errors about several fields stay at the top
 - [x] U34 Roles see only what they can use; adviser console can change text size
 - [x] U35 Collections purpose line, as-of date, meaning of each figure, pages past 200, CSV download
 - [x] U36 Typed confirmation for erasure; warning before idle sign-out
@@ -49,3 +49,4 @@ From the two design prompts, applied to the owner and buyer pages. `[x]` done, `
 - [x] U38 Baseline score, before and after screenshots, direct dependency licences
 - [x] U34 Search and sort on Collections; search on Payments past 20 credits
 - [x] U35 Next reminder on Collections matches the sender's choice
+- [x] U39 Wording rules written and tested; component catalogue; wireframe specs and pages; unused `--s5` token removed

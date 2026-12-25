@@ -111,6 +111,17 @@ def _plain_tables(html: str) -> str:
     return re.sub(r"<table(\s[^>]*)?>(.*?)</table>", lambda m: _align_numbers(m.group(0)) if "<th" in m.group(2) else f'<table role="presentation"{m.group(1) or ""}>{m.group(2)}</table>', html, flags=re.S)
 
 
+# error code -> id of the one field it is about; the business form marks its own fields
+ERR_FIELD = {"grievance_bad": "ge", "bot_invalid": "bm", "pack_unknown": "pk", "adviser_unknown": "ge"}
+
+
+def _mark_field(body: str, field: str, why: str) -> str:
+    """Marks the field, gives it focus, and repeats the reason beside it, where the person now is."""
+    tag = re.compile(r'<input\b[^>]*\bid="%s"[^>]*>|<select\b[^>]*\bid="%s"[^>]*>.*?</select>' % (field, field), re.S)
+    mark = f'id="{field}" aria-invalid="true" aria-describedby="err_field" autofocus'
+    return tag.sub(lambda m: m.group(0).replace(f'id="{field}"', mark, 1) + f'<div class="fe" id="err_field">{e(why)}</div>', body, count=1)
+
+
 def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: str = "", flash: str = "", err: str = "") -> str:
     nav = ""
     if csrf:
@@ -131,7 +142,9 @@ def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: s
     if flash in FLASH:
         msgs += f'<div class="flash" role="status">{e(FLASH[flash])}</div>'
     if err in FLASH_ERR:
-        msgs += f'<div class="flash err" role="alert">{e(FLASH_ERR[err])}</div>'
+        msgs += f'<div class="flash err" role="alert" id="err">{e(FLASH_ERR[err])}</div>'
+        if err in ERR_FIELD:                             # land on the field, and have it read out with the reason
+            body = _mark_field(body, ERR_FIELD[err], FLASH_ERR[err])
     idle = f'<meta name="dc-idle" content="{number("DUECLOCK_SESSION_IDLE_MINUTES")}">' if csrf else ""
     page = (f'<!doctype html><html lang="en"{' class="big"' if TEXT_LARGE.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b3a6f" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b2647" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/app/icon-192.png"><script src="/app/pwa.js" defer></script>'
             f'<meta name="robots" content="noindex">{idle}<title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{_plain_tables(msgs + body)}</main></body></html>')
@@ -418,12 +431,12 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
 
 def _field(name: str, label: str, value: Any, errors: Dict[str, str], *, kind: str = "text", hint: str = "", options: Sequence[Tuple[str, str]] = (), maxlength: int = 120) -> str:
     v = "" if value is None else str(value)
-    msg = f'<div class="fe" role="alert">{e(errors[name])}</div>' if name in errors else ""
+    msg = f'<div class="fe" role="alert" id="f_{name}_err">{e(errors[name])}</div>' if name in errors else ""
     if options:
         opts = '<option value="">Choose...</option>' + "".join(f'<option value="{e(k)}"{" selected" if k == v.upper() else ""}>{e(t)}</option>' for k, t in options)
         ctl = f'<select id="f_{name}" name="{name}">{opts}</select>'
     else:
-        ctl = f'<input id="f_{name}" name="{name}" type="{kind}" value="{e(v, quote=True)}" maxlength="{maxlength}"' + (' aria-invalid="true"' if name in errors else "") + ">"
+        ctl = f'<input id="f_{name}" name="{name}" type="{kind}" value="{e(v, quote=True)}" maxlength="{maxlength}"' + (f' aria-invalid="true" aria-describedby="f_{name}_err"' if name in errors else "") + ">"
     return f'<label for="f_{name}">{e(label)}</label>{ctl}{msg}' + (f'<p class="muted">{e(hint)}</p>' if hint and name not in errors else "")
 
 
@@ -468,7 +481,7 @@ def settings_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     gv = d.get("grievance") or {}
     dg += (f'<div class="c"><h2>Who buyers write to about their data</h2><p class="muted">Shown at the bottom of every page your buyers open, for questions, corrections and deletion requests. Leave the email empty to use DueClock\'s default address.</p>'
            f'<form method="post" action="/app/settings/grievance">{_csrf(csrf)}<label for="gn">Name or role (optional)</label><input id="gn" name="name" maxlength="80" value="{e(gv.get("name", ""), quote=True)}">'
-           f'<label for="ge">Email</label><input id="ge" name="email" type="email" maxlength="120" value="{e(gv.get("email", ""), quote=True)}"><button class="alt" type="submit">Save number</button></form></div>')
+           f'<label for="ge">Email</label><input id="ge" name="email" type="email" maxlength="120" value="{e(gv.get("email", ""), quote=True)}"><button class="alt" type="submit">Save contact</button></form></div>')
     bt = d.get("bot") or {}
     bot_card = ('<div class="c"><h2>WhatsApp owner bot</h2><p class="muted">Control DueClock from your own phone: ask who owes you, see who to chase, pause reminders, record a payment (it asks you to confirm). '
                 'Only the phone you pair can use it.</p>'
@@ -552,7 +565,7 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     if fc:
         frows = "".join(f'<tr><td>{w["week"]}</td><td>{_day(w["from"])}</td><td>{inr_(w["expected"])}</td><td>{inr_(w["low"])} to {inr_(w["high"])}</td><td>{inr_(w["cumulative_expected"])}</td></tr>' for w in fc["weeks"])
         body += (f'<div class="c"><h2>Expected collections, next 13 weeks</h2><p class="muted">{inr_(fc["expected_within_horizon"])} expected within 13 weeks, {inr_(fc["expected_beyond_horizon"])} later, out of {inr_(fc["outstanding"])} outstanding. '
-                 f'Based on {fc["history_invoices"]} earlier paid invoices; {e("; ".join(fc["assumptions"]))}.</p>'
+                 f'Based on {fc["history_invoices"]} earlier paid invoices. {e(" ".join(a[0].upper() + a[1:] + "." for a in fc["assumptions"]))}</p>'
                  f'<table><tr><th>Week</th><th>From</th><th>Expected</th><th>Likely range</th><th>Running total</th></tr>{frows}</table></div>')
     ds = d.get("disputes")
     if ds and ds["raised"]:
@@ -573,7 +586,7 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     b = d.get("bench")
     if b is not None:
         rows = "".join(f'<tr><td>{e(c["metric"])}</td><td class="n">{c["yours"]}</td><td class="n">{c["p25"]} / {c["median"]} / {c["p75"]}</td><td>{e(c["position"])}</td></tr>' for c in b["comparison"])
-        body += (f'<div class="c"><h2>How you compare{(" with " + e(b["industry"])) if b["industry"] else ""}</h2><p class="muted">Anonymous: only businesses that chose to share are counted, nothing is shown unless at least {b["k"]} share in the industry, '
+        body += (f'<div class="c"><h2>How you compare{(" with " + e(b["industry"])) if b["industry"] else ""}</h2><p class="muted">Anonymous: only businesses that chose to share are counted. Nothing is shown unless at least {b["k"]} share in the industry, '
                  f'and you see medians and quartiles only, never another business.</p>'
                  + (f'<table><thead><tr><th>Measure</th><th class="n">You</th><th class="n">Quarter / median / three-quarter</th><th>Where you stand</th></tr></thead><tbody>{rows}</tbody></table><p class="muted">at least {b["group"]["businesses"]} businesses.</p>' if rows else f'<p>{e(b["note"] or "")}</p>')
                  + f'<form method="post" action="/app/settings/benchmarks" class="row">{_csrf(csrf)}<input type="hidden" name="on" value="{"no" if b["sharing"] else "yes"}"><span>Sharing your numbers is <b>{"on" if b["sharing"] else "off"}</b>.</span>'
@@ -768,6 +781,6 @@ def treds_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: 
     rows = "".join(f'<tr><td><a href="/app/invoices/{e(r["id"])}">{e(r["invoice_number"])}</a></td><td>{e(r["buyer"])}</td><td class="n">{e(f"Rs {r[chr(111)+chr(117)+chr(116)+chr(115)+chr(116)+chr(97)+chr(110)+chr(100)+chr(105)+chr(110)+chr(103)]:,.2f}")}</td>'
                    f'<td>{"<b>Ready</b>" if r["eligible"] else "<ul>" + "".join(f"<li>{e(x)}</li>" for x in r["reasons"]) + "</ul>"}</td></tr>' for r in d["rows"])
     body = (f'<h1>TReDS preparation</h1><div class="c"><p>{len(ready)} of {len(d["rows"])} open invoices look ready to offer on a TReDS financing platform. '
-            f'<a href="/app/treds.zip">Download the package (zip)</a></p><p class="muted">Not verified against any platform: each one has its own format and onboarding, and DueClock cannot know whether your buyer is registered or will accept the invoice. '
+            f'<a href="/app/treds.zip">Download the package (zip)</a></p><p class="muted">Not verified against any platform: each one has its own format and onboarding. DueClock cannot know whether your buyer is registered or will accept the invoice. '
             f'This is not financial advice.</p></div><div class="c"><table><thead><tr><th>Invoice</th><th>Buyer</th><th class="n">Outstanding</th><th>Ready?</th></tr></thead><tbody>{rows or "<tr><td colspan=4 class=muted>No open invoices.</td></tr>"}</tbody></table></div>')
     return layout("TReDS", body, active="treds", csrf=csrf, seller=seller, flash=flash, err=err)

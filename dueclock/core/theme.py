@@ -13,7 +13,7 @@ COLORS: Dict[str, Tuple[str, str]] = {                       # name: (light, dar
     "warn-text": ("#8a5a00", "#ffcc66"), "warn-bg": ("#fff8e6", "#33270a"), "warn-line": ("#c77d00", "#d9932b"), "warn-badge": ("#ffeab8", "#4d3a0d"),
     "ok-text": ("#1b5e20", "#8fd694"), "ok-bg": ("#eef8ee", "#12301a"), "ok-line": ("#2e7d32", "#5cb860"), "ok-badge": ("#d5efd8", "#1d4527"),
 }
-SCALE = {"s1": "4px", "s2": "8px", "s3": "12px", "s4": "16px", "s5": "24px", "r1": "6px", "r2": "8px", "tap": "44px",
+SCALE = {"s1": "4px", "s2": "8px", "s3": "12px", "s4": "16px", "r1": "6px", "r2": "8px", "tap": "44px",
          "t1": "0.75rem", "t2": "0.875rem", "t3": "1rem", "t4": "1.25rem", "t5": "1.875rem"}
 SURFACES = ("surface", "bg", "warn-bg", "ok-bg", "danger-bg")
 
@@ -37,7 +37,7 @@ BASE_CSS = (
     "button{cursor:pointer}@media (hover:hover){button:hover,a.b:hover,.btn:hover{filter:brightness(1.1)}}button:active,a.b:active,.btn:active{filter:brightness(.92)}"
     "button:disabled{opacity:.5;cursor:not-allowed}[aria-invalid=true]{border-color:var(--danger-line)}"
     "@media (prefers-reduced-motion:no-preference){button,.btn,a.b{transition:filter .15s ease-out}}"
-    "@media (forced-colors:active){button,.btn,a.b,.badge{border:1px solid ButtonText}}"
+    "@media (forced-colors:active){button,.btn,a.b,.badge{border:1px solid ButtonText}[aria-current]{font-weight:700;text-decoration:underline}[aria-invalid=true]{border-width:3px}}"
 )
 
 

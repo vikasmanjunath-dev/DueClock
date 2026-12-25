@@ -54,7 +54,7 @@ def form_page(msg: str = "", err: str = "", privacy_url: str = "/privacy", today
         banner = f'<div class="c warn" role="alert">{e(err)}</div>'
     body = (
         f'<h1>Free year-end exposure scan</h1>{banner}'
-        '<div class="c">Paste your list of unpaid vendor bills and see which could lose their tax deduction under Section 43B(h) if still unpaid at the financial year end. '
+        '<div class="c">Paste your list of unpaid vendor bills and see which could lose their tax deduction under Section 43B(h). That happens if they are still unpaid at the financial year end. '
         'Micro and small manufacturers and service providers must be paid within 15 days, or within the days agreed in writing (at most 45).</div>'
         '<form method="post" action="/exposure-scan" class="c"><label for="f">Format</label><select id="f" name="format"><option value="csv">CSV (with a header row)</option><option value="tally_xml">Tally XML export (Bills Payable)</option></select>'
         '<label for="l">Your payables list</label><textarea id="l" name="ledger" rows="9" required placeholder="Vendor,Bill No,Bill Date,Amount,Pending,Category,Activity,Credit Days"></textarea>'
@@ -154,7 +154,7 @@ def mount_scan(app: FastAPI, control: ControlPlane, *, now_fn: Callable[[], date
         if got is None:
             return html(notice("This scan is not available", "It may have expired or been deleted."), 404)
         row, d = got
-        msg = "Thank you. The full list is unlocked." if request.query_params.get("msg") == "unlocked" else ""
+        msg = "Thank you. The full list is now shown." if request.query_params.get("msg") == "unlocked" else ""
         return html(result_page(sid, d, bool(row["unlocked"]), privacy_url, msg))
 
     @app.post("/exposure-scan/r/{sid}/unlock")

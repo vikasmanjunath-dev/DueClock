@@ -58,3 +58,13 @@ def test_a_role_is_only_shown_what_it_can_use():
     seen = polish.only_allowed(page, "viewer")
     assert "/app/users" not in seen and "Agreement" not in seen and "Because." in seen and 'href="/app"' in seen and "Sign out" in seen
     assert polish.only_allowed(page, "owner") == page and polish.only_allowed(page, None) == page
+
+
+def test_an_error_about_one_field_lands_on_that_field():
+    from dueclock.core.owner_pages import ERR_FIELD, layout
+    for code, field in ERR_FIELD.items():
+        page = layout("Settings", f'<input id="{field}" name="x">', csrf="t", err=code)
+        assert f'id="{field}" aria-invalid="true" aria-describedby="err_field" autofocus name="x"><div class="fe" id="err_field">' in page and 'role="alert" id="err"' in page
+    picked = layout("Settings", '<select id="pk"><option>a</option></select><p>after</p>', csrf="t", err="pack_unknown")
+    assert '</select><div class="fe" id="err_field">' in picked
+    assert "autofocus" not in layout("Settings", '<input id="ge">', csrf="t", err="conflict")
