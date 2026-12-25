@@ -102,7 +102,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-096 | M3 | HTTP verb sweep: HEAD/OPTIONS/TRACE/PUT on every route gives 2xx/4xx, never 5xx | test | P2 | 2 | ✅ | — | `pytest tests/core/test_verb_sweep.py` green | KR4.3 |
 | T-097 | M3 | CORS audit: no wildcard with credentials; preflight answers asserted for `/v1` and none for `/app` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_cors.py` green | KR4.3 |
 | T-098 | M3 | Content-type confusion: JSON routes given form/multipart/XML bodies return 4xx | test | P2 | 2 | ✅ | — | `pytest tests/core/test_content_types.py` green | KR4.3 |
-| T-099 | M3 | `docs/Security.md`: threat model, trust boundaries and the test that backs each control | docs | P2 | 3 | ⬜ | — | every control row names an existing test file (checked by `tests/core/test_security_doc.py`) | R-005,KR4.3 |
+| T-099 | M3 | `docs/Security.md`: threat model, trust boundaries and the test that backs each control | docs | P2 | 3 | ✅ | — | every control row names an existing test file (checked by `tests/core/test_security_doc.py`) | R-005,KR4.3 |
 | T-100 | M3 | API-level chaos: database connection killed mid-request returns 503 and the next request succeeds (SQLite and PG) | test | P1 | 4 | ✅ | — | `tests/core/test_chaos_db.py` green on SQLite and PG pass 1 | KR3.1,R-003 |
 | T-101 | M3 | Scheduler lease takeover: worker killed mid-pass, second worker takes over after lease expiry, no double send | test | P0 | 3 | ✅ | — | `pytest tests/core/test_lease_takeover.py` green; `reminder_events` unique per step | KR3.3,G2 |
 | T-102 | M3 | Webhook retry/backoff schedule asserted with a fake clock (attempt times, dead-letter after N) | test | P2 | 2 | ✅ | — | `pytest tests/core/test_webhook_backoff.py` green | KR3.1 |
@@ -217,9 +217,9 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-211 | M3 | Counter for webhook deliveries refused by address check | feat | P3 | 2 | ✅ | — | metric test | KR3.1 |
 | T-212 | M3 | Counter for 429 and 413 refusals by route | feat | P3 | 2 | ✅ | — | metric test | KR3.1 |
 | T-213 | M3 | Alert for repeated failed sign-ins | feat | P3 | 1 | ✅ | — | evaluate test and runbook | R-005 |
-| T-214 | M3 | Security notes: pinning, no connection reuse, proxy behaviour | docs | P2 | 1 | ⬜ | — | doc names each | KR4.2 |
-| T-215 | M3 | Runbook: what to do when a webhook endpoint is auto-disabled | docs | P2 | 1 | ⬜ | — | section exists | KR3.1 |
-| T-216 | M3 | Connector guide: ETag reuse with the SDKs | docs | P3 | 1 | ⬜ | — | example runs | KR4.2 |
+| T-214 | M3 | Security notes: pinning, no connection reuse, proxy behaviour | docs | P2 | 1 | ✅ | — | doc names each | KR4.2 |
+| T-215 | M3 | Runbook: what to do when a webhook endpoint is auto-disabled | docs | P2 | 1 | ✅ | — | section exists | KR3.1 |
+| T-216 | M3 | Connector guide: ETag reuse with the SDKs | docs | P3 | 1 | ✅ | — | example runs | KR4.2 |
 | T-217 | M3 | Every API example in docs executes against the sandbox | docs | P3 | 2 | ⬜ | — | test | KR4.2 |
 | T-218 | M3 | Metrics render stays under 100 KB with every route exercised | test | P2 | 2 | ⬜ | — | test | R-011 |
 | T-219 | M3 | Memory stays flat over 10,000 requests (idempotency, rate buckets, ETag) | test | P2 | 2 | ⬜ | — | tracemalloc test | R-011 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 157/211 | 74% | 131 h open |
+| M3 | 161/211 | 76% | 125 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |

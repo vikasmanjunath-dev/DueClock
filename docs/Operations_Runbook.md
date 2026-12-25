@@ -87,3 +87,11 @@ Do these in order; nothing is deleted at any step.
 2. **Take a backup** of their data: `python3 -m dueclock.core.cli backup-create --data-dir ./data` (or `pg-backup-create` on PostgreSQL), then `backup-verify` on the file. Keep it for the retention period you agreed with them.
 3. **Deactivate**: `python3 -m dueclock.core.cli deactivate-tenant TENANT_ID`. Their API key stops working at once; reminders stop; their data is kept.
 4. **Erasure later** (only on a written request, or after the limitation period): follow the privacy-request flow in the owner guide; export first, because erasure cannot be undone.
+
+## A webhook endpoint switched itself off
+After 20 deliveries in a row end as `dead`, the endpoint is deactivated and receives nothing more.
+1. `GET /v1/webhook-deliveries?status=dead` shows `last_error`: `HTTP 4xx/5xx` is the receiver's answer; `ConnectError` or a timeout means it was not reachable; an address message means the host now resolves somewhere that is refused.
+2. Fix the receiver, then `DELETE /v1/webhook-endpoints/{id}` and register the URL again (this issues a new secret).
+3. `POST /v1/webhook-endpoints/test` then `POST /v1/webhook-deliveries/run` to confirm.
+
+Events that already ended as `dead` are not sent again: the receiver should read the current state through the API.
