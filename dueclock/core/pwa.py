@@ -86,5 +86,5 @@ def icon_png(size: int) -> bytes:
 def assets() -> Dict[str, tuple]:
     """path -> (bytes or str, content type, extra headers)"""
     return {"/app/manifest.webmanifest": (json.dumps(MANIFEST), "application/manifest+json", {}), "/app/pwa.js": (REGISTER_JS, "application/javascript", {}),
-            "/app/sw.js": (SW_JS, "application/javascript", {"Service-Worker-Allowed": "/app", "Cache-Control": "no-cache"}), "/app/offline": (OFFLINE_HTML, "text/html; charset=utf-8", {}),
+            "/app/sw.js": (SW_JS, "application/javascript", {"Service-Worker-Allowed": "/app", "Cache-Control": "no-cache"}), "/app/offline": (OFFLINE_HTML, "text/html; charset=utf-8", {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'"}),
             "/app/icon-192.png": (icon_png(192), "image/png", {}), "/app/icon-512.png": (icon_png(512), "image/png", {})}

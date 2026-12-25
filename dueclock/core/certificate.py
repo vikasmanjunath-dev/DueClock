@@ -17,6 +17,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timezone
 from typing import Any, Dict, Optional
 
+from .tokens import same
 from .adjustments import Adjustment
 from .clock import ENGINE_VERSION, InvoiceFacts, SupplierFacts, evaluate
 from .rates import RateTable
@@ -65,7 +66,7 @@ def verify(cert: Dict[str, Any], secret: Optional[bytes] = None) -> Dict[str, An
     hash_ok = hashlib.sha256(_canon(body)).hexdigest() == cert.get("content_hash")
     sig = "absent"
     if cert.get("signature"):
-        sig = "unchecked (no secret given)" if not secret else ("valid" if hmac.compare_digest(
+        sig = "unchecked (no secret given)" if not secret else ("valid" if same(
             hmac.new(secret, str(cert.get("content_hash")).encode(), hashlib.sha256).hexdigest(), cert["signature"]) else "INVALID")
     try:
         i, s = cert["inputs"]["invoice"], cert["inputs"]["supplier"]

@@ -37,7 +37,10 @@ def _columns(headers: List[str]) -> Dict[str, int]:
 
 def plan(text: str, buyers: List[Dict[str, Any]], overwrite: bool = False) -> Dict[str, Any]:
     """buyers: id, name, name_key, mobile, email (decrypted). Returns {'rows': [...], 'counts': {...}, 'error': str|None}. Row status: update, same, conflict (differs, kept unless overwrite), invalid, unmatched, ambiguous."""
-    reader = list(csv.reader(io.StringIO((text or "")[:500_000].lstrip("﻿"))))
+    try:
+        reader = list(csv.reader(io.StringIO((text or "")[:500_000].lstrip("﻿"))))
+    except csv.Error:
+        return {"rows": [], "counts": {}, "error": "This file is not a readable CSV: one of its lines is too long or a quote is left open."}
     if not reader:
         return {"rows": [], "counts": {}, "error": "The file is empty."}
     cols = _columns(reader[0])
