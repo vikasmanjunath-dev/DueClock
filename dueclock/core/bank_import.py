@@ -11,6 +11,7 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
 from .limits import MAX_RUPEES
+from .metrics import REGISTRY
 from .matching import parse_narration
 from .store import to_paise
 from .tally_parse import parse_amount, parse_tally_date
@@ -81,6 +82,7 @@ def parse_rows(rows: List[Dict[str, Any]], source: str = "import") -> ImportResu
                 out.errors.append(f"row {i}: no credit amount")
             continue
         if not math.isfinite(credit) or credit > MAX_RUPEES:
+            REGISTRY.inc("dueclock_refused_amounts_total", {"source": "bank"})
             out.errors.append(f"row {i}: amount too large to be a payment")                  # a typo or an attack: never reaches the database
             continue
         parsed = parse_narration(narration)

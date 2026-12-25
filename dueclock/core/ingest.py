@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field, ValidationError
 
 from .limits import MAX_RUPEES, BoundedDate
+from .metrics import REGISTRY
 
 from .store import TenantStore, now_iso
 
@@ -54,6 +55,8 @@ def ingest_sync(store: TenantStore, payload: Dict[str, Any], today=None) -> Dict
             try:
                 rec = SyncRecord.model_validate(raw)
             except ValidationError as e:
+                if any(str(x).endswith("amount") for x in e.errors()[0]["loc"]):
+                    REGISTRY.inc("dueclock_refused_amounts_total", {"source": "sync"})
                 errors.append({"index": idx, "invoice_number": (raw or {}).get("invoice_number"), "error": e.errors()[0]["msg"]})
                 continue
             buyer_id = store.upsert_buyer(rec.buyer_name, rec.buyer_gstin, rec.buyer_mobile, rec.buyer_email)
