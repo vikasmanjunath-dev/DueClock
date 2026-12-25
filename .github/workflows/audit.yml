@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: "17 3 * * 1"      # Mondays, 03:17 UTC: new advisories appear without any code change
   workflow_dispatch: {}
+permissions:
+  contents: read                      # least privilege: no job here writes to the repository (B-045)
+
 jobs:
   pip-audit:
     runs-on: ubuntu-latest

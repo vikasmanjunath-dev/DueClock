@@ -4,6 +4,9 @@ on:
     branches-ignore: [main, master]   # pushes there are tested by fly-deploy.yml, which calls this file before deploying
   pull_request:
   workflow_call:
+permissions:
+  contents: read                      # least privilege: no job here writes to the repository (B-045)
+
 jobs:
   sqlite:
     runs-on: ubuntu-latest
