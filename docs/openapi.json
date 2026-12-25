@@ -4,6 +4,8 @@
    "AdjustmentIn": {
     "properties": {
      "amount": {
+      "maximum": 100000000000.0,
+      "minimum": -100000000000.0,
       "title": "Amount",
       "type": "number"
      },
@@ -57,6 +59,8 @@
    "AllocationIn": {
     "properties": {
      "amount": {
+      "maximum": 100000000000.0,
+      "minimum": -100000000000.0,
       "title": "Amount",
       "type": "number"
      },
@@ -414,6 +418,7 @@
      "pay_amount": {
       "anyOf": [
        {
+        "maximum": 100000000000.0,
         "type": "number"
        },
        {
