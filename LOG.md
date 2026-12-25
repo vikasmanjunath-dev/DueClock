@@ -123,3 +123,4 @@ Format: date | what | test result | commit
 2026-12-25 | correction: T-182 is BLOCKED: webhook scrubbing and the no-resurrection marker are only in the UI session's uncommitted store.py; test left uncommitted as test_erasure_outbox_pending.py | committed
 2026-12-25 | T-174 hostile values on every API write route: no 500 | committed
 2026-12-25 | T-227 bank CSV dialects: BOM, semicolon, tab and pipe files imported nothing (B-082) | committed
+2026-12-25 | T-224/225/228 properties (200 cases each) and repeated id in one sync: no bug. Slip: my comment broke the working copy of bank_import.py for a few minutes (committed code unaffected), repaired, all files compile | committed
