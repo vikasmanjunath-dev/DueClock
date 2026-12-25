@@ -1,0 +1,13 @@
+# Weekly update PRs for Python packages and for the GitHub Actions used in CI (T-116). They only open pull requests; nothing merges by itself.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
