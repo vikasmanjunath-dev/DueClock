@@ -224,7 +224,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-218 | M3 | Metrics render stays under 100 KB with every route exercised | test | P2 | 2 | ⬜ | — | test | R-011 |
 | T-219 | M3 | Memory stays flat over 10,000 requests (idempotency, rate buckets, ETag) | test | P2 | 2 | ⬜ | — | tracemalloc test | R-011 |
 | T-220 | M3 | Bound the in-memory rate-limit and public-post maps | fix | P2 | 2 | ✅ | — | size test with many keys | R-011 |
-| T-221 | M3 | Thread safety: 8 threads hammering metrics, marks and ETag routes | test | P2 | 2 | ⬜ | — | no error | R-011 |
+| T-221 | M3 | Thread safety: 8 threads hammering metrics, marks and ETag routes | test | P2 | 2 | ✅ | — | no error | R-011 |
 | T-222 | M3 | SQLite under 8 concurrent writers: no 500 (503 with Retry-After at worst) | test | P2 | 2 | ✅ | — | test | KR3.1 |
 | T-223 | M3 | Server starts with a read-only docs or static path | test | P3 | 2 | ✅ | — | test | KR3.1 |
 | T-224 | M3 | Time zones: suite subset passes under UTC-12 and UTC+14 | test | P2 | 1 | ✅ | — | run logged | KR1.2 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 163/211 | 77% | 121 h open |
+| M3 | 164/211 | 78% | 119 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
