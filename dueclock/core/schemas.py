@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
+from .limits import MAX_RUPEES
+
 
 class SupplierIn(BaseModel):
     business_name: str
@@ -36,7 +38,7 @@ class ContactIn(BaseModel):
 class SettlementIn(BaseModel):
     as_of: Optional[date] = None
     pay_on: Optional[date] = None
-    pay_amount: Optional[float] = None
+    pay_amount: Optional[float] = Field(default=None, le=MAX_RUPEES, allow_inf_nan=False)
     waive_interest_pct: float = 0.0
     early_discount_pct: float = 0.0
 
@@ -49,7 +51,7 @@ class WebhookIn(BaseModel):
 class AdjustmentIn(BaseModel):
     kind: str
     date: date
-    amount: float
+    amount: float = Field(le=MAX_RUPEES, ge=-MAX_RUPEES, allow_inf_nan=False)
     note: str = ""
 
 
@@ -92,7 +94,7 @@ class ImportIn(BaseModel):
 
 class AllocationIn(BaseModel):
     invoice_id: str
-    amount: float
+    amount: float = Field(le=MAX_RUPEES, ge=-MAX_RUPEES, allow_inf_nan=False)
 
 
 class ManualIn(BaseModel):
