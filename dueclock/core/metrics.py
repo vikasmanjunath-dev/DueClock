@@ -110,13 +110,15 @@ class Registry:
 
     def dump(self) -> Dict[str, Any]:
         with self._lock:
-            enc = lambda d: [[n, [list(p) for p in lab], v] for (n, lab), v in d.items()]
+            def enc(d: Dict[Key, Any]) -> List[List[Any]]:
+                return [[n, [list(p) for p in lab], v] for (n, lab), v in d.items()]
             return {"counters": enc(self.counters), "gauges": enc(self.gauges), "hist": enc(self.hist)}
 
     def absorb(self, d: Dict[str, Any], counters: bool = True, gauges: bool = True) -> None:
         """Add another process's dump: counters and histograms are summed; a gauge keeps the worse (see GAUGE_MERGE) of the values seen."""
         with self._lock:
-            key = lambda n, lab: (n, tuple((a, b) for a, b in lab))
+            def key(n: str, lab: List[List[str]]) -> Key:
+                return n, tuple((a, b) for a, b in lab)
             if counters:
                 for n, lab, v in d.get("counters", []):
                     k = key(n, lab)

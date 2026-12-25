@@ -208,8 +208,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-202 | M3 | api.py uncovered statements | test | P3 | 2 | ⬜ | — | coverage >=98% | R-009 |
 | T-203 | M3 | Coverage floor gate in CI (core >=90%) | ci | P2 | 2 | ⬜ | — | seen failing on planted case | R-009 |
 | T-204 | M3 | Branch coverage reported in CI summary | ci | P2 | 1 | ⬜ | — | workflow step | R-009 |
-| T-205 | M3 | mypy gate covers paging, limits, csvsafe, reqid, tokens | ci | P2 | 1 | ⬜ | — | 0 errors | R-012 |
-| T-206 | M3 | mypy --strict on metrics.py and scheduler.py | ci | P3 | 3 | ⬜ | — | 0 errors | R-012 |
+| T-205 | M3 | mypy gate covers paging, limits, csvsafe, reqid, tokens | ci | P2 | 1 | ✅ | — | 0 errors | R-012 |
+| T-206 | M3 | mypy --strict on metrics.py and scheduler.py | ci | P3 | 3 | ✅ | — | 0 errors | R-012 |
 | T-207 | M3 | One helper for the amount parsing used by bank import and owner forms | refactor | P3 | 3 | ⬜ | — | tests green | R-012 |
 | T-208 | M3 | Split api.py health, metrics and ops routes into a module | refactor | P3 | 4 | ⬜ | — | openapi unchanged | R-012 |
 | T-209 | M3 | Split api.py evidence and certificate routes into a module | refactor | P3 | 4 | ⬜ | — | openapi unchanged | R-012 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 161/211 | 76% | 125 h open |
+| M3 | 163/211 | 77% | 121 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |

@@ -4,8 +4,9 @@ import contextvars
 import logging
 import re
 import uuid
+from typing import Any
 
-_current = contextvars.ContextVar("dueclock_request_id", default="-")
+_current: "contextvars.ContextVar[str]" = contextvars.ContextVar("dueclock_request_id", default="-")
 _VALID = re.compile(r"[A-Za-z0-9._-]{8,64}")
 _installed = False
 
@@ -18,11 +19,11 @@ def current() -> str:
     return _current.get()
 
 
-def set_current(value: str):
+def set_current(value: str) -> "contextvars.Token[str]":
     return _current.set(value)
 
 
-def reset(token) -> None:
+def reset(token: "contextvars.Token[str]") -> None:
     _current.reset(token)
 
 
@@ -34,7 +35,7 @@ def install() -> None:
     _installed = True
     old = logging.getLogRecordFactory()
 
-    def factory(*a, **kw):
+    def factory(*a: Any, **kw: Any) -> logging.LogRecord:
         rec = old(*a, **kw)
         rec.request_id = _current.get()
         return rec

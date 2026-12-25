@@ -13,7 +13,7 @@ import json
 import os
 import secrets
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Tuple
 
 PREFIX = "v1"
 
@@ -108,7 +108,7 @@ class SessionSigner:
         except Exception:
             return None
 
-    def verify(self, value: Optional[str], now_epoch: int, idle_s: Optional[int] = None) -> Optional[tuple]:
+    def verify(self, value: Optional[str], now_epoch: int, idle_s: Optional[int] = None) -> Optional[Tuple[str, str]]:
         try:
             body, sig = (value or "").split(".")
             if not hmac.compare_digest(sig, self._sig(body)):
