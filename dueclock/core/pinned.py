@@ -43,7 +43,8 @@ class PinnedTransport(httpx.HTTPTransport):
         addrs = request.extensions.get("pin") or []
         if not addrs:
             raise httpx.ConnectError("no validated address", request=request)
-        url, last = request.url, None
+        url = request.url
+        last: Exception = httpx.ConnectError("no validated address", request=request)
         for addr in _order(addrs):
             pinned = httpx.Request(request.method, url.copy_with(host=addr.split("%")[0]), headers=request.headers, content=request.content,
                                    extensions={**request.extensions, "sni_hostname": url.raw_host.decode("ascii")})

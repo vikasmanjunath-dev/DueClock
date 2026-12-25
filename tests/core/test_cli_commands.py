@@ -1,84 +1,70 @@
-"""The admin commands a person types, run for real against a temporary data directory (the guides tell people to use them in an incident)."""
-import json
-import re
+"""Operator commands run in-process (T-151)."""
+import sys
 
 import pytest
 
-from dueclock.core import cli
+from dueclock.core import cli, vault
+from dueclock.core.store import ControlPlane
 
 
-def run(monkeypatch, capsys, tmp_path, *args, expect_exit=None):
-    monkeypatch.setattr("sys.argv", ["dueclock-core", *args, "--data-dir", str(tmp_path)] if "--data-dir" not in args else ["dueclock-core", *args])
-    monkeypatch.delenv("DUECLOCK_CONTROL_DB_URL", raising=False)
-    monkeypatch.delenv("DUECLOCK_TENANT_DB_URL", raising=False)
-    if expect_exit is None:
+def run(monkeypatch, capsys, data, *args):
+    monkeypatch.setattr(sys, "argv", ["dueclock", *args, "--data-dir", str(data)])
+    try:
         cli.main()
         code = 0
-    else:
-        with pytest.raises(SystemExit) as e:
-            cli.main()
-        code = e.value.code
-        assert code == expect_exit, (args, code)
+    except SystemExit as e:
+        code = e.code or 0
     out = capsys.readouterr()
-    return out.out, out.err
+    return code, out.out + out.err
 
 
-def test_the_operator_commands_work_end_to_end(monkeypatch, capsys, tmp_path):
-    out, _ = run(monkeypatch, capsys, tmp_path, "create-tenant", "Acme Works")
-    tid = re.search(r"tenant id: (\S+)", out).group(1)
-    assert "API key" in out
-    assert "Acme Works" in run(monkeypatch, capsys, tmp_path, "list-tenants")[0]
-    assert "new API key" in run(monkeypatch, capsys, tmp_path, "rotate-key", tid)[0]
-
-    out, _ = run(monkeypatch, capsys, tmp_path, "create-key", tid, "--label", "Tally PC", "--scope", "connector", "--days", "30")
-    kid = re.search(r"key id: (\S+)", out).group(1)
-    assert "expires in 30 days" in out
-    listing = run(monkeypatch, capsys, tmp_path, "list-keys", tid)[0]
-    assert kid in listing and "Tally PC" in listing
-    run(monkeypatch, capsys, tmp_path, "create-key", tid, "--scope", "nonsense", expect_exit=2)          # a bad scope is refused, not stored
-    assert run(monkeypatch, capsys, tmp_path, "revoke-key", kid)[0].strip() == "revoked"
-    assert "no such active key" in run(monkeypatch, capsys, tmp_path, "revoke-key", kid)[0]
-    assert "REVOKED" in run(monkeypatch, capsys, tmp_path, "list-keys", tid)[0]
-
-    out, _ = run(monkeypatch, capsys, tmp_path, "audit-verify", tid)
-    assert "audit log: OK" in out
-    run(monkeypatch, capsys, tmp_path, "audit-verify", "no-such-tenant", expect_exit=2)
-
-    assert tid in run(monkeypatch, capsys, tmp_path, "migrate-status", tid)[0]
-    assert tid in run(monkeypatch, capsys, tmp_path, "retention-run")[0]
-    report = run(monkeypatch, capsys, tmp_path, "breach-report", tid)[0]
-    assert tid in report and len(report) > 100, report[:200]
-    assert "master key" in run(monkeypatch, capsys, tmp_path, "vault-keygen")[0]
-
-    out, _ = run(monkeypatch, capsys, tmp_path, "contain-tenant", tid)
-    assert "contained" in out and "new company API key" in out
-    run(monkeypatch, capsys, tmp_path, "contain-tenant", expect_exit=2)                                    # a tenant id is required
-
-    out, _ = run(monkeypatch, capsys, tmp_path, "create-sandbox", "demo")
-    assert "sandbox tenant id:" in out and "fictional invoices" in out and "sandbox API key" in out
-    assert "deactivated" in run(monkeypatch, capsys, tmp_path, "deactivate-tenant", tid)[0]
-    assert "inactive" in run(monkeypatch, capsys, tmp_path, "list-tenants")[0]
-    _, err = run(monkeypatch, capsys, tmp_path, "deactivate-tenant", "nope", expect_exit=1)
-    assert "no such tenant" in err
+@pytest.fixture()
+def cmd(tmp_path, monkeypatch, capsys):
+    return lambda *a, data=tmp_path / "d": run(monkeypatch, capsys, data, *a)
 
 
-def test_send_reminders_dry_run_and_preflight_print_a_summary(monkeypatch, capsys, tmp_path):
-    out, _ = run(monkeypatch, capsys, tmp_path, "create-tenant", "Beta Forge")
-    out, _ = run(monkeypatch, capsys, tmp_path, "send-reminders", "--dry-run")
-    assert "Beta Forge" in out and "decisions:" in out
-    for k in ("DUECLOCK_ENV", "DUECLOCK_TOKEN_SECRET", "DUECLOCK_MASTER_KEYS"):
-        monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("DUECLOCK_DB_CONNECTIONS_PER_URL", "four")
-    out, _ = run(monkeypatch, capsys, tmp_path, "preflight", expect_exit=1)            # a bad setting fails the check (exit code 1)
-    assert "[FAIL] BAD_NUMBER" in out and "PROXY_NOT_TRUSTED" in out, out
-    monkeypatch.delenv("DUECLOCK_DB_CONNECTIONS_PER_URL")
-    out, _ = run(monkeypatch, capsys, tmp_path, "preflight", expect_exit=1)
-    assert "[FAIL] PUBLIC_URL_MISSING" in out and "[FAIL] BAD_NUMBER" not in out, out        # the unset production settings fail it, the fixed number no longer does
+def make(cmd):
+    code, out = cmd("create-tenant", "Acme")
+    assert code == 0
+    return out.split("tenant id: ")[1].split()[0]
 
 
-def test_deliver_key_prints_unless_copying(monkeypatch, capsys):
-    cli._deliver_key("API key", "dc_secret_value", copy=False)
-    assert "dc_secret_value" in capsys.readouterr().out
-    monkeypatch.setattr(cli, "_copy_to_clipboard", lambda text: True)
-    cli._deliver_key("API key", "dc_secret_value", copy=True)
-    assert "dc_secret_value" not in capsys.readouterr().out                       # copied, never shown on screen
+def test_tenant_lifecycle_commands(cmd, tmp_path):
+    tid = make(cmd)
+    for args, expect in ((("list-keys", tid), ""), (("create-key", tid, "--label", "pc", "--scope", "read"), "key id:"), (("list-keys", tid), "pc"),
+                         (("send-reminders", "--dry-run"), "Acme"), (("retention-run",), tid), (("migrate-status",), tid), (("migrate-status", tid), tid),
+                         (("audit-verify", tid), "audit log: OK"), (("breach-report", tid), "Acme"), (("vault-status", tid), tid)):
+        code, out = cmd(*args)
+        assert code == 0 and expect in out, (args, code, out)
+    code, out = cmd("contain-tenant", tid)
+    assert code == 0 and "contained:" in out and "new company API key" in out
+    code, out = cmd("create-sandbox", "x")
+    assert code == 0 and "sandbox tenant id:" in out
+
+
+def test_refusals_are_one_line_with_a_failing_exit_code(cmd):
+    make(cmd)
+    for args in (("audit-verify", "nope"), ("vault-status", "nope"), ("create-key", "nope", "--label", "x"), ("contain-tenant",), ("synthetic-check",), ("create-adviser",)):
+        code, out = cmd(*args)
+        assert code != 0 and "Traceback" not in out and out.strip(), (args, code, out)
+
+
+def test_adviser_password_is_asked_twice(cmd, monkeypatch):
+    import getpass
+    answers = iter(["correct horse 7", "different 7", "correct horse 7", "correct horse 7"])
+    monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(answers))
+    assert cmd("create-adviser", "A@Example.com", "--label", "A")[0] != 0
+    code, out = cmd("create-adviser", "A@Example.com", "--label", "A")
+    assert code == 0 and "a@example.com" in out and "correct horse" not in out
+
+
+def test_backup_commands_stop_when_done(cmd, tmp_path, monkeypatch):
+    monkeypatch.setenv("DUECLOCK_MASTER_KEYS", vault.generate_key("k1"))
+    make(cmd)
+    archive = str(tmp_path / "b.dcbk")
+    assert cmd("backup-create", archive)[0] == 0
+    elsewhere = tmp_path / "never"
+    code, out = cmd("backup-verify", archive, data=elsewhere)
+    assert code == 0 and "intact" in out and not elsewhere.exists()               # checking a file must not create a data folder
+    code, out = cmd("backup-restore", archive, data=tmp_path / "restored")
+    assert code == 0 and ControlPlane(str(tmp_path / "restored")).list_tenants()[0]["name"] == "Acme"

@@ -154,7 +154,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-148 | M3 | Every `/p/` and `/app` response carries security headers (CSP, nosniff, frame denial) | test | P1 | 2 | 🟥 | — | route-walk test | KR4.3 |
 | T-149 | M3 | Route walk: every GET without credentials is 401/303/public-listed | test | P2 | 2 | ✅ | — | test with explicit public list | KR4.3 |
 | T-150 | M3 | Direct tests for bank_routes, buyer_routes, reminder_routes, scan_ui error paths | test | P1 | 1 | ⬜ | — | branch coverage >=90% on each | R-009 |
-| T-151 | M3 | Coverage report for `dueclock/core`; test the 10 least covered branches | test | P1 | 3 | ⬜ | — | coverage output in LOG.md | R-009 |
+| T-151 | M3 | Coverage report for `dueclock/core`; test the 10 least covered branches | test | P1 | 3 | ✅ | — | coverage output in LOG.md | R-009 |
 | T-152 | M3 | Review 11 `except Exception` in scheduler.py: log with traceback or narrow | refactor | P2 | 3 | ⬜ | — | each logs; test one | KR3.1 |
 | T-153 | M3 | Review 8 `except Exception` in store.py likewise | refactor | P2 | 2 | ⬜ | — | each logs or narrows | KR3.1 |
 | T-154 | M3 | Split owner_ui.py (1,325 lines) by area | refactor | P3 | 5 | ⬜ | — | file <=800; suites green | R-012 |
@@ -181,7 +181,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 111/151 | 74% | 105 h open |
+| M3 | 112/151 | 74% | 102 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
