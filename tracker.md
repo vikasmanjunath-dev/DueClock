@@ -106,7 +106,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-100 | M3 | API-level chaos: database connection killed mid-request returns 503 and the next request succeeds (SQLite and PG) | test | P1 | 4 | ✅ | — | `tests/core/test_chaos_db.py` green on SQLite and PG pass 1 | KR3.1,R-003 |
 | T-101 | M3 | Scheduler lease takeover: worker killed mid-pass, second worker takes over after lease expiry, no double send | test | P0 | 3 | ✅ | — | `pytest tests/core/test_lease_takeover.py` green; `reminder_events` unique per step | KR3.3,G2 |
 | T-102 | M3 | Webhook retry/backoff schedule asserted with a fake clock (attempt times, dead-letter after N) | test | P2 | 2 | ✅ | — | `pytest tests/core/test_webhook_backoff.py` green | KR3.1 |
-| T-103 | M3 | Large-sync budget: 5,000 records sync in ≤30 s and ≤300 MB peak on SQLite (`scripts/perf_check.py`) | test | P2 | 2 | ⬜ | — | `python3 scripts/perf_check.py --records 5000` prints PASS | A-007,R-011 |
+| T-103 | M3 | Large-sync budget: 5,000 records sync in ≤30 s and ≤300 MB peak on SQLite (`scripts/perf_check.py`) | test | P2 | 2 | ✅ | — | `python3 scripts/perf_check.py --records 5000` prints PASS | A-007,R-011 |
 | T-104 | M3 | Concurrent syncs for one tenant from 4 threads: no duplicates, no deadlock, final counts exact | test | P1 | 3 | ✅ | — | `pytest tests/core/test_concurrent_sync.py` green on SQLite and PG | KR3.3,KR4.3 |
 | T-105 | M3 | Two reminder runs at once across 3 tenants: zero double sends (property test, 200 seeds) | test | P0 | 3 | ✅ | — | `pytest tests/core/test_double_send_property.py` green | KR3.3,G2 |
 | T-106 | M3 | Backup/restore round trip: restore a backup then the full export zip equals the pre-backup export | test | P1 | 3 | ✅ | — | `pytest tests/core/test_backup_export_roundtrip.py` green | KR3.2 |
@@ -126,11 +126,11 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-120 | M3 | Optional JSON log lines (`DUECLOCK_LOG_JSON=1`) with level, time, request id, route, status, ms | feat | P2 | 3 | ⬜ | — | `pytest tests/core/test_json_logs.py` parses 10 lines as JSON | KR3.1 |
 | T-121 | M3 | Rate-limit headers (`X-RateLimit-Limit/Remaining/Reset`) on `/v1` responses | feat | P3 | 2 | ✅ | — | `pytest tests/core/test_rate_headers.py` green | KR3.1 |
 | T-122 | M3 | Pagination for `/v1/invoices` and `/v1/credits` (`limit`, `cursor`) with stable order | feat | P1 | 5 | ✅ | — | `pytest tests/core/test_pagination.py`: 5,000 rows read in pages of 200 with no gaps or repeats; docs regenerated | A-007,R-011 |
-| T-123 | M3 | ETag/If-None-Match on `/v1/invoices` and `/v1/invoices/{id}` (304 when unchanged) | feat | P3 | 3 | ⬜ | — | `pytest tests/core/test_etag.py` green | R-011 |
+| T-123 | M3 | ETag/If-None-Match on `/v1/invoices` and `/v1/invoices/{id}` (304 when unchanged) | feat | P3 | 3 | ✅ | — | `pytest tests/core/test_etag.py` green | R-011 |
 | T-124 | M3 | OpenAPI examples for the 10 most used routes (sync, adjustments, settlement, credits import) | docs | P3 | 3 | ⬜ | — | `docs/openapi.json` has examples on 10 operations (test counts) | KR2.3 |
 | T-125 | M3 | Webhook event catalogue generated into docs (event names, payload fields) with a drift test | docs | P3 | 3 | ⬜ | — | `pytest tests/core/test_event_catalogue.py` green | KR4.2 |
-| T-126 | M3 | Metrics for exports, session expiries and refused amounts; alert rule for refused-amount spikes | feat | P3 | 3 | ⬜ | — | `pytest tests/core/test_metrics_new.py` green; `deploy/alerts.yml` regenerated | KR3.1 |
-| T-127 | M3 | `noindex` and `no-store` on every `/app` page; `/robots.txt` disallows `/app` and `/p` | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_noindex.py` green | KR4.3 |
+| T-126 | M3 | Metrics for exports, session expiries and refused amounts; alert rule for refused-amount spikes | feat | P3 | 3 | ✅ | — | `pytest tests/core/test_metrics_new.py` green; `deploy/alerts.yml` regenerated | KR3.1 |
+| T-127 | M3 | `noindex` and `no-store` on every `/app` page; `/robots.txt` disallows `/app` and `/p` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_noindex.py` green | KR4.3 |
 | T-128 | M3 | i18n completeness: every English key exists in hi and kn tables or is listed as intentionally English | test | P2 | 2 | ✅ | — | `pytest tests/core/test_i18n_complete.py` green | KR5.2,R-008 |
 | T-129 | M3 | Long-word overflow check: Hindi/Kannada buyer page at 320 px with 60-character words, no horizontal scroll | test | P2 | 3 | ⬜ | — | `pytest tests/core/test_long_words.py` asserts `overflow-wrap` rules; browser check logged | KR5.2,KR4.3 |
 | T-130 | M3 | Focus-visible and reduced-motion rules asserted in the shared stylesheet | test | P3 | 1 | ⬜ | — | `pytest tests/core/test_css_a11y_rules.py` green | KR4.3 |
@@ -144,6 +144,35 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-138 | M3 | Flaky-test detector: run the suite twice with random order (`-p randomly`) in a weekly workflow | ci | P3 | 3 | ⬜ | — | workflow YAML parses; one local random-order run green | R-009,KR4.2 |
 | T-139 | M3 | Mutation run on `adjustments.py` and `gstin.py` with `scripts/mutate_module.py` to ≥90% killed | test | P2 | 4 | ✅ | — | `python3 scripts/mutate_module.py dueclock/core/adjustments.py` prints ≥90% | KR1.2,R-001 |
 | T-140 | M3 | Mutation run on `rules.py` and `rates.py`, surviving mutants turned into tests | test | P2 | 4 | ✅ | — | both modules ≥90% killed (output in LOG.md) | KR1.2,R-001 |
+| T-141 | M3 | ETag routes on PostgreSQL: same tags, 304s | test | P1 | 1 | ⬜ | — | `test_etag.py` green in 3 PG passes | R-011 |
+| T-142 | M3 | Python and JS SDKs send If-None-Match and reuse the cached body | feat | P3 | 2 | ⬜ | — | SDK test: second read is a 304 | R-011 |
+| T-143 | M3 | Document ETag/304 in the API reference generator | docs | P3 | 1 | ⬜ | — | `make_docs.py` output names ETag; drift test green | KR4.2 |
+| T-144 | M3 | ETag under Idempotency-Key, rate limit and read-only key | test | P2 | 1 | ⬜ | — | test per combination | KR4.3 |
+| T-145 | M3 | Count refused amounts from owner-screen forms (adjustment, settlement) | feat | P3 | 2 | ⬜ | — | counter test per form | KR3.1 |
+| T-146 | M3 | Refused-amount and expiry metrics across worker processes (MULTIPROC) | test | P2 | 2 | ⬜ | — | aggregate test | KR3.1 |
+| T-147 | M3 | Runbook entry for every alert in `alerts.yml`, checked by test | docs | P2 | 1 | ⬜ | — | test: each alert name appears | KR3.1 |
+| T-148 | M3 | Every `/p/` and `/app` response carries security headers (CSP, nosniff, frame denial) | test | P1 | 2 | ⬜ | — | route-walk test | KR4.3 |
+| T-149 | M3 | Route walk: every GET without credentials is 401/303/public-listed | test | P2 | 2 | ⬜ | — | test with explicit public list | KR4.3 |
+| T-150 | M3 | Direct tests for bank_routes, buyer_routes, reminder_routes, scan_ui error paths | test | P1 | 1 | ⬜ | — | branch coverage >=90% on each | R-009 |
+| T-151 | M3 | Coverage report for `dueclock/core`; test the 10 least covered branches | test | P1 | 3 | ⬜ | — | coverage output in LOG.md | R-009 |
+| T-152 | M3 | Review 11 `except Exception` in scheduler.py: log with traceback or narrow | refactor | P2 | 3 | ⬜ | — | each logs; test one | KR3.1 |
+| T-153 | M3 | Review 8 `except Exception` in store.py likewise | refactor | P2 | 2 | ⬜ | — | each logs or narrows | KR3.1 |
+| T-154 | M3 | Split owner_ui.py (1,325 lines) by area | refactor | P3 | 5 | ⬜ | — | file <=800; suites green | R-012 |
+| T-155 | M3 | Perf budget in CI: `perf_check.py --records 5000` | test | P2 | 2 | ⬜ | — | workflow step seen failing on a planted budget | R-011 |
+| T-156 | M3 | Re-sync of 5,000 unchanged records within 10 s | test | P2 | 2 | ⬜ | — | perf_check prints PASS | R-011 |
+| T-157 | M3 | Sync budget on PostgreSQL | test | P2 | 2 | ⬜ | — | PASS on PG 16 | R-011 |
+| T-158 | M3 | Page timings at 20,000 invoices; fix the worst | test | P2 | 3 | ⬜ | — | perf_check 20000 worst <=10 s | G5 |
+| T-159 | M3 | Response size cap: /v1/invoices without limit at 20,000 rows | test | P2 | 2 | ⬜ | — | documented default or cap test | R-011 |
+| T-160 | M3 | Property test: paise conservation across adjustment, settlement, matching | test | P2 | 2 | ⬜ | — | 200 cases green | KR1.2 |
+| T-161 | M3 | Leap day, year end and IST midnight around due dates | test | P2 | 2 | ⬜ | — | boundary tests green | KR1.2 |
+| T-162 | M3 | Restore a backup made by the previous commit (schema self-heal) | test | P2 | 2 | ⬜ | — | upgrade test green | KR3.2 |
+| T-163 | M3 | Webhook SSRF: IPv6-mapped, redirects, DNS rebinding | test | P2 | 2 | ⬜ | — | hostile URL table refused | R-005 |
+| T-164 | M3 | CSV formula neutralisation on every CSV export | test | P2 | 2 | ⬜ | — | route-walk test | KR4.3 |
+| T-165 | M3 | No personal data in any metric label | test | P3 | 1 | ⬜ | — | render after rich flow has none | R-006 |
+| T-166 | M3 | Preflight and docs name every env var default identically | test | P3 | 2 | ⬜ | — | drift test | KR4.2 |
+| T-167 | M3 | Secrets never in error pages or 422 bodies on owner forms | test | P3 | 2 | ⬜ | — | sweep test | KR4.3 |
+| T-168 | M3 | Remove unused imports and dead code (vulture/pyflakes) once peer edits land | chore | P3 | 1 | ⬜ | — | pyflakes clean | R-012 |
+| T-169 | M3 | Add pyflakes gate to CI | ci | P3 | 1 | ⬜ | — | seen failing on planted case | R-009 |
 
 ## Progress
 <!-- progress:start -->

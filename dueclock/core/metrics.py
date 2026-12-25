@@ -217,11 +217,12 @@ def evaluate(reg: Registry, now: float) -> List[Dict[str, str]]:
 
 def _last_hour(total: float, now: float) -> float:
     """Growth of a counter over the past hour, measured between evaluations (scrapes). A process younger than an hour counts from zero."""
-    marks = REGISTRY.marks
-    marks.append((now, total))
-    while len(marks) > 1 and marks[1][0] <= now - 3600:
-        marks.pop(0)
-    return total - (marks[0][1] if marks[0][0] <= now - 3600 else 0.0)
+    with REGISTRY._lock:                                   # two scrapes at once must not both drop the oldest mark
+        marks = REGISTRY.marks
+        marks.append((now, total))
+        while len(marks) > 1 and marks[1][0] <= now - 3600:
+            marks.pop(0)
+        return total - (marks[0][1] if marks[0][0] <= now - 3600 else 0.0)
 
 
 def alert_rules_yaml() -> str:
