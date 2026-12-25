@@ -14,7 +14,7 @@ def check_once(url: str, resolver: Callable[[str], List[str]], validate: Callabl
     addrs: List[str] = []
 
     def remember(host: str) -> List[str]:
-        addrs[:] = resolver(host)
+        addrs[:] = resolver(httpx.URL(url).raw_host.decode("ascii"))     # the same IDNA form the request and SNI use
         return addrs
 
     return validate(url, remember), list(dict.fromkeys(addrs))

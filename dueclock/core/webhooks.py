@@ -101,7 +101,8 @@ def _deliver(store, now: datetime, client: httpx.Client, resolver: Callable[[str
             err = bad
         else:
             try:
-                r = client.post(ep["url"], content=body, extensions={"pin": addrs}, headers={"Content-Type": "application/json", "X-DueClock-Event": row["event_type"], "X-DueClock-Delivery": row["id"],
+                left = max(1.0, min(10.0, budget_s - (clock() - t0)))        # one attempt never outlasts what is left of the pass
+                r = client.post(ep["url"], content=body, timeout=left, extensions={"pin": addrs}, headers={"Content-Type": "application/json", "X-DueClock-Event": row["event_type"], "X-DueClock-Delivery": row["id"],
                                                                       "X-DueClock-Signature": sign(ep["secret"], body)})
                 status = r.status_code
                 if 200 <= r.status_code < 300:
