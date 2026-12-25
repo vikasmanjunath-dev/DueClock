@@ -36,6 +36,8 @@ class ReminderScheduler:
         out = {"sent": 0, "failed": 0, "errors": 0, "webhook_stuck": 0, "failed_24h": 0}
         if self._stop.is_set():                                            # asked to stop (SIGTERM): the customer in hand is finished, no new one is started (B-048)
             return out
+        if self._passing and hasattr(self.control, "acquire_lease") and not self.control.acquire_lease("scheduler", self.holder, max(self.interval_s * 2, 300)):
+            return out                                                     # another server took over during a long pass: leave the rest to it
         try:
             store = self.control.store_for(self.control.context_by_id(t["id"]))
             res = self.engine.run(store)

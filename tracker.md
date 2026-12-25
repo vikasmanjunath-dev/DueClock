@@ -179,7 +179,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-173 | M3 | Cursor tampering on /v1/invoices and /v1/credits | test | P2 | 1 | ✅ | — | 422 only | KR4.3 |
 | T-174 | M3 | Unicode: RTL marks, emoji, NUL in names and notes on every write route | test | P2 | 2 | ✅ | — | no 500, pages escape | KR4.3 |
 | T-175 | M3 | HTML escaping sweep: hostile buyer and invoice names on every owner and buyer page | test | P1 | 2 | ✅ | — | no raw tag in any response | R-005 |
-| T-176 | M3 | WhatsApp webhook: replayed, reordered and unsigned deliveries | test | P2 | 2 | ⬜ | — | no double state change | KR3.3 |
+| T-176 | M3 | WhatsApp webhook: replayed, reordered and unsigned deliveries | test | P2 | 2 | ✅ | — | no double state change | KR3.3 |
 | T-177 | M3 | Idempotency-Key replay across key rotation and tenants | test | P2 | 2 | ⬜ | — | no cross-tenant replay | KR4.3 |
 | T-178 | M3 | Rate limit is per key, not shared across tenants behind one address | test | P2 | 2 | ✅ | — | two-tenant test | KR4.3 |
 | T-179 | M3 | Public link rate limit cannot be bypassed with spoofed X-Forwarded-For when proxy untrusted | test | P2 | 2 | ✅ | — | test | R-005 |
@@ -192,10 +192,10 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-186 | M3 | Webhook pinning behind HTTP_PROXY with https URL still pins | feat | P2 | 2 | ⬜ | — | test | R-005 |
 | T-187 | M3 | IDN webhook host delivers with punycode SNI | test | P2 | 1 | ⬜ | — | test | R-003 |
 | T-188 | M3 | Webhook delivery honours remaining pass budget per attempt | test | P3 | 1 | ⬜ | — | test with fake clock | KR3.3 |
-| T-189 | M3 | Reminder send crash between claim and send: no double send on restart | test | P2 | 2 | ⬜ | — | fault test | KR3.3 |
-| T-190 | M3 | Database locked during reminder pass: retried next pass, not lost | test | P2 | 2 | ⬜ | — | fault test | KR3.3 |
-| T-191 | M3 | Clock jumps backwards: no repeated reminder steps | test | P2 | 2 | ⬜ | — | test | KR3.3 |
-| T-192 | M3 | Scheduler lease stolen mid-pass stops the loser | test | P2 | 1 | ⬜ | — | test | KR3.3 |
+| T-189 | M3 | Reminder send crash between claim and send: no double send on restart | test | P2 | 2 | ✅ | — | fault test | KR3.3 |
+| T-190 | M3 | Database locked during reminder pass: retried next pass, not lost | test | P2 | 2 | ✅ | — | fault test | KR3.3 |
+| T-191 | M3 | Clock jumps backwards: no repeated reminder steps | test | P2 | 2 | ✅ | — | test | KR3.3 |
+| T-192 | M3 | Scheduler lease stolen mid-pass stops the loser | test | P2 | 1 | ✅ | — | test | KR3.3 |
 | T-193 | M3 | Partial backup file (truncated at any byte) is rejected cleanly | test | P2 | 2 | ✅ | — | property test | KR3.2 |
 | T-194 | M3 | Backup with wrong master key gives one line, no traceback | test | P2 | 1 | ✅ | — | CLI test | KR3.2 |
 | T-195 | M3 | Restore refuses a non-empty data folder in every path | test | P2 | 2 | ✅ | — | test | KR3.2 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 140/211 | 66% | 161 h open |
+| M3 | 145/211 | 69% | 152 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
