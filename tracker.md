@@ -79,11 +79,11 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-075 | M3 | U33: mark the failing field (`aria-invalid`) on owner form errors (split from T-072) | fix | P2 | 3 | ⬜ | T-072 | `pytest tests/core/test_owner_ui.py` asserts `aria-invalid` on the rejected field | KR4.3,M3 |
 | T-076 | M7 | Static asset routes ignore the query string (B-039) | fix | P0 | 2 | ✅ | — | `pytest tests/core/test_hostile_get.py` | R-005,KR4.3,M7 |
 | T-077 | M7 | Bound input dates so compound interest cannot overflow (B-038) | fix | P0 | 2 | ✅ | — | `pytest tests/core/test_hostile_get.py` | KR1.2,KR4.3,M7 |
-| T-078 | M7 | Every `/v1` route refuses a request with no key | test | P0 | 2 | ⬜ | — | `tests/core/test_sweeps.py`: status in 401/403/404 for each, exceptions listed with reason | KR4.3,M7 |
-| T-079 | M7 | Cross-tenant sweep: tenant B's key on tenant A's ids | test | P0 | 3 | ⬜ | — | sweeps test: no 2xx carrying A's data on any route | KR4.3,D-004,M7 |
-| T-080 | M7 | Every owner POST without CSRF token changes nothing | test | P0 | 2 | ⬜ | — | sweeps test: 4xx/303 for each, audit count unchanged | KR4.3,D-005,M7 |
-| T-081 | M7 | Security headers on every GET response | test | P1 | 2 | ⬜ | — | sweeps test: CSP, nosniff, frame and referrer headers present | KR4.3,M7 |
-| T-082 | M7 | Authenticated responses carry `Cache-Control: no-store` | test | P1 | 2 | ⬜ | — | sweeps test over `/app` and `/v1` GETs; static assets listed | KR4.3,R-006,M7 |
+| T-078 | M7 | Every `/v1` route refuses a request with no key | test | P0 | 2 | ✅ | — | `tests/core/test_sweeps.py`: status in 401/403/404 for each, exceptions listed with reason | KR4.3,M7 |
+| T-079 | M7 | Cross-tenant sweep: tenant B's key on tenant A's ids | test | P0 | 3 | ✅ | — | sweeps test: no 2xx carrying A's data on any route | KR4.3,D-004,M7 |
+| T-080 | M7 | Every owner POST without CSRF token changes nothing | test | P0 | 2 | ✅ | — | sweeps test: 4xx/303 for each, audit count unchanged | KR4.3,D-005,M7 |
+| T-081 | M7 | Security headers on every GET response | test | P1 | 2 | ✅ | — | sweeps test: CSP, nosniff, frame and referrer headers present | KR4.3,M7 |
+| T-082 | M7 | Authenticated responses carry `Cache-Control: no-store` | test | P1 | 2 | ✅ | — | sweeps test over `/app` and `/v1` GETs; static assets listed | KR4.3,R-006,M7 |
 | T-083 | M7 | Buyer error pages use the Indian calendar, not `date.today()` (`buyer_page.py`) | fix | P1 | 1 | ⬜ | — | test with a clock at 20:00 UTC on 31 March | KR1.2,D-006,M7 |
 | T-084 | M7 | Lint test: no naive `date.today()`/`datetime.now()` in `dueclock/core` | test | P1 | 2 | ⬜ | — | AST test with an allow list | KR1.2,D-006,M7 |
 | T-085 | M7 | Mutation run: `matching.py` | test | P1 | 3 | ⬜ | — | `python3 scripts/mutate_module.py` kill rate ≥90% | KR1.2,M7 |
@@ -159,7 +159,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
-| M7 | 2/68 | 3% | 159 h open |
+| M7 | 7/68 | 10% | 148 h open |
 <!-- progress:end -->
 
 ## Blockers

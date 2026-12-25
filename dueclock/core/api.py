@@ -142,6 +142,8 @@ def create_core_app(
         Pages set stricter values of their own (CSP, frame denial); those are never overridden."""
         resp = await call_next(request)
         h = resp.headers
+        if request.url.path.startswith(("/v1/", "/app", "/p/")):
+            h.setdefault("Cache-Control", "no-store")                         # receivables and buyer details are never kept by a browser or proxy (B-040); static assets set their own
         h.setdefault("X-Content-Type-Options", "nosniff")
         h.setdefault("Referrer-Policy", "no-referrer")
         h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
