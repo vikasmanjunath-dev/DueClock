@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from . import pinned
 EVENTS = ("invoice.created", "invoice.updated", "invoice.paid", "payment.matched", "reminder.sent", "reminder.failed", "buyer.promise", "buyer.dispute", "buyer.received",
           "buyer.reconciliation", "anomaly.detected", "webhook.test")
 BACKOFF_MIN = (1, 5, 30, 120, 360, 1440, 1440)
@@ -72,7 +73,7 @@ def deliver_due(store, now: Optional[datetime] = None, client: Optional[httpx.Cl
     """Sends outbox rows that are due. One failing endpoint never blocks another: after a timeout or connection failure the endpoint's other rows wait for the next pass,
     and a pass stops starting new deliveries after ``budget_s`` seconds, so a hung receiver cannot hold up the scheduler for a whole customer."""
     own = client is None
-    client = client or httpx.Client(timeout=10.0, follow_redirects=False)
+    client = client or pinned.client()
     try:
         return _deliver(store, now or datetime.now(timezone.utc), client, resolver, limit, budget_s, clock)
     finally:
@@ -95,12 +96,12 @@ def _deliver(store, now: datetime, client: httpx.Client, resolver: Callable[[str
             continue
         body = json.dumps({"id": row["event_id"], "type": row["event_type"], "created_at": row["created_at"], "data": json.loads(row["payload"])}, separators=(",", ":")).encode()
         attempts, err, status = row["attempts"] + 1, "", None
-        bad = validate_url(ep["url"], resolver)
+        bad, addrs = pinned.check_once(ep["url"], resolver, validate_url)
         if bad:
             err = bad
         else:
             try:
-                r = client.post(ep["url"], content=body, headers={"Content-Type": "application/json", "X-DueClock-Event": row["event_type"], "X-DueClock-Delivery": row["id"],
+                r = client.post(ep["url"], content=body, extensions={"pin": addrs}, headers={"Content-Type": "application/json", "X-DueClock-Event": row["event_type"], "X-DueClock-Delivery": row["id"],
                                                                       "X-DueClock-Signature": sign(ep["secret"], body)})
                 status = r.status_code
                 if 200 <= r.status_code < 300:
