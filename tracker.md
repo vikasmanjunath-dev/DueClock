@@ -104,11 +104,11 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-098 | M3 | Content-type confusion: JSON routes given form/multipart/XML bodies return 4xx | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_content_types.py` green | KR4.3 |
 | T-099 | M3 | `docs/Security.md`: threat model, trust boundaries and the test that backs each control | docs | P2 | 3 | ⬜ | — | every control row names an existing test file (checked by `tests/core/test_security_doc.py`) | R-005,KR4.3 |
 | T-100 | M3 | API-level chaos: database connection killed mid-request returns 503 and the next request succeeds (SQLite and PG) | test | P1 | 4 | ⬜ | — | `tests/core/test_chaos_db.py` green on SQLite and PG pass 1 | KR3.1,R-003 |
-| T-101 | M3 | Scheduler lease takeover: worker killed mid-pass, second worker takes over after lease expiry, no double send | test | P0 | 3 | ⬜ | — | `pytest tests/core/test_lease_takeover.py` green; `reminder_events` unique per step | KR3.3,G2 |
+| T-101 | M3 | Scheduler lease takeover: worker killed mid-pass, second worker takes over after lease expiry, no double send | test | P0 | 3 | ✅ | — | `pytest tests/core/test_lease_takeover.py` green; `reminder_events` unique per step | KR3.3,G2 |
 | T-102 | M3 | Webhook retry/backoff schedule asserted with a fake clock (attempt times, dead-letter after N) | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_webhook_backoff.py` green | KR3.1 |
 | T-103 | M3 | Large-sync budget: 5,000 records sync in ≤30 s and ≤300 MB peak on SQLite (`scripts/perf_check.py`) | test | P2 | 2 | ⬜ | — | `python3 scripts/perf_check.py --records 5000` prints PASS | A-007,R-011 |
 | T-104 | M3 | Concurrent syncs for one tenant from 4 threads: no duplicates, no deadlock, final counts exact | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_concurrent_sync.py` green on SQLite and PG | KR3.3,KR4.3 |
-| T-105 | M3 | Two reminder runs at once across 3 tenants: zero double sends (property test, 200 seeds) | test | P0 | 3 | ⬜ | — | `pytest tests/core/test_double_send_property.py` green | KR3.3,G2 |
+| T-105 | M3 | Two reminder runs at once across 3 tenants: zero double sends (property test, 200 seeds) | test | P0 | 3 | ✅ | — | `pytest tests/core/test_double_send_property.py` green | KR3.3,G2 |
 | T-106 | M3 | Backup/restore round trip: restore a backup then the full export zip equals the pre-backup export | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_backup_export_roundtrip.py` green | KR3.2 |
 | T-107 | M3 | Read-only or full data directory at start: preflight reports a clear failure, no traceback | fix | P2 | 2 | ⬜ | — | `pytest tests/core/test_data_dir_failures.py` green | KR3.1 |
 | T-108 | M3 | SIGTERM during a reminder pass: the pass finishes the current buyer, releases the lease, exit code 0 | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_worker_sigterm.py` green (subprocess test) | KR3.3,KR3.1 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 58/122 | 48% | 174 h open |
+| M3 | 60/122 | 49% | 168 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
