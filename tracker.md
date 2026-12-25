@@ -95,7 +95,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-089 | M3 | Forwarded-header spoofing: `X-Forwarded-For/Host/Proto` ignored unless proxy trust is set; rate limits not bypassable | test | P1 | 3 | ✅ | — | `pytest tests/core/test_forwarded_headers.py` green | KR4.3,R-003 |
 | T-090 | M3 | API keys: 46-char random, stored only as hashes, a one-character change is refused (the API limiter is per key; guessing is infeasible) | test | P1 | 3 | ✅ | — | `pytest tests/core/test_key_guessing.py`: 61st bad key in a minute → 429; `hmac.compare_digest` used (AST) | KR4.3 |
 | T-091 | M3 | Owner/adviser login throttle: lockout after N bad passwords, resets, same message for unknown email | test | P1 | 2 | ✅ | — | `pytest tests/core/test_login_throttle.py` green | KR4.3 |
-| T-092 | M3 | Password policy and hash cost: length ≥10, common-password list, hash parameters asserted | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_password_policy.py` green | KR4.3 |
+| T-092 | M3 | Password policy and hash cost: length ≥10, common-password list, hash parameters asserted | test | P2 | 2 | ✅ | — | `pytest tests/core/test_password_policy.py` green | KR4.3 |
 | T-093 | M3 | Buyer link forging matrix: tampered, expired, revoked, other-tenant, truncated tokens all give the same 404 | test | P0 | 2 | ✅ | — | `pytest tests/core/test_link_matrix.py`: 12 variants, identical body and status | KR4.3,G2 |
 | T-094 | M3 | Tenant isolation sweep: with two tenants, every GET route given the other tenant's ids returns 404/403, never data | test | P0 | 4 | ✅ | — | `pytest tests/core/test_tenant_isolation_sweep.py` covers every `/v1` and `/app` route with an id parameter | KR4.3,R-001 |
 | T-095 | M3 | Secrets-in-logs sweep: run 10 flows, capture all log output, assert no API key, token, mobile or email | test | P1 | 3 | ✅ | — | `pytest tests/core/test_log_secrets.py` green | KR4.3 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 94/122 | 77% | 82 h open |
+| M3 | 95/122 | 78% | 80 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
