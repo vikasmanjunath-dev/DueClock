@@ -309,6 +309,7 @@ def test_vercel_files():
 def test_vercel_entry_imports_and_serves(monkeypatch, tmp_path):
     import importlib.util, sys
     monkeypatch.setenv("DUECLOCK_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DUECLOCK_TRUST_PROXY", "1")                                         # the entry file sets this in os.environ at import; monkeypatch puts it back afterwards (it leaked into later preflight tests)
     spec = importlib.util.spec_from_file_location("vercel_entry", os.path.join(ROOT, "api", "index.py"))
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     assert TestClient(mod.app).get("/v1/health").json()["status"] == "ok"
@@ -364,3 +365,16 @@ def test_serve_passes_connection_limits_to_uvicorn_and_they_can_be_tuned(monkeyp
     monkeypatch.setattr("sys.argv", ["dueclock-core", "serve", "--data-dir", str(tmp_path)])
     cli.main()
     assert seen["timeout_keep_alive"] == 5 and seen["limit_concurrency"] == 500 and seen["proxy_headers"] is True
+
+
+def test_ranges_valid_numbers_that_look_wrong_are_warned_not_blocked():
+    from dueclock.core.envcfg import odd_values
+    from dueclock.core.preflight import check_env
+    bad = {"DUECLOCK_SESSION_IDLE_MINUTES": "1000", "DUECLOCK_MAX_CONNECTIONS": "9000", "DUECLOCK_DB_STATEMENT_TIMEOUT_MS": "30", "DUECLOCK_API_RATE_PER_MIN": "3", "DUECLOCK_SCHEDULER_MINUTES": "2000"}
+    assert len(odd_values(bad)) == 5
+    good = {"DUECLOCK_SESSION_IDLE_MINUTES": "720", "DUECLOCK_MAX_CONNECTIONS": "5000", "DUECLOCK_DB_STATEMENT_TIMEOUT_MS": "1000", "DUECLOCK_API_RATE_PER_MIN": "10", "DUECLOCK_SCHEDULER_MINUTES": "1440"}
+    assert odd_values(good) == [] and odd_values({}) == [] and odd_values({"DUECLOCK_MAX_CONNECTIONS": "lots"}) == []
+    zero = {"DUECLOCK_DB_STATEMENT_TIMEOUT_MS": "0", "DUECLOCK_API_RATE_PER_MIN": "0"}
+    assert odd_values(zero) == []                                                           # 0 means "off", which is a deliberate choice
+    found = [f for f in check_env(bad) if f["code"] == "ODD_NUMBER"]
+    assert len(found) == 5 and all(f["level"] == "warn" for f in found)
