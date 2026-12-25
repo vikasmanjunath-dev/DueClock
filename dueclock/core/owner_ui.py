@@ -67,6 +67,15 @@ class UiContext:
     filing_pack: Optional[Callable[..., bytes]] = None
 
 
+def _asset_route(body, ctype: str, extra: dict):
+    """A handler with no parameters. Defaults on the handler itself would be read from the query string, letting a link choose what this origin serves (B-039)."""
+    from fastapi.responses import Response
+
+    def serve() -> Response:
+        return Response(body, media_type=ctype, headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", **extra})
+    return serve
+
+
 def _badges(row: Dict[str, Any], v: Dict[str, Any], today: date) -> List[tuple]:
     c, out = v["clock"], []
     if row["status"] == "DISPUTED":
@@ -823,10 +832,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     from . import pwa as _pwa
     for _path, (_body, _ctype, _hdr) in _pwa.assets().items():
-        def _serve(_b=_body, _c=_ctype, _h=_hdr):
-            from fastapi.responses import Response
-            return Response(_b, media_type=_c, headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", **_h})
-        app.add_api_route(_path, _serve, methods=["GET"], include_in_schema=False)
+        app.add_api_route(_path, _asset_route(_body, _ctype, _hdr), methods=["GET"], include_in_schema=False)
 
     @app.get("/app/treds", response_class=HTMLResponse)
     def treds_view(request: Request):
@@ -953,13 +959,14 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             return html(not_found_page(), 404)
         from .evaluation import facts_from_row
         from .settlement import settle
+        from .limits import sane_date
         from . import rulings as _rl
         q = dict(request.query_params)
         v = u.invoice_view(row, a[0].get_supplier(), u.today_fn(), u.rates)
         num = lambda k: float(q[k].replace(",", "")) if q.get(k, "").strip() else None
         try:
             facts, sup = facts_from_row(row, a[0].get_supplier())
-            res = settle(facts, sup, u.today_fn(), u.rates, _rl.current(), pay_on=date.fromisoformat(q["pay_on"]) if q.get("pay_on") else None, pay_amount=num("pay_amount"),
+            res = settle(facts, sup, u.today_fn(), u.rates, _rl.current(), pay_on=sane_date(date.fromisoformat(q["pay_on"])) if q.get("pay_on") else None, pay_amount=num("pay_amount"),
                          waive_interest_pct=num("waive") or 0.0, early_discount_pct=num("discount") or 0.0)
             return html(settlement_page(v, res, q, a[1].name))
         except (ValueError, KeyError):

@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, ValidationError
 
-from .limits import MAX_RUPEES
+from .limits import MAX_RUPEES, SaneDate
 
 from .store import TenantStore, now_iso
 
@@ -22,8 +22,8 @@ MAX_RECORDS = 5000
 class SyncRecord(BaseModel):
     guid: Optional[str] = None
     invoice_number: str = Field(min_length=1)
-    invoice_date: date
-    delivery_date: Optional[date] = None
+    invoice_date: SaneDate
+    delivery_date: Optional[SaneDate] = None
     buyer_name: str = Field(min_length=1)
     buyer_gstin: Optional[str] = None
     buyer_mobile: Optional[str] = None

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from .limits import SaneDate
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -15,7 +16,7 @@ class SupplierIn(BaseModel):
     udyam_number: Optional[str] = None
     category: str = "UNKNOWN"
     activity: str = "UNKNOWN"
-    udyam_registration_date: Optional[date] = None
+    udyam_registration_date: Optional[SaneDate] = None
     upi_vpa: Optional[str] = None
     phone: Optional[str] = None
     email: Optional[str] = None
@@ -25,7 +26,7 @@ class TallyBatchIn(BaseModel):
     company: str
     debit_ledger: str
     credit_ledger: str
-    as_of: Optional[date] = None
+    as_of: Optional[SaneDate] = None
     confirm: bool = False
 
 
@@ -36,8 +37,8 @@ class ContactIn(BaseModel):
 
 
 class SettlementIn(BaseModel):
-    as_of: Optional[date] = None
-    pay_on: Optional[date] = None
+    as_of: Optional[SaneDate] = None
+    pay_on: Optional[SaneDate] = None
     pay_amount: Optional[float] = Field(default=None, le=MAX_RUPEES, allow_inf_nan=False)
     waive_interest_pct: float = 0.0
     early_discount_pct: float = 0.0
@@ -50,7 +51,7 @@ class WebhookIn(BaseModel):
 
 class AdjustmentIn(BaseModel):
     kind: str
-    date: date
+    date: SaneDate
     amount: float = Field(le=MAX_RUPEES, ge=-MAX_RUPEES, allow_inf_nan=False)
     note: str = ""
 
@@ -65,7 +66,7 @@ class EvidenceIn(BaseModel):
 class ImpactIn(BaseModel):
     rates: Optional[List[Dict[str, Any]]] = None          # proposed rate rows: effective_from, bank_rate_pct
     rulings: Optional[Dict[str, str]] = None              # proposed rulings, e.g. {"rate_policy": "through_period"}
-    as_of: Optional[date] = None
+    as_of: Optional[SaneDate] = None
 
 
 class AgreementIn(BaseModel):

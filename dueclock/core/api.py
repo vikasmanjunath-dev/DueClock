@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
+from .limits import SaneDate
 from .envcfg import number
 from .i18n import norm_lang, t as _tr
 from .language_review import offered_languages
@@ -441,7 +442,7 @@ def create_core_app(
     app.state.clock_curve = _clock_curve
 
     @app.get("/v1/report")
-    def report(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def report(as_of: Optional[SaneDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """The board report as data: headline numbers, ageing, buyers, year-end position, top overdue invoices and the basis (rule set, rates, rulings)."""
         return _report(store, as_of or today_fn(), "")
 
@@ -514,7 +515,7 @@ def create_core_app(
     app.state.forecast = _forecast
 
     @app.get("/v1/forecast")
-    def forecast(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def forecast(as_of: Optional[SaneDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Expected collections for the next 13 weeks with a 10th-90th percentile range."""
         return _forecast(store, as_of or today_fn())
 
@@ -620,7 +621,7 @@ def create_core_app(
                         headers={**security_headers(), "Content-Disposition": 'attachment; filename="treds-package.zip"'})
 
     @app.get("/v1/predictions")
-    def predictions(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def predictions(as_of: Optional[SaneDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """When each open invoice is likely to be paid, from the buyer's own payment history (see predict.py)."""
         return _predictions(store, as_of or today_fn())
 
@@ -695,7 +696,7 @@ def create_core_app(
         return TV.propose([invoice_view(r, supplier, as_of, rates) for r in store.list_invoices(include_paid=False)], store.tally_exported_paise(), as_of.isoformat())
 
     @app.get("/v1/tally/interest-vouchers/preview")
-    def tally_preview(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def tally_preview(as_of: Optional[SaneDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Dry run: the interest vouchers that WOULD be proposed, nothing recorded and nothing written anywhere."""
         _tally_on()
         rows = _tally_rows(store, as_of or today_fn())
@@ -772,7 +773,7 @@ def create_core_app(
         return {"status": "dismissed"}
 
     @app.get("/v1/analytics")
-    def analytics(as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def analytics(as_of: Optional[SaneDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Ageing, DSO, buyer concentration, buyer league table and the year-end (Section 43B(h)) position of every open invoice."""
         return _analytics(store, as_of or today_fn())
 
@@ -902,7 +903,7 @@ def create_core_app(
         return ingest_sync(store, body.model_dump(), today_fn())
 
     @app.get("/v1/invoices")
-    def list_invoices(as_of: Optional[date] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def list_invoices(as_of: Optional[SaneDate] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         day = as_of or today_fn()
         sup = store.get_supplier()
         items = [invoice_view(r, sup, day, rates) for r in store.list_invoices(include_paid)]
@@ -916,7 +917,7 @@ def create_core_app(
     app.state.certify = certify
 
     @app.get("/v1/invoices/{invoice_id}/certificate")
-    def invoice_certificate(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def invoice_certificate(invoice_id: str, as_of: Optional[SaneDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Signed, recomputable calculation certificate for one invoice (see certificate.py)."""
         row = store.get_invoice(invoice_id)
         if row is None:
@@ -1120,7 +1121,7 @@ def create_core_app(
         return Response(_bundle(store, row), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="evidence-bundle.zip"'})
 
     @app.get("/v1/invoices/{invoice_id}")
-    def get_invoice(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def get_invoice(invoice_id: str, as_of: Optional[SaneDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         row = store.get_invoice(invoice_id)
         if row is None:
             raise HTTPException(status_code=404, detail="invoice not found")
@@ -1156,7 +1157,7 @@ def create_core_app(
         return {"ok": not v, "violations": v}
 
     @app.get("/v1/invoices/{invoice_id}/explanation")
-    def invoice_explanation(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def invoice_explanation(invoice_id: str, as_of: Optional[SaneDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """The clock result in plain sentences, each tied to its rule (F-038)."""
         from .explain import explain
         row = store.get_invoice(invoice_id)
