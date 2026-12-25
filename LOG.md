@@ -85,3 +85,4 @@ Format: date | what | test result | commit
 2026-12-24 | Audit: tests/core/test_fuzz_owner.py: 38 owner POST routes x 21 hostile values (+ hostile multipart/JSON bodies) never return 5xx; found 0 bugs (distribution checked: redirects and pages, not early refusals). pip-audit on requirements-server.txt: no known vulnerabilities | committed
 2026-12-25 | B-035 fixed (NUL in text params crashed PostgreSQL requests): found by test_fuzz_owner in CI postgres; local PG 3 modes x test_fuzz_owner = 3 passed each | committed
 2026-12-25 | Audit: tests/core/test_fuzz_api_numbers.py (huge/negative/non-finite amounts, impossible dates on sync, adjustments, settlements, bank import) found B-036 (OverflowError -> 500); fixed with limits.MAX_RUPEES. Full SQLite suite 955 passed 25 skipped; new tests green in 3 PG modes | committed
+2026-12-25 | Owner_Guide.md: new section 'Your data, and staying signed in' (export zip, 2 h idle sign-out, amount cap) | committed
