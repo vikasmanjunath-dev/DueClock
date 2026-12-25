@@ -18,6 +18,7 @@ from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
@@ -177,6 +178,12 @@ def create_core_app(
         if request.url.path.startswith(("/app", "/p/")) and "text/html" in request.headers.get("accept", ""):
             return HTMLResponse(f"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Request not completed</title><style>:root{{color-scheme:light dark}}.skip{{position:absolute;left:-999px}}.skip:focus{{left:8px;top:8px}}</style></head><body><a href=\"#m\" class=\"skip\">Skip to content</a><main id=\"m\"><h1>We could not complete your request</h1><p>The fault is on our side. Go back and check the page before trying a payment or change again. If it happens again, tell support the reference {ref}.</p></main></body></html>", status_code=500, headers={"Cache-Control": "no-store"})
         return JSONResponse(body, status_code=500, headers={"Cache-Control": "no-store"})
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        """422 with where and why, but never the offending value: a body of NaN or Infinity made FastAPI's own answer unserialisable (a 500), and echoing input back can reflect secrets (B-044)."""
+        errs = [{"type": e.get("type"), "loc": [str(x) for x in e.get("loc", ())], "msg": str(e.get("msg", ""))[:300]} for e in exc.errors()[:50]]
+        return JSONResponse({"detail": errs}, status_code=422, headers={"Cache-Control": "no-store"})
 
     @app.exception_handler(StarletteHTTPException)
     async def not_found_page(request: Request, exc: StarletteHTTPException):
