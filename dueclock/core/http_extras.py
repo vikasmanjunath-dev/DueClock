@@ -32,3 +32,15 @@ async def apply(request: Request, resp: Response) -> Response:
         headers.pop("content-type", None)
         return Response(status_code=304, headers=headers)
     return Response(body, status_code=200, headers=headers)
+
+
+def outermost(app, *names: str) -> None:
+    """Move these HTTP middlewares outside all others (first name = outermost), so an early answer from a role check, a rate limit or a size cap still
+    carries the request id and the baseline headers, and is counted."""
+    def name(m) -> str:
+        return getattr(getattr(m, "kwargs", {}).get("dispatch"), "__name__", "")
+
+    first = [m for n in names for m in app.user_middleware if name(m) == n]
+    if len(first) != len(names):
+        raise RuntimeError(f"middleware not found among {names}")
+    app.user_middleware = first + [m for m in app.user_middleware if m not in first]
