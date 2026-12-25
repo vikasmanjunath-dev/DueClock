@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from .names import buyer_key, legacy_key
 from .envcfg import number
 from . import auditchain
 from .vault import Vault
@@ -937,9 +938,12 @@ class TenantStore:
 
     # ---- buyers
     def upsert_buyer(self, name: str, gstin: Optional[str] = None, mobile: Optional[str] = None, email: Optional[str] = None) -> str:
-        key = " ".join(name.lower().split())
-        row = self.db.one("SELECT id, mobile, email FROM buyers WHERE tenant_id = ? AND name_key = ? AND COALESCE(gstin,'') = ?",
-                          (self.tid, key, gstin or ""))
+        key = buyer_key(name)
+        for candidate in dict.fromkeys((key, legacy_key(name))):
+            row = self.db.one("SELECT id, mobile, email FROM buyers WHERE tenant_id = ? AND name_key = ? AND COALESCE(gstin,'') = ?",
+                              (self.tid, candidate, gstin or ""))
+            if row:
+                break
         if row:
             if mobile and not row["mobile"]:
                 self.db.execute("UPDATE buyers SET mobile = ? WHERE id = ? AND tenant_id = ?", (self._enc("buyers.mobile", mobile), row["id"], self.tid))

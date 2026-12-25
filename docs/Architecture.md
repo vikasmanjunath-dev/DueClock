@@ -91,6 +91,7 @@ One line per module, from its own description; `tests/core/test_architecture_doc
 - `main.py` ASGI entry point
 - `matching.py` Payment matching
 - `messaging.py` Message senders
+- `names.py` One key for one buyer (T-082): the same name typed on two systems must match.
 - `metrics.py` Metrics, SLOs and alert rules (F-049).
 - `migrations.py` Versioned database migrations (F-052).
 - `notices.py` Notice generator (F-060)

@@ -85,7 +85,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-079 | M3 | Fuzz every GET query parameter (negative/huge `limit`, bad enums, repeated params) on `/v1` and `/app` | test | P1 | 3 | ✅ | — | `pytest tests/core/test_fuzz_query.py`: 0 responses ≥500 | KR4.3 |
 | T-080 | M3 | Clock and forecast with extreme dates (year 1, 9999, leap days, 29 Feb due dates): no OverflowError | test | P1 | 2 | ✅ | — | `pytest tests/core/test_extreme_dates.py` green; property test 500 cases | KR1.2,R-001 |
 | T-081 | M3 | Sync field-length limits: invoice_number/buyer_name up to 10,000 chars refused or stored without index errors on PG | fix | P1 | 3 | ✅ | — | `bash scripts/test_postgres.sh tests/core/test_sync_lengths.py` 3 passes | KR4.3,R-002 |
-| T-082 | M3 | Unicode normalisation of buyer names (NFC/NFKC, zero-width, Devanagari/Kannada joiners) for de-duplication | fix | P2 | 3 | ⬜ | — | `tests/core/test_buyer_names.py`: 12 name pairs that look equal map to one buyer | R-002 |
+| T-082 | M3 | Unicode normalisation of buyer names (NFC/NFKC, zero-width, Devanagari/Kannada joiners) for de-duplication | fix | P2 | 3 | ✅ | — | `tests/core/test_buyer_names.py`: 12 name pairs that look equal map to one buyer | R-002 |
 | T-083 | M3 | Timestamp audit: stored UTC, shown IST; boundary cases at 23:30 UTC and 18:30 UTC on owner and buyer pages | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_time_display.py` green under 3 TZ env values | KR4.3 |
 | T-084 | M3 | Refuse JSON bodies nested deeper than 64 levels with 422, not RecursionError | fix | P1 | 2 | ✅ | — | `pytest tests/core/test_json_depth.py`: depth 10,000 body → 422 on 5 routes | KR4.3 |
 | T-085 | M3 | Integer paise audit: every money column write goes through `to_paise`; grep test fails on a raw float insert | test | P2 | 2 | ✅ | — | `pytest tests/core/test_money_writes.py` green | KR1.2 |
@@ -196,9 +196,9 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-190 | M3 | Database locked during reminder pass: retried next pass, not lost | test | P2 | 2 | ⬜ | — | fault test | KR3.3 |
 | T-191 | M3 | Clock jumps backwards: no repeated reminder steps | test | P2 | 2 | ⬜ | — | test | KR3.3 |
 | T-192 | M3 | Scheduler lease stolen mid-pass stops the loser | test | P2 | 1 | ⬜ | — | test | KR3.3 |
-| T-193 | M3 | Partial backup file (truncated at any byte) is rejected cleanly | test | P2 | 2 | ⬜ | — | property test | KR3.2 |
-| T-194 | M3 | Backup with wrong master key gives one line, no traceback | test | P2 | 1 | ⬜ | — | CLI test | KR3.2 |
-| T-195 | M3 | Restore refuses a non-empty data folder in every path | test | P2 | 2 | ⬜ | — | test | KR3.2 |
+| T-193 | M3 | Partial backup file (truncated at any byte) is rejected cleanly | test | P2 | 2 | ✅ | — | property test | KR3.2 |
+| T-194 | M3 | Backup with wrong master key gives one line, no traceback | test | P2 | 1 | ✅ | — | CLI test | KR3.2 |
+| T-195 | M3 | Restore refuses a non-empty data folder in every path | test | P2 | 2 | ✅ | — | test | KR3.2 |
 | T-196 | M3 | CLI: unknown command arguments exit 2 with one line for every command | fix | P2 | 2 | ⬜ | — | parametrised test | KR3.1 |
 | T-197 | M3 | cli.py branches: serve, preflight, migrate-control, db-check, pg-backup usage | test | P2 | 2 | ⬜ | — | coverage >=85% | R-009 |
 | T-198 | M3 | rate_feed.py error paths | test | P3 | 2 | ⬜ | — | coverage >=95% | R-009 |
@@ -225,8 +225,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-219 | M3 | Memory stays flat over 10,000 requests (idempotency, rate buckets, ETag) | test | P2 | 2 | ⬜ | — | tracemalloc test | R-011 |
 | T-220 | M3 | Bound the in-memory rate-limit and public-post maps | fix | P2 | 2 | ✅ | — | size test with many keys | R-011 |
 | T-221 | M3 | Thread safety: 8 threads hammering metrics, marks and ETag routes | test | P2 | 2 | ⬜ | — | no error | R-011 |
-| T-222 | M3 | SQLite under 8 concurrent writers: no 500 (503 with Retry-After at worst) | test | P2 | 2 | ⬜ | — | test | KR3.1 |
-| T-223 | M3 | Server starts with a read-only docs or static path | test | P3 | 2 | ⬜ | — | test | KR3.1 |
+| T-222 | M3 | SQLite under 8 concurrent writers: no 500 (503 with Retry-After at worst) | test | P2 | 2 | ✅ | — | test | KR3.1 |
+| T-223 | M3 | Server starts with a read-only docs or static path | test | P3 | 2 | ✅ | — | test | KR3.1 |
 | T-224 | M3 | Time zones: suite subset passes under UTC-12 and UTC+14 | test | P2 | 1 | ✅ | — | run logged | KR1.2 |
 | T-225 | M3 | Interest is monotonic in days overdue (property) | test | P2 | 2 | ✅ | — | 200 cases | KR1.2 |
 | T-226 | M3 | Settlement never returns negative amounts (property) | test | P2 | 2 | ⬜ | — | 200 cases | KR1.2 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 131/211 | 62% | 179 h open |
+| M3 | 137/211 | 65% | 167 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
