@@ -109,9 +109,9 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-103 | M3 | Large-sync budget: 5,000 records sync in ≤30 s and ≤300 MB peak on SQLite (`scripts/perf_check.py`) | test | P2 | 2 | ⬜ | — | `python3 scripts/perf_check.py --records 5000` prints PASS | A-007,R-011 |
 | T-104 | M3 | Concurrent syncs for one tenant from 4 threads: no duplicates, no deadlock, final counts exact | test | P1 | 3 | ✅ | — | `pytest tests/core/test_concurrent_sync.py` green on SQLite and PG | KR3.3,KR4.3 |
 | T-105 | M3 | Two reminder runs at once across 3 tenants: zero double sends (property test, 200 seeds) | test | P0 | 3 | ✅ | — | `pytest tests/core/test_double_send_property.py` green | KR3.3,G2 |
-| T-106 | M3 | Backup/restore round trip: restore a backup then the full export zip equals the pre-backup export | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_backup_export_roundtrip.py` green | KR3.2 |
+| T-106 | M3 | Backup/restore round trip: restore a backup then the full export zip equals the pre-backup export | test | P1 | 3 | ✅ | — | `pytest tests/core/test_backup_export_roundtrip.py` green | KR3.2 |
 | T-107 | M3 | Read-only or full data directory at start: preflight reports a clear failure, no traceback | fix | P2 | 2 | ✅ | — | `pytest tests/core/test_data_dir_failures.py` green | KR3.1 |
-| T-108 | M3 | SIGTERM during a reminder pass: the pass finishes the current buyer, releases the lease, exit code 0 | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_worker_sigterm.py` green (subprocess test) | KR3.3,KR3.1 |
+| T-108 | M3 | SIGTERM during a reminder pass: the pass finishes the current buyer, releases the lease, exit code 0 | test | P1 | 3 | ✅ | — | `pytest tests/core/test_worker_sigterm.py` green (subprocess test) | KR3.3,KR3.1 |
 | T-109 | M3 | Architecture doc refresh: module map after the `api.py` split, `envcfg`, `export_all`, `limits` | docs | P3 | 2 | ⬜ | — | `docs/Architecture.md` names every `dueclock/core/*.py` module (checked by test) | R-012 |
 | T-110 | M3 | Key-leak incident drill: runbook steps run against a sandbox tenant (create, contain, new key, audit) | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_incident_drill.py` runs the runbook commands and checks results | R-005,KR4.3 |
 | T-111 | M3 | Env-var drift test: every `DUECLOCK_*` name in code appears in `docs/CLI_and_Config.md` and `deploy/README_DEPLOY.md` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_env_docs.py` green | KR4.2 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 82/122 | 67% | 117 h open |
+| M3 | 84/122 | 69% | 111 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
