@@ -112,7 +112,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-106 | M3 | Backup/restore round trip: restore a backup then the full export zip equals the pre-backup export | test | P1 | 3 | ✅ | — | `pytest tests/core/test_backup_export_roundtrip.py` green | KR3.2 |
 | T-107 | M3 | Read-only or full data directory at start: preflight reports a clear failure, no traceback | fix | P2 | 2 | ✅ | — | `pytest tests/core/test_data_dir_failures.py` green | KR3.1 |
 | T-108 | M3 | SIGTERM during a reminder pass: the pass finishes the current buyer, releases the lease, exit code 0 | test | P1 | 3 | ✅ | — | `pytest tests/core/test_worker_sigterm.py` green (subprocess test) | KR3.3,KR3.1 |
-| T-109 | M3 | Architecture doc refresh: module map after the `api.py` split, `envcfg`, `export_all`, `limits` | docs | P3 | 2 | ⬜ | — | `docs/Architecture.md` names every `dueclock/core/*.py` module (checked by test) | R-012 |
+| T-109 | M3 | Architecture doc refresh: module map after the `api.py` split, `envcfg`, `export_all`, `limits` | docs | P3 | 2 | ✅ | — | `docs/Architecture.md` names every `dueclock/core/*.py` module (checked by test) | R-012 |
 | T-110 | M3 | Key-leak incident drill: runbook steps run against a sandbox tenant (create, contain, new key, audit) | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_incident_drill.py` runs the runbook commands and checks results | R-005,KR4.3 |
 | T-111 | M3 | Env-var drift test: every `DUECLOCK_*` name in code appears in `docs/CLI_and_Config.md` and `deploy/README_DEPLOY.md` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_env_docs.py` green | KR4.2 |
 | T-112 | M3 | Preflight sanity ranges: warn on idle minutes >720, connections >5,000, statement timeout <1,000 ms | feat | P3 | 2 | ✅ | — | `pytest tests/core/test_deploy.py -k ranges` green | KR3.1 |
@@ -166,7 +166,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-160 | M3 | Property test: paise conservation across adjustment, settlement, matching | test | P2 | 2 | ⬜ | — | 200 cases green | KR1.2 |
 | T-161 | M3 | Leap day, year end and IST midnight around due dates | test | P2 | 2 | ⬜ | — | boundary tests green | KR1.2 |
 | T-162 | M3 | Restore a backup made by the previous commit (schema self-heal) | test | P2 | 2 | ⬜ | — | upgrade test green | KR3.2 |
-| T-163 | M3 | Webhook SSRF: IPv6-mapped, redirects, DNS rebinding | test | P2 | 2 | ⬜ | — | hostile URL table refused | R-005 |
+| T-163 | M3 | Webhook SSRF: IPv6-mapped, redirects, DNS rebinding | test | P2 | 2 | ✅ | — | hostile URL table refused | R-005 |
 | T-164 | M3 | CSV formula neutralisation on every CSV export | test | P2 | 2 | ⬜ | — | route-walk test | KR4.3 |
 | T-165 | M3 | No personal data in any metric label | test | P3 | 1 | ✅ | — | render after rich flow has none | R-006 |
 | T-166 | M3 | Preflight and docs name every env var default identically | test | P3 | 2 | ⬜ | — | drift test | KR4.2 |
@@ -181,7 +181,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 103/151 | 68% | 118 h open |
+| M3 | 105/151 | 70% | 114 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |

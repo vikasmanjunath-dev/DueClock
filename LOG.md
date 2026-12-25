@@ -111,3 +111,4 @@ Format: date | what | test result | commit
 2026-12-25 | T-103 (5,000 records: 2.8 s, 114 MB), T-123 ETags, T-126 metrics + RefusedAmountSpike (one-hour window), T-127 noindex; own tests caught a double-counted session expiry; tasks T-141..T-169 added | committed
 2026-12-25 | T-131/132/147/148/149/165 route sweep: found B-076 (403/429/413 early answers had no request id, baseline headers or metrics) and two alerts without a runbook entry; fixed | committed
 2026-12-25 | correction: T-131/132/148 are BLOCKED, not done: their tests pass only with uncommitted fixes from the UI session (tests/core/test_route_sweep_pending.py, left uncommitted) | committed
+2026-12-25 | T-163 webhook DNS rebinding (B-077) fixed, TLS name check confirmed live (wrong.host.badssl.com refused); T-109 module map with drift test | committed
