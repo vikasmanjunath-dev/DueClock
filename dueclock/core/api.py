@@ -187,6 +187,9 @@ def create_core_app(
             if len(public_posts) > 10000:                                  # bounded memory: forget addresses that have been quiet for a whole window
                 for k in [k for k, v in public_posts.items() if not v or v[-1] <= now - PUBLIC_WINDOW_S]:
                     public_posts.pop(k, None)
+                if len(public_posts) > 10000:                          # all still active (rotating addresses): drop the stalest fifth, not scan them on every request
+                    for k in sorted(public_posts, key=lambda k: public_posts[k][-1])[:2000]:
+                        public_posts.pop(k, None)
         return await call_next(request)
 
     reqid.install()

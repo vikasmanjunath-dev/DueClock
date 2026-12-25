@@ -74,3 +74,12 @@ def test_exports_logs_and_reads_hold_no_secrets(tmp_path, caplog):
         z = zipfile.ZipFile(io.BytesIO(e.c.get("/v1/export/all.zip", headers=e.h).content))
     everything = reads + caplog.text + "".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
     assert len(secret) > 16 and secret not in everything and e.h["X-API-Key"] not in everything and "scrypt$" not in everything
+
+
+def test_the_public_post_map_stays_bounded_when_every_address_is_active(tmp_path):
+    e = Env(tmp_path)
+    seen = e.app.state.public_posts
+    now = e.now.timestamp()
+    seen.update({f"10.{i // 65536}.{i // 256 % 256}.{i % 256}": [now - 60 + i / 1000] for i in range(10001)})
+    e.c.post("/p/nope/dispute", content="reason=x", headers={"Content-Type": "application/x-www-form-urlencoded"})
+    assert len(seen) == 8002 and "testclient" in seen and "10.0.0.0" not in seen                 # newest kept, stalest gone
