@@ -77,6 +77,74 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-073 | M3 | U14..U17: screenshots at 320/390/820/1280 px in both themes, card grouping, stacked table, Insights anchors | feat | P3 | 8 | ✅ | — | `docs/UI_Tasks.md` U14..U17 ticked; 0 horizontal overflow at 320 px | M3 |
 | T-074 | M3 | Link `GET /app/export.zip` from owner Settings (`owner_pages.py`), owner role only | feat | P1 | 1 | ✅ | — | `pytest tests/core/test_export_all.py` asserts the link for owner, none for other roles | KR2.3,A-001 |
 | T-075 | M3 | U33: mark the failing field (`aria-invalid`) on owner form errors (split from T-072) | fix | P2 | 3 | ⬜ | T-072 | `pytest tests/core/test_owner_ui.py` asserts `aria-invalid` on the rejected field | KR4.3,M3 |
+| T-076 | M7 | Static asset routes ignore the query string (B-039) | fix | P0 | 2 | ✅ | — | `pytest tests/core/test_hostile_get.py` | R-005,KR4.3,M7 |
+| T-077 | M7 | Bound input dates so compound interest cannot overflow (B-038) | fix | P0 | 2 | ✅ | — | `pytest tests/core/test_hostile_get.py` | KR1.2,KR4.3,M7 |
+| T-078 | M7 | Every `/v1` route refuses a request with no key | test | P0 | 2 | ⬜ | — | `tests/core/test_sweeps.py`: status in 401/403/404 for each, exceptions listed with reason | KR4.3,M7 |
+| T-079 | M7 | Cross-tenant sweep: tenant B's key on tenant A's ids | test | P0 | 3 | ⬜ | — | sweeps test: no 2xx carrying A's data on any route | KR4.3,D-004,M7 |
+| T-080 | M7 | Every owner POST without CSRF token changes nothing | test | P0 | 2 | ⬜ | — | sweeps test: 4xx/303 for each, audit count unchanged | KR4.3,D-005,M7 |
+| T-081 | M7 | Security headers on every GET response | test | P1 | 2 | ⬜ | — | sweeps test: CSP, nosniff, frame and referrer headers present | KR4.3,M7 |
+| T-082 | M7 | Authenticated responses carry `Cache-Control: no-store` | test | P1 | 2 | ⬜ | — | sweeps test over `/app` and `/v1` GETs; static assets listed | KR4.3,R-006,M7 |
+| T-083 | M7 | Buyer error pages use the Indian calendar, not `date.today()` (`buyer_page.py`) | fix | P1 | 1 | ⬜ | — | test with a clock at 20:00 UTC on 31 March | KR1.2,D-006,M7 |
+| T-084 | M7 | Lint test: no naive `date.today()`/`datetime.now()` in `dueclock/core` | test | P1 | 2 | ⬜ | — | AST test with an allow list | KR1.2,D-006,M7 |
+| T-085 | M7 | Mutation run: `matching.py` | test | P1 | 3 | ⬜ | — | `python3 scripts/mutate_module.py` kill rate ≥90% | KR1.2,M7 |
+| T-086 | M7 | Mutation run: `adjustments.py` | test | P1 | 3 | ⬜ | — | kill rate ≥90% or survivors marked with reason | KR1.2,R-001,M7 |
+| T-087 | M7 | Mutation run: `reconcile.py` | test | P1 | 3 | ⬜ | — | kill rate ≥90% | KR1.2,KR3.3,M7 |
+| T-088 | M7 | Mutation run: `upi.py` | test | P2 | 2 | ⬜ | — | kill rate ≥90% | KR1.2,A-009,M7 |
+| T-089 | M7 | Mutation run: `gstin.py` | test | P2 | 2 | ⬜ | — | kill rate ≥90% | KR1.2,M7 |
+| T-090 | M7 | Mutation run: `limits.py` and `validate.py` | test | P2 | 2 | ⬜ | — | kill rate ≥90% | KR4.3,M7 |
+| T-091 | M7 | Mutation run: `rates.py` | test | P1 | 3 | ⬜ | — | kill rate ≥90% | KR1.3,R-001,M7 |
+| T-092 | M7 | Mutation run: `rbac.py` | test | P1 | 2 | ⬜ | — | kill rate 100% | KR4.3,M7 |
+| T-093 | M7 | Mutation run: `tokens.py` | test | P1 | 2 | ⬜ | — | kill rate 100% | KR4.3,M7 |
+| T-094 | M7 | Mutation run: `csvsafe.py` | test | P2 | 2 | ⬜ | — | kill rate 100% | KR4.3,M7 |
+| T-095 | M7 | Mutation run: `redact.py` | test | P2 | 2 | ⬜ | — | kill rate ≥90% | R-006,M7 |
+| T-096 | M7 | Mutation run: `messaging.py` and `channels.py` | test | P2 | 3 | ⬜ | — | kill rate ≥90% | KR5.1,M7 |
+| T-097 | M7 | Mutation run: `promises.py` and `disputes.py` | test | P2 | 3 | ⬜ | — | kill rate ≥90% | M3,M7 |
+| T-098 | M7 | Property test: interest never decreases as days pass | test | P1 | 2 | ⬜ | — | Hypothesis, 2000 cases, rate constant | KR1.2,R-001,M7 |
+| T-099 | M7 | Property test: a part payment never increases what is owed | test | P1 | 2 | ⬜ | — | Hypothesis over amounts and dates | KR1.2,R-001,M7 |
+| T-100 | M7 | Property test: settlement waiver 100% leaves principal only | test | P2 | 2 | ⬜ | — | Hypothesis | KR1.2,M7 |
+| T-101 | M7 | Property test: ingest twice is a no-op for random records | test | P2 | 2 | ⬜ | — | Hypothesis: second run all unchanged | D-002,M7 |
+| T-102 | M7 | Property test: paise conversion round-trips up to the amount limit | test | P2 | 2 | ⬜ | — | Hypothesis to 1e11 rupees | KR1.2,M7 |
+| T-103 | M7 | CSV formula-injection sweep over every CSV download | test | P1 | 3 | ⬜ | — | each cell starting =+-@ is escaped | KR4.3,M7 |
+| T-104 | M7 | Webhook SSRF cases: IPv6-mapped, decimal IP, userinfo, redirect | test | P1 | 3 | ⬜ | — | each refused at create and at send | KR4.3,M7 |
+| T-105 | M7 | Signed link tampering: flip each character of a token | test | P1 | 2 | ⬜ | — | all answer not-found, none 500 | KR4.3,M7 |
+| T-106 | M7 | Session cookie tampering and expiry | test | P1 | 2 | ⬜ | — | altered, truncated, expired cookie → sign-in page | KR4.3,M7 |
+| T-107 | M7 | Idempotency-Key replayed concurrently | test | P2 | 3 | ⬜ | — | 20 threads, one effect | KR3.3,D-003,M7 |
+| T-108 | M7 | Reminder claim under 20 threads sends once | test | P1 | 3 | ⬜ | — | test with mock sender on SQLite and PG | KR3.3,D-003,M7 |
+| T-109 | M7 | Evidence upload magic-byte mismatches | test | P2 | 2 | ⬜ | — | each type with wrong bytes refused | KR4.3,M7 |
+| T-110 | M7 | Bank import hostile files (huge line, NUL, BOM, UTF-16) | test | P2 | 2 | ⬜ | — | no 500, clear message | KR4.3,M7 |
+| T-111 | M7 | PDF statement parser on broken PDFs | test | P2 | 2 | ⬜ | — | 10 corrupted inputs → 400 | KR4.3,M7 |
+| T-112 | M7 | Tally XML parser on truncated replies | test | P2 | 2 | ⬜ | — | every prefix of a fixture raises the typed error | KR2.1,R-002,M7 |
+| T-113 | M7 | Connector queue survives a kill between send and ack | test | P2 | 3 | ⬜ | — | test replays without duplicate | D-002,KR2.1,M7 |
+| T-114 | M7 | Connector retries with backoff when the server is down | test | P2 | 2 | ⬜ | — | fake server: bounded attempts | KR2.1,M7 |
+| T-115 | M7 | Python SDK client against the in-process app | test | P2 | 3 | ⬜ | — | each public method has one passing call | KR2.1,D-012,M7 |
+| T-116 | M7 | JS SDK smoke test under node in CI | test | P3 | 3 | ⬜ | — | `node --test` calls 3 routes on a mock | D-012,M7 |
+| T-117 | M7 | `openapi.json` routes all appear in `docs/API_Reference.md` | test | P2 | 2 | ⬜ | — | drift test | KR4.2,M7 |
+| T-118 | M7 | Every env var read in code is in `docs/CLI_and_Config.md` | test | P2 | 2 | ⬜ | — | AST test | KR4.2,M7 |
+| T-119 | M7 | Every audit action name is listed in the runbook | test | P2 | 2 | ⬜ | — | AST test | G4,M7 |
+| T-120 | M7 | Audit chain verifies after the whole suite's main flow | test | P1 | 2 | ⬜ | — | flow test ends with `/v1/audit/verify` ok | G4,M7 |
+| T-121 | M7 | Migrations open an older database fixture | test | P2 | 2 | ⬜ | — | fixture DB from tag opens, verify passes | KR3.2,M7 |
+| T-122 | M7 | Backup round trip includes every table | test | P1 | 3 | ⬜ | — | test enumerates tables from the schema | KR3.2,R-003,M7 |
+| T-123 | M7 | Erasure sweep covers tables added since T-027 | test | P1 | 3 | ⬜ | — | test fails if a new buyer column is not classified | D-007,M7 |
+| T-124 | M7 | Full export covers every buyer-facing table or names why not | test | P2 | 3 | ⬜ | — | test over schema | D-007,M7 |
+| T-125 | M7 | `scripts/scan_secrets.py --history` scans git history | feat | P2 | 3 | ⬜ | — | planted secret in a temp repo is found | KR4.3,M7 |
+| T-126 | M7 | CI job proves the secret scanner can fail | ci | P1 | 1 | ⬜ | — | planted case in a temp dir exits 1 | KR4.3,M7 |
+| T-127 | M7 | CI runs `scripts/check_os_files.py` self-test with a planted error | ci | P2 | 2 | ⬜ | — | exit 1 observed | KR4.2,M7 |
+| T-128 | M7 | Cache pip in the test workflow | ci | P2 | 1 | ⬜ | — | run time recorded before and after | KR4.2,M7 |
+| T-129 | M7 | Coverage report job with a floor of 85% | ci | P2 | 2 | ⬜ | — | workflow fails below floor | KR4.2,M7 |
+| T-130 | M7 | Pin GitHub actions by commit SHA | ci | P2 | 1 | ⬜ | — | no `@master` or `@vN` left | R-005,M7 |
+| T-131 | M7 | Lock file for runtime dependencies | ci | P1 | 2 | ⬜ | — | `requirements.lock` used by Dockerfile; audit reads it | R-005,R-012,M7 |
+| T-132 | M7 | Docker image runs `preflight` in CI build | fix | P2 | 2 | ⬜ | — | `docker build` job green | R-003,M7 |
+| T-133 | M7 | `/v1/ready` reports scheduler staleness in the body | feat | P2 | 3 | ⬜ | — | test stale and fresh | KR3.1,M7 |
+| T-134 | M7 | Request id on every response and log line | feat | P2 | 2 | ⬜ | — | header test; log carries the same id | R-003,M7 |
+| T-135 | M7 | Slow-request log above 1 s without query values | feat | P2 | 3 | ⬜ | — | test with a slow route | G5,M7 |
+| T-136 | M7 | Page timings at 5,000 invoices stay inside G5 | test | P2 | 3 | ⬜ | — | `perf_check.py 5000` recorded in LOG.md | G5,R-011,M7 |
+| T-137 | M7 | Scheduler pass at 1,000 tenants re-measured | test | P2 | 3 | ⬜ | — | `load_test.py` ≤600 s recorded | KR3.1,M7 |
+| T-138 | M7 | Split `store.py` by table family | refactor | P3 | 8 | ⬜ | — | all suites green, no SQL moved outside store | R-012,M7 |
+| T-139 | M7 | Split `owner_ui.py` into route modules | refactor | P3 | 6 | ⬜ | — | a11y and authz sweeps green | R-012,M7 |
+| T-140 | M7 | Runbook: rotate the token secret and API keys | docs | P2 | 2 | ⬜ | — | commands run in `test_docs_commands` | R-005,M7 |
+| T-141 | M7 | Runbook: PostgreSQL restore on a new host | docs | P2 | 2 | ⬜ | — | commands exist and are tested | KR3.2,M7 |
+| T-142 | M7 | Security.md: threat notes for the service worker and static assets | docs | P3 | 2 | ⬜ | — | mentions B-039 rule | R-005,M7 |
+| T-143 | M7 | `store.py` silent `except: pass` paths log once (line 279) and scheduler (194) | fix | P3 | 1 | ⬜ | — | test captures the log line | R-003,M7 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 
@@ -91,6 +159,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
+| M7 | 2/68 | 3% | 159 h open |
 <!-- progress:end -->
 
 ## Blockers
@@ -104,6 +173,7 @@ Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot 
 Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20), R-002 (16), R-003 (16).
 
 ## Changelog
+- 2026-12-25: M7 backlog added (T-076..T-143) from probing and code gaps; B-038, B-039 fixed (asset routes served query-string content).
 - 2026-12-24: T-065, T-070 done; T-063, T-068 partial (LOG.md); D-014 recorded.
 - 2026-12-24: T-072, T-073 done in 17e072c (U14..U19); added T-075. Full SQLite suite on the working tree: 938 passed, 25 skipped, so the earlier failing test is fixed.
 - 2026-12-23: D-014 accepted; M3 closed (CI green at bd63eca, T-059 done, dependency audit clean). Open M3 tasks are stretch.

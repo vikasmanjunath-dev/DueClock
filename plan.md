@@ -11,6 +11,7 @@ Status per task lives in tracker.md. Numbers [A] unless marked [F]. Capacity: 1 
 | M4 | Pilot readiness | externals verified | T-013..T-020 | KR2.1 ≥5 fixtures; KR2.2 100%; KR3.1/3.2 measured; KR1.1 8/8; KR5.1 delivered | M3, owner | dev 10 h; lead time 6 / 10 weeks (externals) | R-001..R-004, R-010 | install on clean PC |
 | M5 | Pilot launch | ≥3 businesses live | T-034..T-036, T-038 | KR2.3, KR3.3=0, KR5.2=100% | M4 | 2 / 4 weeks | R-002, R-008 | pilot owner screen |
 | M6 | Post-launch | scale + deferred features | T-031..T-033, T-012 | decided from pilot data; K-criteria reviewed | M5 | — | R-011 | — |
+| M7 | Hardening round 2 | sweeps, mutation, CI and operability gaps | T-076..T-143 | all P0 and P1 ✅; suites green | M3 | est. in tracker.md; does not gate M4 | R-005, R-012 | sweep tests |
 
 ## Critical path
 M3 exit → T-016 (hosting) → T-018 (installer) → T-019 (pilot recruit) → T-034 → M5. Runs in parallel now, no dev dependency: T-013 (real Tally, earliest test of K1/R-002), T-014 (reviewer, gates KR1.1/R-001), T-015 (WhatsApp lead time).
