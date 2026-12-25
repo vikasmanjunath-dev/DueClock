@@ -185,7 +185,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-179 | M3 | Public link rate limit cannot be bypassed with spoofed X-Forwarded-For when proxy untrusted | test | P2 | 2 | ✅ | — | test | R-005 |
 | T-180 | M3 | Revoked and expired links: statement, csv, recon, dispute file routes all refuse | test | P1 | 2 | ⬜ | — | matrix test | R-006 |
 | T-181 | M3 | Erasure removes buyer data from webhook outbox and snapshots | test | P2 | 2 | ✅ | — | test | R-006 |
-| T-182 | M3 | Export zip contains no secrets (keys, webhook secrets, password hashes) | test | P2 | 1 | ⬜ | — | test | R-005 |
+| T-182 | M3 | Export zip contains no secrets (keys, webhook secrets, password hashes) | test | P2 | 1 | ✅ | — | test | R-005 |
 | T-183 | M3 | Evidence download content types cannot run script (nosniff, attachment) | test | P2 | 2 | ✅ | — | test | R-005 |
 | T-184 | M3 | PDF and CSV upload bombs are bounded in time and memory | test | P2 | 2 | ⬜ | — | test with budget | R-005 |
 | T-185 | M3 | Webhook secret never appears in API reads, logs or export | test | P1 | 2 | ✅ | — | test | R-005 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 126/211 | 60% | 188 h open |
+| M3 | 127/211 | 60% | 187 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
