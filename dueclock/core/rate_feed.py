@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -113,7 +114,25 @@ def _load(path: str) -> RateTable:
         return RateTable.from_json(f.read())
 
 
+def _save(path: str, table: RateTable) -> None:
+    """Whole file or nothing: a full disk or a crash must not leave the rates file the engine reads half written."""
+    text = table.to_json()
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(path + ".tmp", path)
+
+
 def main(argv=None) -> int:
+    """Exit codes: 0 done or rates match, 1 could not run (bad input, unreadable file, network), 2 rates differ, 3 page unreadable."""
+    import httpx
+    try:
+        return _main(argv)
+    except (ValueError, KeyError, TypeError, OSError, httpx.HTTPError) as e:
+        print(f"error: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+
+
+def _main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="rate_feed")
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check"); c.add_argument("--url", default=RBI_HOME); c.add_argument("--html"); c.add_argument("--rates-file")
@@ -123,8 +142,7 @@ def main(argv=None) -> int:
     v = sub.add_parser("verify"); v.add_argument("path"); v.add_argument("--through", required=True); v.add_argument("--by", required=True)
     a = p.parse_args(argv)
     if a.cmd == "export":
-        with open(a.path, "w", encoding="utf-8") as fh:
-            fh.write(RateTable.default().to_json())
+        _save(a.path, RateTable.default())
         print("wrote", a.path, "(edit via the confirm command, then set DUECLOCK_RATES_FILE to this path)")
         return 0
     if a.cmd == "confirm":
@@ -137,8 +155,7 @@ def main(argv=None) -> int:
         prop = compare(table, parse_rbi_home(html))
         print(json.dumps(prop.to_dict(), indent=2))
         return {"MATCHES": 0, "DIFFERS": 2, "UNRELIABLE": 3}[prop.status]
-    with open(a.path, "w", encoding="utf-8") as fh:
-        fh.write(t.to_json())
+    _save(a.path, t)
     print("updated", a.path, "| rows:", len(t.entries), "| confirmed:", sum(e.confirmed for e in t.entries), "| verified through:", t.verified_through)
     return 0
 
