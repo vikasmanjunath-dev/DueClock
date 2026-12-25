@@ -367,6 +367,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             ctx = u.control.authenticate(f.get("key", "").strip())
         if ctx is None:
             attempts[ip] = recent + [now]
+            from .metrics import REGISTRY
+            REGISTRY.inc("dueclock_failed_signins_total")
             return html(login_page(error=True), 401)
         r = RedirectResponse("/app", status_code=303)
         r.set_cookie(COOKIE, u.sessions.issue(ctx.tenant_id + (":" + ctx_user["id"] if ctx_user else ""), int(now) + SESSION_HOURS * 3600, int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
