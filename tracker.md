@@ -119,7 +119,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-180 | M3 | Audit chain verifies after the whole suite's main flow | test | P1 | 2 | ✅ | — | flow test ends with `/v1/audit/verify` ok | G4 |
 | T-181 | M3 | Migrations open an older database fixture | test | P2 | 2 | ✅ | — | fixture DB from tag opens, verify passes | KR3.2 |
 | T-182 | M3 | Backup round trip includes every table | test | P1 | 3 | ✅ | — | test enumerates tables from the schema | KR3.2,R-003 |
-| T-183 | M3 | Erasure sweep covers tables added since T-027 | test | P1 | 3 | ⬜ | — | test fails if a new buyer column is not classified | D-007 |
+| T-183 | M3 | Erasure sweep covers tables added since T-027 | test | P1 | 3 | ✅ | — | test fails if a new buyer column is not classified | D-007 |
 | T-184 | M3 | Full export covers every buyer-facing table or names why not | test | P2 | 3 | ✅ | — | test over schema | D-007 |
 | T-185 | M3 | `scripts/scan_secrets.py --history` scans git history | feat | P2 | 3 | ✅ | — | planted secret in a temp repo is found | KR4.3 |
 | T-186 | M3 | CI job proves the secret scanner can fail | ci | P1 | 1 | ✅ | — | planted case in a temp dir exits 1 | KR4.3 |
@@ -127,7 +127,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-188 | M3 | Cache pip in the test workflow | ci | P2 | 1 | ✅ | — | run time recorded before and after | KR4.2 |
 | T-189 | M3 | Coverage report job with a floor of 85% | ci | P2 | 2 | ⬜ | — | workflow fails below floor | KR4.2 |
 | T-190 | M3 | Docker image runs `preflight` in CI build | fix | P2 | 2 | ✅ | — | `docker build` job green | R-003 |
-| T-191 | M3 | `/v1/ready` reports scheduler staleness in the body | feat | P2 | 3 | ⬜ | — | test stale and fresh | KR3.1 |
+| T-191 | M3 | `/v1/ready` reports scheduler staleness in the body | feat | P2 | 3 | ✅ | — | test stale and fresh | KR3.1 |
 | T-192 | M3 | Slow-request log above 1 s without query values | feat | P2 | 3 | ✅ | — | test with a slow route | G5 |
 | T-193 | M3 | Page timings at 5,000 invoices stay inside G5 | test | P2 | 3 | ⬜ | — | `perf_check.py 5000` recorded in LOG.md | G5,R-011 |
 | T-194 | M3 | Scheduler pass at 1,000 tenants re-measured | test | P2 | 3 | ⬜ | — | `load_test.py` ≤600 s recorded | KR3.1 |
@@ -211,7 +211,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 116/181 | 64% | 181 h open |
+| M3 | 118/181 | 65% | 175 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |

@@ -17,12 +17,15 @@ import threading
 from typing import Any, Dict, Optional
 
 from .envcfg import number
+from .metrics import SLO
 
 log = logging.getLogger("dueclock.scheduler")
 
 
 class ReminderScheduler:
     def __init__(self, control: Any, engine: Any, interval_s: int = 3600, first_delay_s: int = 60):
+        self.last_at: Optional[float] = None
+        self.born = time.monotonic()
         self.control, self.engine = control, engine
         self.interval_s, self.first_delay_s = max(60, int(interval_s)), max(0, int(first_delay_s))
         self._stop = threading.Event()
@@ -96,7 +99,7 @@ class ReminderScheduler:
             for k in ("sent", "failed", "errors"):
                 summary[k] += r[k]
         summary["seconds"] = round(time.monotonic() - t0, 2)
-        self.last = summary
+        self.last, self.last_at = summary, time.monotonic()
         from .metrics import REGISTRY as M
         M.inc("dueclock_reminder_runs_total", {"result": "error" if summary["errors"] else "ok"})
         M.inc("dueclock_reminders_total", {"outcome": "sent"}, summary["sent"])
@@ -185,6 +188,11 @@ class ReminderScheduler:
         self._thread = threading.Thread(target=self._loop, name="dueclock-reminders", daemon=True)
         self._thread.start()
 
+    def health(self) -> str:
+        """"ok", or "stale" when no pass has finished for three intervals (the same limit as the SchedulerStalled alert)."""
+        since = self.last_at if self.last_at is not None else self.born
+        return "stale" if time.monotonic() - since > SLO["scheduler_stale_factor"] * self.interval_s + self.first_delay_s else "ok"
+
     def stop(self) -> None:
         self._stop.set()
         if hasattr(self.control, "release_lease"):
@@ -227,6 +235,7 @@ def attach(app: Any, env: Any) -> Optional[ReminderScheduler]:
     if str(env.get("DUECLOCK_SCHEDULER", "")).lower() not in ("1", "true", "yes"):
         return None
     s = ReminderScheduler(app.state.control, app.state.engine, interval_s=number("DUECLOCK_SCHEDULER_MINUTES", env) * 60)
+    app.state.scheduler = s
     s.digest_fn = getattr(app.state, "digest", None)
     s.worklist_fn = getattr(app.state, "worklist", None)
     _ensure_visible_logging()

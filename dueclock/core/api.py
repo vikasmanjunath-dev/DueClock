@@ -378,7 +378,8 @@ def create_core_app(
             control.db.one("SELECT 1 AS x")
         except Exception:                                    # noqa: BLE001
             return JSONResponse({"status": "unavailable"}, status_code=503)
-        return {"status": "ready"}
+        sched = getattr(app.state, "scheduler", None)          # only when this process runs the reminders; still 200: restarting the web server would not help the buyer
+        return {"status": "ready", **({"scheduler": sched.health()} if sched else {})}
 
     @app.put("/v1/supplier")
     def put_supplier(body: SupplierIn, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:

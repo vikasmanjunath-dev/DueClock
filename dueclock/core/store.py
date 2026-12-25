@@ -1201,6 +1201,8 @@ class TenantStore:
         for off in self.db.query("SELECT id FROM terms_offers WHERE tenant_id = ? AND buyer_id = ? AND status <> 'accepted'", (self.tid, buyer_id)):     # proposals nobody accepted prove nothing: remove them
             self.db.execute("DELETE FROM terms_otps WHERE tenant_id = ? AND offer_id = ?", (self.tid, off["id"]))
             self.db.execute("DELETE FROM terms_offers WHERE tenant_id = ? AND id = ?", (self.tid, off["id"]))
+        n_notes += self.db.execute("UPDATE adjustments SET note = '' WHERE tenant_id = ? AND note <> '' AND invoice_id IN (SELECT id FROM invoices WHERE tenant_id = ? AND buyer_id = ?)",
+                                   (self.tid, self.tid, buyer_id))                                     # typed by hand, so it can name a person or a number (B-050)
         aliases = self.db.execute("DELETE FROM payer_aliases WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id))
         return {"name_mobile_email_consent_cleared": 1, "free_text_notes_removed": n_notes, "payer_aliases_removed": aliases}
 

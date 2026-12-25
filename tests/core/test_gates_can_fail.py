@@ -59,3 +59,15 @@ def test_a_slow_request_is_logged_by_route_pattern_never_by_address(tmp_path, mo
         e.c.get("/p/SECRET-BUYER-TOKEN?x=private")
     text = " ".join(r.getMessage() for r in caplog.records if r.name == "dueclock.slow")
     assert "slow request GET /p/{token}" in text and "SECRET" not in text and "private" not in text
+
+
+def test_ready_says_when_the_scheduler_has_stopped_passing(tmp_path):
+    from dueclock.core.scheduler import attach
+    e = Env(tmp_path)
+    assert e.c.get("/v1/ready").json() == {"status": "ready"}          # no scheduler in this process: nothing to report
+    s = attach(e.app, {"DUECLOCK_SCHEDULER": "1", "DUECLOCK_SCHEDULER_MINUTES": "1"})
+    assert e.c.get("/v1/ready").json() == {"status": "ready", "scheduler": "ok"}
+    s.born -= 3600
+    assert e.c.get("/v1/ready").json() == {"status": "ready", "scheduler": "stale"}
+    s.run_once()
+    assert e.c.get("/v1/ready").json()["scheduler"] == "ok"
