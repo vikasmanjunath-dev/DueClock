@@ -95,7 +95,7 @@ def test_unexpected_errors_give_a_generic_answer_with_a_reference_and_no_interna
     with caplog.at_level(logging.ERROR, logger="dueclock.api"):
         r = c.get("/v1/boom")
         page = c.get("/app/boom", headers={"accept": "text/html"})
-    assert r.status_code == 500 and r.json()["detail"] == "internal error" and len(r.json()["reference"]) == 10
+    assert r.status_code == 500 and r.json()["detail"] == "internal error" and len(r.json()["reference"]) == 16
     assert "secret-path" not in r.text and "hunter2" not in r.text and "Traceback" not in r.text and "RuntimeError" not in r.text
     assert page.status_code == 500 and "We could not complete your request" in page.text and "internal detail" not in page.text
     refs = [rec.getMessage() for rec in caplog.records if "unhandled error ref=" in rec.getMessage()]
