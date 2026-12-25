@@ -41,7 +41,7 @@ def test_huge_amounts_and_dates_in_bank_statements_do_not_crash(env):
     for amount in ("99999999999999999999", "1e30", "-5", "0", "1,00,00,00,00,00,00,00,00,000.50"):
         for d in ("18/01/27", "31/02/27", "99/99/99", "01/01/0001"):
             csv_text = f"Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt\n{d},UPI/412345678901/ZENITH/INV/1,412345678901,,\"{amount}\"\n"
-            r = env.c.post("/v1/credits/import", json={"format": "csv", "content": csv_text}, headers=env.h)
+            r = env.c.post("/v1/credits/import", json={"format": "csv", "text": csv_text}, headers=env.h)
             assert r.status_code < 500, (amount, d, r.status_code, r.text[:200])
 
 
@@ -55,3 +55,16 @@ def test_the_limit_refuses_only_absurd_amounts(env):
     iid = env.invoices()["INV/1"]["id"]
     assert env.c.post(f"/v1/invoices/{iid}/adjustments", json={"kind": "payment", "date": "2026-11-20", "amount": 1e20}, headers=env.h).status_code == 422
     assert env.c.post(f"/v1/invoices/{iid}/adjustments", json={"kind": "payment", "date": "2026-11-20", "amount": 500}, headers=env.h).status_code == 200
+
+
+def test_the_bank_import_test_really_imports(env):
+    """Guards the fuzz above against passing on 422s alone: a normal statement is accepted and read."""
+    csv_text = "Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt\n18/01/27,UPI/412345678901/ZENITH/INV/1,412345678901,,\"1,000.00\"\n"
+    r = env.c.post("/v1/credits/import", json={"format": "csv", "text": csv_text}, headers=env.h)
+    assert r.status_code == 200 and len(env.store.list_credits()) == 1, r.text[:200]
+
+
+def test_an_absurd_bank_amount_is_reported_as_a_row_error_not_stored(env):
+    csv_text = "Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt\n18/01/27,UPI/412345678901/ZENITH/INV/1,412345678901,,\"99999999999999999999\"\n"
+    r = env.c.post("/v1/credits/import", json={"format": "csv", "text": csv_text}, headers=env.h)
+    assert r.status_code == 200 and "too large" in str(r.json()) and len(env.store.list_credits()) == 0

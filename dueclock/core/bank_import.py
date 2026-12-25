@@ -4,11 +4,13 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
+from .limits import MAX_RUPEES
 from .matching import parse_narration
 from .store import to_paise
 from .tally_parse import parse_amount, parse_tally_date
@@ -77,6 +79,9 @@ def parse_rows(rows: List[Dict[str, Any]], source: str = "import") -> ImportResu
                 out.ignored_debits += 1
             else:
                 out.errors.append(f"row {i}: no credit amount")
+            continue
+        if not math.isfinite(credit) or credit > MAX_RUPEES:
+            out.errors.append(f"row {i}: amount too large to be a payment")                  # a typo or an attack: never reaches the database
             continue
         parsed = parse_narration(narration)
         utr = (_pick(row, REF_COLS) or parsed.utr or "").strip() or None
