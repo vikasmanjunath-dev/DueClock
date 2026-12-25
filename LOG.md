@@ -113,3 +113,4 @@ Format: date | what | test result | commit
 2026-12-25 | correction: T-131/132/148 are BLOCKED, not done: their tests pass only with uncommitted fixes from the UI session (tests/core/test_route_sweep_pending.py, left uncommitted) | committed
 2026-12-25 | T-163 webhook DNS rebinding (B-077) fixed, TLS name check confirmed live (wrong.host.badssl.com refused); T-109 module map with drift test | committed
 2026-12-25 | T-144/145/146 ETag with read key and rate limit, owner-form amounts (B-078 fixed), refused totals across processes | committed
+2026-12-25 | status: done T-103/109/123/126/127/141/144-147/149/163/165, B-076..B-078; blocked T-131/132/148 on the UI session's uncommitted fixes; next T-142/143/150; SQLite 1124 passed/26 skipped, PG subset 27x3 | committed

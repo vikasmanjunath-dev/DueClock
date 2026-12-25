@@ -144,7 +144,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-138 | M3 | Flaky-test detector: run the suite twice with random order (`-p randomly`) in a weekly workflow | ci | P3 | 3 | ⬜ | — | workflow YAML parses; one local random-order run green | R-009,KR4.2 |
 | T-139 | M3 | Mutation run on `adjustments.py` and `gstin.py` with `scripts/mutate_module.py` to ≥90% killed | test | P2 | 4 | ✅ | — | `python3 scripts/mutate_module.py dueclock/core/adjustments.py` prints ≥90% | KR1.2,R-001 |
 | T-140 | M3 | Mutation run on `rules.py` and `rates.py`, surviving mutants turned into tests | test | P2 | 4 | ✅ | — | both modules ≥90% killed (output in LOG.md) | KR1.2,R-001 |
-| T-141 | M3 | ETag routes on PostgreSQL: same tags, 304s | test | P1 | 1 | ⬜ | — | `test_etag.py` green in 3 PG passes | R-011 |
+| T-141 | M3 | ETag routes on PostgreSQL: same tags, 304s | test | P1 | 1 | ✅ | — | `test_etag.py` green in 3 PG passes | R-011 |
 | T-142 | M3 | Python and JS SDKs send If-None-Match and reuse the cached body | feat | P3 | 2 | ⬜ | — | SDK test: second read is a 304 | R-011 |
 | T-143 | M3 | Document ETag/304 in the API reference generator | docs | P3 | 1 | ⬜ | — | `make_docs.py` output names ETag; drift test green | KR4.2 |
 | T-144 | M3 | ETag under Idempotency-Key, rate limit and read-only key | test | P2 | 1 | ✅ | — | test per combination | KR4.3 |
@@ -181,7 +181,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 108/151 | 72% | 109 h open |
+| M3 | 109/151 | 72% | 108 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
