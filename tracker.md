@@ -201,7 +201,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-195 | M3 | Restore refuses a non-empty data folder in every path | test | P2 | 2 | ✅ | — | test | KR3.2 |
 | T-196 | M3 | CLI: unknown command arguments exit 2 with one line for every command | fix | P2 | 2 | ✅ | — | parametrised test | KR3.1 |
 | T-197 | M3 | cli.py branches: serve, preflight, migrate-control, db-check, pg-backup usage | test | P2 | 2 | ⬜ | — | coverage >=85% | R-009 |
-| T-198 | M3 | rate_feed.py error paths | test | P3 | 2 | ⬜ | — | coverage >=95% | R-009 |
+| T-198 | M3 | rate_feed.py error paths | test | P3 | 2 | ✅ | — | coverage >=95% | R-009 |
 | T-199 | M3 | reminders.py uncovered branches | test | P2 | 2 | ⬜ | — | coverage >=95% | R-009 |
 | T-200 | M3 | store.py uncovered statements on SQLite | test | P2 | 3 | ⬜ | — | coverage >=95% | R-009 |
 | T-201 | M3 | owner_ui.py uncovered statements | test | P3 | 2 | ⬜ | — | coverage >=95% | R-009 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 164/211 | 78% | 119 h open |
+| M3 | 165/211 | 78% | 117 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
