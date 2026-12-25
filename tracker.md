@@ -80,15 +80,15 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 | T-076 | M3 | Fuzz every `/v1` POST/PUT JSON string field from the OpenAPI schema with NUL, 10k-char and Unicode values | test | P1 | 3 | ✅ | — | `pytest tests/core/test_fuzz_openapi.py`: 0 responses ≥500 on SQLite and the 3 PG passes | KR4.3,R-002 |
-| T-077 | M3 | Fuzz public buyer-page POSTs (promise, dispute, terms, privacy) with NUL, huge numbers and bad dates on PG | test | P1 | 2 | ⬜ | — | `bash scripts/test_postgres.sh tests/core/test_fuzz_public.py` 3 passes, 0 failed | KR4.3 |
+| T-077 | M3 | Fuzz public buyer-page POSTs (promise, dispute, terms, privacy) with NUL, huge numbers and bad dates on PG | test | P1 | 2 | ✅ | — | `bash scripts/test_postgres.sh tests/core/test_fuzz_public.py` 3 passes, 0 failed | KR4.3 |
 | T-078 | M3 | Audit SQL for SQLite-vs-PG differences (LIKE case, ORDER BY collation, boolean/int, NULL ordering) with mixed-case/Unicode names | test | P1 | 4 | ⬜ | — | `tests/core/test_sql_portability.py` green on SQLite and 3 PG passes; findings in BUGS.md | KR4.2,R-002 |
 | T-079 | M3 | Fuzz every GET query parameter (negative/huge `limit`, bad enums, repeated params) on `/v1` and `/app` | test | P1 | 3 | ✅ | — | `pytest tests/core/test_fuzz_query.py`: 0 responses ≥500 | KR4.3 |
 | T-080 | M3 | Clock and forecast with extreme dates (year 1, 9999, leap days, 29 Feb due dates): no OverflowError | test | P1 | 2 | ✅ | — | `pytest tests/core/test_extreme_dates.py` green; property test 500 cases | KR1.2,R-001 |
 | T-081 | M3 | Sync field-length limits: invoice_number/buyer_name up to 10,000 chars refused or stored without index errors on PG | fix | P1 | 3 | ⬜ | — | `bash scripts/test_postgres.sh tests/core/test_sync_lengths.py` 3 passes | KR4.3,R-002 |
 | T-082 | M3 | Unicode normalisation of buyer names (NFC/NFKC, zero-width, Devanagari/Kannada joiners) for de-duplication | fix | P2 | 3 | ⬜ | — | `tests/core/test_buyer_names.py`: 12 name pairs that look equal map to one buyer | R-002 |
 | T-083 | M3 | Timestamp audit: stored UTC, shown IST; boundary cases at 23:30 UTC and 18:30 UTC on owner and buyer pages | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_time_display.py` green under 3 TZ env values | KR4.3 |
-| T-084 | M3 | Refuse JSON bodies nested deeper than 64 levels with 422, not RecursionError | fix | P1 | 2 | ⬜ | — | `pytest tests/core/test_json_depth.py`: depth 10,000 body → 422 on 5 routes | KR4.3 |
-| T-085 | M3 | Integer paise audit: every money column write goes through `to_paise`; grep test fails on a raw float insert | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_money_writes.py` green | KR1.2 |
+| T-084 | M3 | Refuse JSON bodies nested deeper than 64 levels with 422, not RecursionError | fix | P1 | 2 | ✅ | — | `pytest tests/core/test_json_depth.py`: depth 10,000 body → 422 on 5 routes | KR4.3 |
+| T-085 | M3 | Integer paise audit: every money column write goes through `to_paise`; grep test fails on a raw float insert | test | P2 | 2 | ✅ | — | `pytest tests/core/test_money_writes.py` green | KR1.2 |
 | T-086 | M3 | Cookie flag matrix: every `set_cookie` call is HttpOnly + SameSite and Secure on https (AST test) | test | P1 | 2 | ✅ | — | `pytest tests/core/test_cookie_flags.py` green; fails when a flag is dropped (mutant) | KR4.3,R-005 |
 | T-087 | M3 | CSRF sweep: every owner POST without or with a wrong token returns 403 and changes nothing | test | P0 | 3 | ✅ | — | `pytest tests/core/test_csrf_sweep.py`: all POST routes checked; DB row counts unchanged | KR4.3 |
 | T-088 | M3 | Open-redirect audit of login, flash and back redirects (`//evil`, `http:`, backslash forms) | test | P1 | 2 | ✅ | — | `pytest tests/core/test_open_redirect.py`: 0 off-site Locations from 30 payloads | KR4.3 |
@@ -98,10 +98,10 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-092 | M3 | Password policy and hash cost: length ≥10, common-password list, hash parameters asserted | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_password_policy.py` green | KR4.3 |
 | T-093 | M3 | Buyer link forging matrix: tampered, expired, revoked, other-tenant, truncated tokens all give the same 404 | test | P0 | 2 | ✅ | — | `pytest tests/core/test_link_matrix.py`: 12 variants, identical body and status | KR4.3,G2 |
 | T-094 | M3 | Tenant isolation sweep: with two tenants, every GET route given the other tenant's ids returns 404/403, never data | test | P0 | 4 | ✅ | — | `pytest tests/core/test_tenant_isolation_sweep.py` covers every `/v1` and `/app` route with an id parameter | KR4.3,R-001 |
-| T-095 | M3 | Secrets-in-logs sweep: run 10 flows, capture all log output, assert no API key, token, mobile or email | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_log_secrets.py` green | KR4.3 |
+| T-095 | M3 | Secrets-in-logs sweep: run 10 flows, capture all log output, assert no API key, token, mobile or email | test | P1 | 3 | ✅ | — | `pytest tests/core/test_log_secrets.py` green | KR4.3 |
 | T-096 | M3 | HTTP verb sweep: HEAD/OPTIONS/TRACE/PUT on every route gives 2xx/4xx, never 5xx | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_verb_sweep.py` green | KR4.3 |
-| T-097 | M3 | CORS audit: no wildcard with credentials; preflight answers asserted for `/v1` and none for `/app` | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_cors.py` green | KR4.3 |
-| T-098 | M3 | Content-type confusion: JSON routes given form/multipart/XML bodies return 4xx | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_content_types.py` green | KR4.3 |
+| T-097 | M3 | CORS audit: no wildcard with credentials; preflight answers asserted for `/v1` and none for `/app` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_cors.py` green | KR4.3 |
+| T-098 | M3 | Content-type confusion: JSON routes given form/multipart/XML bodies return 4xx | test | P2 | 2 | ✅ | — | `pytest tests/core/test_content_types.py` green | KR4.3 |
 | T-099 | M3 | `docs/Security.md`: threat model, trust boundaries and the test that backs each control | docs | P2 | 3 | ⬜ | — | every control row names an existing test file (checked by `tests/core/test_security_doc.py`) | R-005,KR4.3 |
 | T-100 | M3 | API-level chaos: database connection killed mid-request returns 503 and the next request succeeds (SQLite and PG) | test | P1 | 4 | ⬜ | — | `tests/core/test_chaos_db.py` green on SQLite and PG pass 1 | KR3.1,R-003 |
 | T-101 | M3 | Scheduler lease takeover: worker killed mid-pass, second worker takes over after lease expiry, no double send | test | P0 | 3 | ✅ | — | `pytest tests/core/test_lease_takeover.py` green; `reminder_events` unique per step | KR3.3,G2 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 69/122 | 57% | 145 h open |
+| M3 | 75/122 | 61% | 132 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
