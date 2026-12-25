@@ -142,8 +142,8 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-136 | M3 | Split `store.py` (≈2,000 lines) into modules by area behind the same `TenantStore` interface (first slice: privacy and disputes) | refactor | P3 | 8 | ⬜ | — | `pytest tests -q` green; `store.py` ≤1,700 lines | R-012 |
 | T-137 | M3 | Test-time budget: mark the 20 slowest tests, report durations in CI, keep SQLite suite ≤10 min | ci | P3 | 3 | ⬜ | — | `pytest --durations=20` output stored in CI summary; suite wall time ≤10 min on CI | R-009 |
 | T-138 | M3 | Flaky-test detector: run the suite twice with random order (`-p randomly`) in a weekly workflow | ci | P3 | 3 | ⬜ | — | workflow YAML parses; one local random-order run green | R-009,KR4.2 |
-| T-139 | M3 | Mutation run on `adjustments.py` and `gstin.py` with `scripts/mutate_module.py` to ≥90% killed | test | P2 | 4 | ⬜ | — | `python3 scripts/mutate_module.py dueclock/core/adjustments.py` prints ≥90% | KR1.2,R-001 |
-| T-140 | M3 | Mutation run on `rules.py` and `rates.py`, surviving mutants turned into tests | test | P2 | 4 | ⬜ | — | both modules ≥90% killed (output in LOG.md) | KR1.2,R-001 |
+| T-139 | M3 | Mutation run on `adjustments.py` and `gstin.py` with `scripts/mutate_module.py` to ≥90% killed | test | P2 | 4 | ✅ | — | `python3 scripts/mutate_module.py dueclock/core/adjustments.py` prints ≥90% | KR1.2,R-001 |
+| T-140 | M3 | Mutation run on `rules.py` and `rates.py`, surviving mutants turned into tests | test | P2 | 4 | ✅ | — | both modules ≥90% killed (output in LOG.md) | KR1.2,R-001 |
 
 ## Progress
 <!-- progress:start -->
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 85/122 | 70% | 108 h open |
+| M3 | 87/122 | 71% | 100 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
