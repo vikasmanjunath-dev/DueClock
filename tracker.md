@@ -125,7 +125,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-119 | M3 | Request-id header on every response and in every log line of that request | feat | P1 | 3 | ✅ | — | `pytest tests/core/test_request_id.py`: header present, inbound id echoed if valid, appears in log record | KR3.1,KR4.3 |
 | T-120 | M3 | Optional JSON log lines (`DUECLOCK_LOG_JSON=1`) with level, time, request id, route, status, ms | feat | P2 | 3 | ⬜ | — | `pytest tests/core/test_json_logs.py` parses 10 lines as JSON | KR3.1 |
 | T-121 | M3 | Rate-limit headers (`X-RateLimit-Limit/Remaining/Reset`) on `/v1` responses | feat | P3 | 2 | ✅ | — | `pytest tests/core/test_rate_headers.py` green | KR3.1 |
-| T-122 | M3 | Pagination for `/v1/invoices` and `/v1/credits` (`limit`, `cursor`) with stable order | feat | P1 | 5 | ⬜ | — | `pytest tests/core/test_pagination.py`: 5,000 rows read in pages of 200 with no gaps or repeats; docs regenerated | A-007,R-011 |
+| T-122 | M3 | Pagination for `/v1/invoices` and `/v1/credits` (`limit`, `cursor`) with stable order | feat | P1 | 5 | ✅ | — | `pytest tests/core/test_pagination.py`: 5,000 rows read in pages of 200 with no gaps or repeats; docs regenerated | A-007,R-011 |
 | T-123 | M3 | ETag/If-None-Match on `/v1/invoices` and `/v1/invoices/{id}` (304 when unchanged) | feat | P3 | 3 | ⬜ | — | `pytest tests/core/test_etag.py` green | R-011 |
 | T-124 | M3 | OpenAPI examples for the 10 most used routes (sync, adjustments, settlement, credits import) | docs | P3 | 3 | ⬜ | — | `docs/openapi.json` has examples on 10 operations (test counts) | KR2.3 |
 | T-125 | M3 | Webhook event catalogue generated into docs (event names, payload fields) with a drift test | docs | P3 | 3 | ⬜ | — | `pytest tests/core/test_event_catalogue.py` green | KR4.2 |
@@ -152,7 +152,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 93/122 | 76% | 87 h open |
+| M3 | 94/122 | 77% | 82 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
