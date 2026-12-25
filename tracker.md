@@ -177,7 +177,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-171 | M3 | Owner and API date fields survive year 0, 9999, 31 Feb, huge strings | test | P1 | 2 | ✅ | — | sweep: no 500 | KR4.3 |
 | T-172 | M3 | API query parameters fuzz (limit, cursor, days, as_of) on every GET | test | P1 | 2 | ✅ | — | no 500 | KR4.3 |
 | T-173 | M3 | Cursor tampering on /v1/invoices and /v1/credits | test | P2 | 1 | ✅ | — | 422 only | KR4.3 |
-| T-174 | M3 | Unicode: RTL marks, emoji, NUL in names and notes on every write route | test | P2 | 2 | ⬜ | — | no 500, pages escape | KR4.3 |
+| T-174 | M3 | Unicode: RTL marks, emoji, NUL in names and notes on every write route | test | P2 | 2 | ✅ | — | no 500, pages escape | KR4.3 |
 | T-175 | M3 | HTML escaping sweep: hostile buyer and invoice names on every owner and buyer page | test | P1 | 2 | ✅ | — | no raw tag in any response | R-005 |
 | T-176 | M3 | WhatsApp webhook: replayed, reordered and unsigned deliveries | test | P2 | 2 | ⬜ | — | no double state change | KR3.3 |
 | T-177 | M3 | Idempotency-Key replay across key rotation and tenants | test | P2 | 2 | ⬜ | — | no cross-tenant replay | KR4.3 |
@@ -241,7 +241,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 126/211 | 60% | 188 h open |
+| M3 | 127/211 | 60% | 186 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
