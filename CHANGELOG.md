@@ -2,6 +2,9 @@
 
 ## Unreleased: interface
 
+- An error about one field now marks and focuses that field. Shorter sentences on Insights, invoice, TReDS and scan pages.
+- Wording rules, component catalogue, and per-screen wireframe specs.
+- Fixed: the button on the data-contact form said "Save number"; it now says "Save contact".
 - Navigation has four main links plus More; one filled button per task area; invoice page split into one card per task.
 - Search and sort on Collections, search on long Payments lists; typed input survives a form error.
 - Fixed: Collections showed "Heads-up: due now" for long-overdue bills; reminder codes, rule flag codes and UTC times appeared on screen.

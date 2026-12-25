@@ -65,12 +65,12 @@ def explain(c: Dict[str, Any]) -> Dict[str, Any]:
     steps.append(_step("Due date", state))
     if covered and c["is_overdue"]:
         adj = c.get("adjustments_used") or 0
-        t = (f"Interest runs at {c['annual_interest_rate_pct']:.2f}% a year, three times the bank rate in force on the due date, with the unpaid interest added to the balance at the end of every month. "
+        t = (f"Interest runs at {c['annual_interest_rate_pct']:.2f}% a year: three times the bank rate in force on the due date. Unpaid interest is added to the balance at the end of every month. "
              f"On {_rs(c['outstanding'])} outstanding for {c['overdue_days']} days that is {_rs(c['interest'])}.")
         if adj:
             t += f" It follows the {adj} payment(s) or credit(s) recorded, day by day, instead of a single balance."
         steps.append(_step("Interest", t, "MSMED Act s.16; compound with monthly rests", ("R-06", "R-07") + (("R-08",) if adj else ())))
-        steps.append(_step("Income-tax effect", f"Because this is overdue beyond the statutory period, an expense for it may not be deductible for the year (financial year {c['financial_year']}) until it is paid. Your accountant decides; DueClock only flags it.", "Income-tax Act s.43B(h)", ("R-10",)))
+        steps.append(_step("Income-tax effect", f"This is overdue beyond the statutory period. An expense for it may not be deductible for financial year {c['financial_year']} until it is paid. Your accountant decides; DueClock only flags it.", "Income-tax Act s.43B(h)", ("R-10",)))
     elif covered and (c.get("settled_interest") or 0) > 0:
         steps.append(_step("Interest", f"It was paid late; interest of {_rs(c['settled_interest'])} had accrued up to the last payment.", "MSMED Act s.16", ("R-06", "R-08")))
     elif covered:

@@ -7,7 +7,7 @@ State: committed on `build/autonomous-loop`; not pushed.
 | --- | --- |
 | Automated tests | On the committed files alone: 933 passed, 25 skipped, 0 failed |
 | Contrast, both themes | pass (in the tests) |
-| Wireframe gates G1 to G9 | pass; G10 to G12 skipped by the checker |
+| Wireframe gates G1 to G12 | pass (2026-12-25) |
 | Links on rendered pages | 58 checked, 1 broken: `/privacy` |
 | Tell audit ship gate | **FAIL**: see [vibe-audit.md](vibe-audit.md) |
 | Browser | 375 px and desktop, light and dark, on a seeded local server: Collections, invoice, Settings, Insights, buyer page (English and Hindi) |
@@ -20,6 +20,12 @@ On a local server with sample data, in the built-in browser:
 - Layout shift 0; first contentful paint 250 to 400 ms; pages 7 to 22 KB. A local machine, not a phone on a slow network.
 - Offline page appears with the server stopped. Sign-out warning appears two minutes before the idle limit.
 - Viewer and accountant pages render no form they cannot send (also a test).
+
+## Checked 2026-12-25
+- MEASURED: page wording against the content rules (test); wireframe gates G1 to G12.
+- MEASURED: full test suite, 957 passed, 25 skipped, none failed; the affected tests were rerun after the last edits.
+- OBSERVED: an error about one field focuses that field and repeats the reason beside it.
+- OBSERVED (read in the stylesheet, not seen): forced-colours rules give buttons a border and underline the current page.
 
 ## Not verified
 - Screen readers (VoiceOver, TalkBack), real phones, Lighthouse, a throttled network, forced-colours mode.

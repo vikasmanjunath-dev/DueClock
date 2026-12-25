@@ -6,7 +6,7 @@ Source of truth: [screens.json](screens.json). Derived: [SITEMAP.md](SITEMAP.md)
 python3 scripts/wf_check.py docs/wireframes/screens.json
 ```
 
-Gates G1 to G9 pass (2026-12-23). G10 to G12 are skipped: no greyscale HTML wireframes or per-screen specs were drawn, because the built pages already exist.
+Gates G1 to G12 pass (2026-12-25). `specs/` and `html/` are generated from `screens.json` by `scripts/build_wireframes.py`; they are outlines, not drawings of the built pages.
 The states column lists what each screen type **requires**; it has not been verified screen by screen. No users have tested these flows.
 
 ## Files
