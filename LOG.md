@@ -117,3 +117,4 @@ Format: date | what | test result | commit
 2026-12-25 | second audit: webhook tries capped at 3 addresses, custom CA settings honoured, refused-amount alert no longer counts old history; T-142 SDKs reuse ETags; T-143 reference | committed
 2026-12-25 | T-151: CLI command tests; backup commands no longer fall through into the control database (B-080); strict typing covers pinned and http_extras | committed
 2026-12-25 | T-170..172/175 hostile-input sweeps: ?as_of=0001-01-01 or 9999-12-31 was a 500 (B-081); T-153 unlogged webhook queue failure; T-150/152 done. Incidents: my script emptied api.py (restored byte-exact from the session log) and my test file overwrote test_cli_commands.py from T-058 (restored, mine moved to test_cli_operator.py) | committed
+2026-12-25 | T-173/178/179/181/183/185 cursor, cross-tenant replay and limits, dead links, secrets in exports: no bug | committed
