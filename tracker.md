@@ -102,24 +102,24 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-098 | M7 | Property test: interest never decreases as days pass | test | P1 | 2 | ✅ | — | Hypothesis, 2000 cases, rate constant | KR1.2,R-001,M7 |
 | T-099 | M7 | Property test: a part payment never increases what is owed | test | P1 | 2 | ✅ | — | Hypothesis over amounts and dates | KR1.2,R-001,M7 |
 | T-100 | M7 | Property test: settlement waiver 100% leaves principal only | test | P2 | 2 | ⬜ | — | Hypothesis | KR1.2,M7 |
-| T-101 | M7 | Property test: ingest twice is a no-op for random records | test | P2 | 2 | ⬜ | — | Hypothesis: second run all unchanged | D-002,M7 |
-| T-102 | M7 | Property test: paise conversion round-trips up to the amount limit | test | P2 | 2 | ⬜ | — | Hypothesis to 1e11 rupees | KR1.2,M7 |
+| T-101 | M7 | Property test: ingest twice is a no-op for random records | test | P2 | 2 | ✅ | — | Hypothesis: second run all unchanged | D-002,M7 |
+| T-102 | M7 | Property test: paise conversion round-trips up to the amount limit | test | P2 | 2 | ✅ | — | Hypothesis to 1e11 rupees | KR1.2,M7 |
 | T-103 | M7 | CSV formula-injection sweep over every CSV download | test | P1 | 3 | ✅ | — | each cell starting =+-@ is escaped | KR4.3,M7 |
 | T-104 | M7 | Webhook SSRF cases: IPv6-mapped, decimal IP, userinfo, redirect | test | P1 | 3 | ✅ | — | each refused at create and at send | KR4.3,M7 |
 | T-105 | M7 | Signed link tampering: flip each character of a token | test | P1 | 2 | ✅ | — | all answer not-found, none 500 | KR4.3,M7 |
-| T-106 | M7 | Session cookie tampering and expiry | test | P1 | 2 | ⬜ | — | altered, truncated, expired cookie → sign-in page | KR4.3,M7 |
+| T-106 | M7 | Session cookie tampering and expiry | test | P1 | 2 | ✅ | — | altered, truncated, expired cookie → sign-in page | KR4.3,M7 |
 | T-107 | M7 | Idempotency-Key replayed concurrently | test | P2 | 3 | ⬜ | — | 20 threads, one effect | KR3.3,D-003,M7 |
 | T-108 | M7 | Reminder claim under 20 threads sends once | test | P1 | 3 | ⬜ | — | test with mock sender on SQLite and PG | KR3.3,D-003,M7 |
 | T-109 | M7 | Evidence upload magic-byte mismatches | test | P2 | 2 | ⬜ | — | each type with wrong bytes refused | KR4.3,M7 |
 | T-110 | M7 | Bank import hostile files (huge line, NUL, BOM, UTF-16) | test | P2 | 2 | ⬜ | — | no 500, clear message | KR4.3,M7 |
 | T-111 | M7 | PDF statement parser on broken PDFs | test | P2 | 2 | ⬜ | — | 10 corrupted inputs → 400 | KR4.3,M7 |
-| T-112 | M7 | Tally XML parser on truncated replies | test | P2 | 2 | ⬜ | — | every prefix of a fixture raises the typed error | KR2.1,R-002,M7 |
+| T-112 | M7 | Tally XML parser on truncated replies | test | P2 | 2 | ✅ | — | every prefix of a fixture raises the typed error | KR2.1,R-002,M7 |
 | T-113 | M7 | Connector queue survives a kill between send and ack | test | P2 | 3 | ⬜ | — | test replays without duplicate | D-002,KR2.1,M7 |
 | T-114 | M7 | Connector retries with backoff when the server is down | test | P2 | 2 | ⬜ | — | fake server: bounded attempts | KR2.1,M7 |
 | T-115 | M7 | Python SDK client against the in-process app | test | P2 | 3 | ⬜ | — | each public method has one passing call | KR2.1,D-012,M7 |
 | T-116 | M7 | JS SDK smoke test under node in CI | test | P3 | 3 | ⬜ | — | `node --test` calls 3 routes on a mock | D-012,M7 |
-| T-117 | M7 | `openapi.json` routes all appear in `docs/API_Reference.md` | test | P2 | 2 | ⬜ | — | drift test | KR4.2,M7 |
-| T-118 | M7 | Every env var read in code is in `docs/CLI_and_Config.md` | test | P2 | 2 | ⬜ | — | AST test | KR4.2,M7 |
+| T-117 | M7 | `openapi.json` routes all appear in `docs/API_Reference.md` | test | P2 | 2 | ✅ | — | drift test | KR4.2,M7 |
+| T-118 | M7 | Every env var read in code is in `docs/CLI_and_Config.md` | test | P2 | 2 | ✅ | — | AST test | KR4.2,M7 |
 | T-119 | M7 | Every audit action name is listed in the runbook | test | P2 | 2 | ⬜ | — | AST test | G4,M7 |
 | T-120 | M7 | Audit chain verifies after the whole suite's main flow | test | P1 | 2 | ⬜ | — | flow test ends with `/v1/audit/verify` ok | G4,M7 |
 | T-121 | M7 | Migrations open an older database fixture | test | P2 | 2 | ⬜ | — | fixture DB from tag opens, verify passes | KR3.2,M7 |
@@ -159,7 +159,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
-| M7 | 14/68 | 21% | 133 h open |
+| M7 | 20/68 | 29% | 121 h open |
 <!-- progress:end -->
 
 ## Blockers
