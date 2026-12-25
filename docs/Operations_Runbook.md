@@ -107,3 +107,16 @@ What each name in the audit log (`/v1/audit/export`) means. A test fails when th
 | Assistant and chat bot | `assistant.reply`, `bot.pair_code`, `bot.paired`, `bot.unpair` |
 | Settings and summaries | `settings.approval_firm_steps`, `settings.benchmark_share`, `settings.digest`, `settings.grievance`, `settings.industry_pack`, `settings.optimise_send_time`, `settings.reminders_paused`, `settings.weekly`, `digest.sent`, `digest.sent_person`, `weekly.sent` |
 | Operator | `flag.set`, `incident.contain`, `vault.rekey` |
+
+## Rotating the token secret and API keys
+- **One business's API key:** `python -m dueclock.core.cli rotate-key TENANT_ID --copy-key`. The old key stops at once: update the connector on that PC and any SDK script.
+- **Extra keys:** `list-keys`, then `revoke-key` for each that is not needed.
+- **Token secret (`DUECLOCK_TOKEN_SECRET`):** replace the value and restart every server together. Every owner is signed out and every buyer link already sent stops working, so create new links and tell owners first. Do this only after a suspected leak of the secret.
+- After either: run `audit-verify` and read the log for use of the old credential.
+
+## PostgreSQL restore on a new host
+1. Install the same release and set `DUECLOCK_MASTER_KEYS` to the keys in use when the backup was made.
+2. `python -m dueclock.core.cli pg-backup-verify FILE`: stop if it fails.
+3. For each database, create an empty one and run `pg-backup-restore FILE --db-url NEW_URL`. Then point `DUECLOCK_CONTROL_DB_URL` and `DUECLOCK_TENANT_DB_URL` at the new databases.
+4. Run `preflight`, `migrate-status`, `db-check`, then `audit-verify` for each business.
+5. Keep `DUECLOCK_TOKEN_SECRET` unchanged so buyer links keep working; then move the public address and run `synthetic-check`.

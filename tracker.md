@@ -109,10 +109,10 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-170 | M3 | Bank import hostile files (huge line, NUL, BOM, UTF-16) | test | P2 | 2 | ✅ | — | no 500, clear message | KR4.3 |
 | T-171 | M3 | PDF statement parser on broken PDFs | test | P2 | 2 | ✅ | — | 10 corrupted inputs → 400 | KR4.3 |
 | T-172 | M3 | Tally XML parser on truncated replies | test | P2 | 2 | ✅ | — | every prefix of a fixture raises the typed error | KR2.1,R-002 |
-| T-173 | M3 | Connector queue survives a kill between send and ack | test | P2 | 3 | ⬜ | — | test replays without duplicate | D-002,KR2.1 |
-| T-174 | M3 | Connector retries with backoff when the server is down | test | P2 | 2 | ⬜ | — | fake server: bounded attempts | KR2.1 |
+| T-173 | M3 | Connector queue survives a kill between send and ack | test | P2 | 3 | ✅ | — | test replays without duplicate | D-002,KR2.1 |
+| T-174 | M3 | Connector retries with backoff when the server is down | test | P2 | 2 | ✅ | — | fake server: bounded attempts | KR2.1 |
 | T-175 | M3 | Python SDK client against the in-process app | test | P2 | 3 | ✅ | — | each public method has one passing call | KR2.1,D-012 |
-| T-176 | M3 | JS SDK smoke test under node in CI | test | P3 | 3 | ⬜ | — | `node --test` calls 3 routes on a mock | D-012 |
+| T-176 | M3 | JS SDK smoke test under node in CI | test | P3 | 3 | ✅ | — | `node --test` calls 3 routes on a mock | D-012 |
 | T-177 | M3 | `openapi.json` routes all appear in `docs/API_Reference.md` | test | P2 | 2 | ✅ | — | drift test | KR4.2 |
 | T-178 | M3 | Every env var read in code is in `docs/CLI_and_Config.md` | test | P2 | 2 | ✅ | — | AST test | KR4.2 |
 | T-179 | M3 | Every audit action name is listed in the runbook | test | P2 | 2 | ✅ | — | AST test | G4 |
@@ -124,17 +124,17 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-185 | M3 | `scripts/scan_secrets.py --history` scans git history | feat | P2 | 3 | ✅ | — | planted secret in a temp repo is found | KR4.3 |
 | T-186 | M3 | CI job proves the secret scanner can fail | ci | P1 | 1 | ✅ | — | planted case in a temp dir exits 1 | KR4.3 |
 | T-187 | M3 | CI runs `scripts/check_os_files.py` self-test with a planted error | ci | P2 | 2 | ✅ | — | exit 1 observed | KR4.2 |
-| T-188 | M3 | Cache pip in the test workflow | ci | P2 | 1 | ⬜ | — | run time recorded before and after | KR4.2 |
+| T-188 | M3 | Cache pip in the test workflow | ci | P2 | 1 | ✅ | — | run time recorded before and after | KR4.2 |
 | T-189 | M3 | Coverage report job with a floor of 85% | ci | P2 | 2 | ⬜ | — | workflow fails below floor | KR4.2 |
-| T-190 | M3 | Docker image runs `preflight` in CI build | fix | P2 | 2 | ⬜ | — | `docker build` job green | R-003 |
+| T-190 | M3 | Docker image runs `preflight` in CI build | fix | P2 | 2 | ✅ | — | `docker build` job green | R-003 |
 | T-191 | M3 | `/v1/ready` reports scheduler staleness in the body | feat | P2 | 3 | ⬜ | — | test stale and fresh | KR3.1 |
 | T-192 | M3 | Slow-request log above 1 s without query values | feat | P2 | 3 | ✅ | — | test with a slow route | G5 |
 | T-193 | M3 | Page timings at 5,000 invoices stay inside G5 | test | P2 | 3 | ⬜ | — | `perf_check.py 5000` recorded in LOG.md | G5,R-011 |
 | T-194 | M3 | Scheduler pass at 1,000 tenants re-measured | test | P2 | 3 | ⬜ | — | `load_test.py` ≤600 s recorded | KR3.1 |
 | T-195 | M3 | Split `owner_ui.py` into route modules | refactor | P3 | 6 | ⬜ | — | a11y and authz sweeps green | R-012 |
-| T-196 | M3 | Runbook: rotate the token secret and API keys | docs | P2 | 2 | ⬜ | — | commands run in `test_docs_commands` | R-005 |
-| T-197 | M3 | Runbook: PostgreSQL restore on a new host | docs | P2 | 2 | ⬜ | — | commands exist and are tested | KR3.2 |
-| T-198 | M3 | Security.md: threat notes for the service worker and static assets | docs | P3 | 2 | ⬜ | — | mentions B-040 rule | R-005 |
+| T-196 | M3 | Runbook: rotate the token secret and API keys | docs | P2 | 2 | ✅ | — | commands run in `test_docs_commands` | R-005 |
+| T-197 | M3 | Runbook: PostgreSQL restore on a new host | docs | P2 | 2 | ✅ | — | commands exist and are tested | KR3.2 |
+| T-198 | M3 | Security.md: threat notes for the service worker and static assets | docs | P3 | 2 | ✅ | — | mentions B-040 rule | R-005 |
 | T-199 | M3 | `store.py` silent `except: pass` paths log once (line 279) and scheduler (194) | fix | P3 | 1 | ✅ | — | test captures the log line | R-003 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
@@ -211,7 +211,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 108/181 | 60% | 198 h open |
+| M3 | 116/181 | 64% | 181 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
