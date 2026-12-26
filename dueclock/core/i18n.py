@@ -114,6 +114,7 @@ _S: Dict[str, Tuple[str, str, str]] = {
     "privacy": ("Privacy notice", "गोपनीयता सूचना", "ಗೌಪ್ಯತಾ ಸೂಚನೆ"),
     "n_promise": ("Thank you. We have noted the date you gave and will follow up only on that date.", "धन्यवाद। हमने आपकी दी हुई तारीख दर्ज कर ली है और केवल उसी तारीख को संपर्क करेंगे।", "ಧನ್ಯವಾದಗಳು. ನೀವು ನೀಡಿದ ದಿನಾಂಕವನ್ನು ದಾಖಲಿಸಿದ್ದೇವೆ; ಆ ದಿನಾಂಕದಂದು ಮಾತ್ರ ಅನುಸರಣೆ ಮಾಡುತ್ತೇವೆ."),
     "n_dispute": ("Your dispute has been recorded. The supplier will contact you.", "आपका विवाद दर्ज कर लिया गया है। आपूर्तिकर्ता आपसे संपर्क करेगा।", "ನಿಮ್ಮ ವಿವಾದ ದಾಖಲಾಗಿದೆ. ಪೂರೈಕೆದಾರರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ."),
+    "back_inv": ("Back to the invoice", "इनवॉइस पर वापस जाएँ", "ಇನ್‌ವಾಯ್ಸ್‌ಗೆ ಹಿಂತಿರುಗಿ"),
     "bad_date_t": ("That date is not valid", "यह तारीख मान्य नहीं है", "ಈ ದಿನಾಂಕ ಮಾನ್ಯವಲ್ಲ"),
     "bad_date_1": ("Please go back and choose a date.", "कृपया वापस जाकर तारीख चुनें।", "ದಯವಿಟ್ಟು ಹಿಂದೆ ಹೋಗಿ ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ."),
     "bad_date_2": ("Please choose a date within the next {n} days.", "कृपया अगले {n} दिनों के भीतर की कोई तारीख चुनें।", "ದಯವಿಟ್ಟು ಮುಂದಿನ {n} ದಿನಗಳೊಳಗಿನ ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ."),

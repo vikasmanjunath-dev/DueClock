@@ -244,7 +244,7 @@ Open:
 - [x] E09 Expected-payment sentence reads naturally with little history
 
 ### Screens still to walk
-- [ ] E10 Buyer page in three languages, dispute, promise, goods-received, stop
+- [x] E10 Buyer page in three languages, dispute, promise, goods-received, stop
 - [x] E11 Payments with real credits: suggestions, confirm, undo, empty and error states
 - [ ] E12 Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate, evidence
 - [x] E13 Phone width for every screen above

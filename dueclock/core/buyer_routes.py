@@ -119,14 +119,14 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         if row["status"] == "PAID":
             return RedirectResponse(f"/p/{token}?lang={lang}", status_code=303)
         if _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         form = await _form(request)
         try:
             d = date.fromisoformat(form.get("date", ""))
         except ValueError:
-            return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_recv"), lang), 400)
+            return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_recv"), lang, token), 400)
         if not (date.fromisoformat(row["invoice_date"]) <= d <= today_fn()):
-            return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_recv"), lang), 400)
+            return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_recv"), lang, token), 400)
         store.set_acceptance(row["id"], d.isoformat())
         store.add_event(row["id"], link["id"], "received", {"date": d.isoformat()}, at=now_fn().isoformat(timespec="seconds"))
         return RedirectResponse(f"/p/{token}?done=received&lang={lang}", status_code=303)
@@ -187,7 +187,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         if kind not in REQUEST_KINDS:
             return RedirectResponse(f"/p/{token}/privacy?lang={lang}", status_code=303)
         if len(store.list_privacy_requests("open")) >= 500 or _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         rid = store.add_privacy_request(row["buyer_id"], kind, form.get("note", ""))
         store.add_event(row["id"], link["id"], "recon", {"note": f"privacy request: {kind}"}, at=now_fn().isoformat(timespec="seconds"))
         if kind == "withdraw":
@@ -237,7 +237,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         store, link, row = found
         lang = _lang(request, row)
         if _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         form = await _form(request)
         rid = form.get("rid", "")
         req, phone = store.get_privacy_request(rid), _otp_phone(row)
@@ -285,7 +285,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         store, link, row = found
         lang = _lang(request, row)
         if _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         offer, phone = store.open_terms_offer(row["buyer_id"]), _otp_phone(row)
         sup = (store.get_supplier() or {}).get("business_name") or "your supplier"
         if offer is None or phone is None:
@@ -316,7 +316,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         store, link, row = found
         lang = _lang(request, row)
         if _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         offer = store.open_terms_offer(row["buyer_id"])
         form = await _form(request)
         sup = (store.get_supplier() or {}).get("business_name") or "your supplier"
@@ -364,7 +364,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         store, link, row = found
         lang = _lang(request, row)
         if _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         form = await _form(request)
         store.add_event(row["id"], link["id"], "recon", {"note": form.get("note", "")[:300]}, at=now_fn().isoformat(timespec="seconds"))
         return RedirectResponse(f"/p/{token}/statement?done=recon&lang={lang}", status_code=303)
@@ -379,15 +379,15 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         if row["status"] in ("PAID", "DISPUTED") or row["outstanding_paise"] <= 0:
             return RedirectResponse(f"/p/{token}?lang={lang}", status_code=303)
         if _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         form = await _form(request)
         today = today_fn()
         try:
             d = date.fromisoformat(form.get("date", ""))
         except ValueError:
-            return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_date_1"), lang), 400)
+            return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_date_1"), lang, token), 400)
         if not (today < d <= today + timedelta(days=PROMISE_MAX_DAYS)):
-            return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_date_2", n=PROMISE_MAX_DAYS), lang), 400)
+            return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_date_2", n=PROMISE_MAX_DAYS), lang, token), 400)
         store.set_promise(row["id"], d.isoformat())
         store.add_event(row["id"], link["id"], "promise", {"date": d.isoformat()}, at=now_fn().isoformat(timespec="seconds"))
         return RedirectResponse(f"/p/{token}?done=promise&lang={lang}", status_code=303)
@@ -402,7 +402,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         if row["status"] in ("PAID", "DISPUTED") or row["outstanding_paise"] <= 0:
             return RedirectResponse(f"/p/{token}?lang={lang}", status_code=303)
         if _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         form = await _form(request)
         reason = form.get("reason", "")
         if reason not in DISPUTE_REASONS:
@@ -426,7 +426,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         if row["status"] != "DISPUTED":
             return RedirectResponse(f"/p/{token}?lang={lang}", status_code=303)
         if _limited(store, link["id"]):
-            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang), 429)
+            return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         cl = request.headers.get("content-length") or ""
         if not cl.isdigit() or int(cl) > BUYER_FILE_MAX + 65536:          # a chunked upload with no declared size would be spooled to disk unbounded: refuse it
             return bad()
