@@ -100,7 +100,7 @@ def handle(store: Any, text: str, ctx: BotCtx, actor: str = "owner (WhatsApp)") 
         if not 1 <= i <= len(ap):
             return "No approval with that number. Send APPROVALS to list them."
         return _pending_set(store, ctx.now, m.group(1), {"id": ap[i - 1]["id"]}, f"{m.group(1).capitalize()}: {ap[i - 1]['summary']}")
-    m = re.match(r"(?:paid|payment)\s+(\S+)\s+(?:rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)\s*$", low)
+    m = re.match(r"(?:paid|payment)\s+(\S+)\s+(?:(?:rs\.?|inr|₹)\s*)?([\d,]+(?:\.\d{1,2})?)\s*(?:/-)?\s*$", low)
     if m:
         amount = float(m.group(2).replace(",", ""))
         items = [i for i in ctx.question_items(store, ctx.today) if i["number"].lower() == m.group(1)]
