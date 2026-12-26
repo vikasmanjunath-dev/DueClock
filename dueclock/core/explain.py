@@ -3,6 +3,7 @@ produced: no model, nothing invented. Every sentence names the rule it rests on 
 or accountant yet (tracker F-038); it describes what the engine did, it does not advise.
 """
 from __future__ import annotations
+from .money import rupees_sign
 
 from typing import Any, Dict, List
 
@@ -32,7 +33,7 @@ COVERAGE_TEXT = {
 
 
 def _rs(x: float) -> str:
-    return f"Rs {x:,.2f}"
+    return rupees_sign(x)
 
 
 def _step(title: str, text: str, rule: str = "", ids: tuple = ()) -> Dict[str, Any]:

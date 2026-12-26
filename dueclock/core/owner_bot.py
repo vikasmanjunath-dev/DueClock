@@ -6,6 +6,7 @@ explicit YES within 10 minutes. Reminders can be paused or resumed at once (reve
 Voice notes, Hindi and Kannada are not handled yet.
 """
 from __future__ import annotations
+from .money import rs
 
 import hashlib
 import json
@@ -42,7 +43,7 @@ def new_pair_code() -> str:
 
 
 def _rs(x: float) -> str:
-    return f"Rs {x:,.0f}"
+    return rs(x, 0)
 
 
 def _rows(rows: List[Dict[str, Any]], n: int = 5) -> str:

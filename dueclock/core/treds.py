@@ -6,6 +6,7 @@ not yet due, evidence of supply, a sensible tenor and size) and produces a neutr
 platform or will accept the invoice: that is shown as a question for the owner, never assumed. Financing is a decision for the owner and the platform.
 """
 from __future__ import annotations
+from .money import rupees_sign
 
 import csv
 
@@ -32,7 +33,7 @@ def assess(item: Dict[str, Any], supplier: Dict[str, Any], today: date, **opt: A
     if item["status"] == "DISPUTED":
         why.append("The buyer has disputed it.")
     if item["outstanding"] < o["min_amount"]:
-        why.append(f"Below the minimum size of Rs {o['min_amount']:,.0f}.")
+        why.append(f"Below the minimum size of {rupees_sign(o['min_amount'], 0)}.")
     due = date.fromisoformat(item["due_date"])
     if (due - today).days < o["min_days_to_due"]:
         why.append("Already due or due within " + str(o["min_days_to_due"]) + " days: platforms generally want time before the due date.")

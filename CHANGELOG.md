@@ -2,6 +2,9 @@
 
 ## Unreleased: audit fixes
 
+- New Buyers screen: what each buyer owes, whether they agreed to reminders, and recording or withdrawing that agreement.
+- One money format everywhere (₹ with Indian grouping). The next-reminder column says why nothing is going out. Today lists one consent task per buyer.
+- Wide tables stack on phones on every screen. New people and advisers start as viewers. The buyer's tax note no longer speaks of a passed 31 March as if it were ahead.
 - Fixed: `rotate-key` with a wrong tenant id issued a key and left the old one working. Wrong ids now stop every command that takes one.
 - Fixed: permanent mail rejections were retried instead of falling back to another channel.
 - Fixed: a paused WhatsApp template wrote reminders off; they are now retried daily.

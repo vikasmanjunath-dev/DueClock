@@ -6,6 +6,7 @@ exact text hash (DUECLOCK_NOTICE_APPROVALS); until then every output is headed D
 Nothing here sends anything: it produces text for the owner to read, edit and send.
 """
 from __future__ import annotations
+from .money import rs
 
 import hashlib
 import json
@@ -48,7 +49,7 @@ def _fmt_date(d: date) -> str:
 
 
 def _rs(x: float) -> str:
-    return f"Rs {x:,.2f}"
+    return rs(x)
 
 
 def template_hash(kind: str, tone: str) -> str:

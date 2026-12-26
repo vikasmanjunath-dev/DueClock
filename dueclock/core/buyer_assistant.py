@@ -6,6 +6,7 @@ Who may use it: only the number the reminder was sent to, replying to that remin
 when that language is offered (in production only after native-speaker review, see language_review); Hindi and Kannada wording here is an unreviewed draft. Voice notes and images are not handled.
 """
 from __future__ import annotations
+from .money import rs
 
 import re
 from datetime import date, timedelta
@@ -176,7 +177,7 @@ def _fd(d: date, lang: str) -> str:
 
 
 def _rs(x: float) -> str:
-    return f"Rs {x:,.2f}"
+    return rs(x)
 
 
 def handle(store: Any, row: Dict[str, Any], text: str, *, today: date, now_iso: str, link_url: str, seller: str, outstanding: float, due_date: date, overdue_days: int, lang: str = "en") -> str:

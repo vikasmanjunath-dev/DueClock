@@ -4,6 +4,7 @@ A finding is a prompt to look, never a verdict: Tally data is the owner's own bo
 correction, a re-issued bill, a genuine repeat order). Findings are deduplicated by a reference so the same issue is not re-reported on every sync.
 """
 from __future__ import annotations
+from .money import rs
 
 import hashlib
 from collections import defaultdict
@@ -36,7 +37,7 @@ def ref(kind: str, key: str) -> str:
 
 
 def _inr(paise: int) -> str:
-    return f"Rs {paise / 100:,.2f}"
+    return rs(paise / 100)
 
 
 def classify_change(old: Dict[str, Any], new: Dict[str, Any], amount_known: bool = True) -> List[Tuple[str, str, str]]:

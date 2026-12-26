@@ -91,7 +91,7 @@ def test_logout_tampered_and_expired_sessions(env):
 def test_dashboard_numbers_flags_and_filters(env):
     body = env.c.get("/app").text
     assert "₹2,25,000.00" in body and "Zenith Tooling" in body and "No consent" in body
-    assert "<script>" not in body.lower() and body.lower().count("<script") <= 1 and "Heads-up: due now" in body                  # INV/1 is 5 days from due: step S1 is due now
+    assert "<script>" not in body.lower() and body.lower().count("<script") <= 1 and "Waiting for consent" in body and "due now" not in body      # no buyer has agreed yet, so no step is due
     env.now = datetime(2027, 1, 20, 5, 0, tzinfo=UTC)
     env.c.cookies.clear()
     env.login()

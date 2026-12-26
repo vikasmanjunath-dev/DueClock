@@ -13,23 +13,25 @@ from html import escape as e
 from typing import Any, Dict, Sequence, Tuple
 
 from .buyer_page import fmt_date, inr
+from .money import rupees_sign
+from .worklist import per_buyer
 from .packs import GENERAL_NOTES
 from .store import ist_date, ist_stamp
 from .theme import BASE_CSS, ROOT_CSS
 from .envcfg import number
 from .site_info import operator_footer
-from .polish import confirm_destructive, label_cells, name_tables, only_allowed, readable_dates, section_links
+from .polish import confirm_destructive, label_cells, name_tables, only_allowed, readable_dates, section_links, stack_tables
 
 CSS = ROOT_CSS + BASE_CSS + (
     "@media print{header,form,.noprint,button{display:none!important}body{background:#fff;color:#000}.c{border:0;border-bottom:1px solid var(--line)}a{color:#000;text-decoration:none}}"
     ".w100{width:100%}.inl{display:inline}.mt6{margin-top:6px}.nowrap{white-space:nowrap}"
-    "body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:anywhere}"      # long invoice numbers and names must not push the page sideways
+    "body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:break-word}a,h1,h2,h3,dd,code,li{overflow-wrap:anywhere}th,td.n{overflow-wrap:normal}"      # long numbers and names wrap; headings and figures do not break
     "header{background:var(--brand);color:var(--on-brand);padding:var(--s2) var(--s4);display:flex;gap:var(--s1) var(--s4);align-items:center;flex-wrap:wrap}"
     "header b{font-size:var(--t3);margin-right:var(--s2)}header a{color:var(--brand-link);text-decoration:none;display:inline-flex;align-items:center;min-height:var(--tap);white-space:nowrap;border-bottom:2px solid transparent}"
     "@media (hover:hover){header a:hover{color:var(--on-brand)}}header a[aria-current]{color:var(--on-brand);border-bottom-color:var(--on-brand)}header :focus-visible{outline-color:var(--on-brand)}"
     "header form{margin-left:auto}header button.alt{background:transparent;color:var(--on-brand);border-color:var(--brand-link);font-size:var(--t2);font-weight:400}header nav{display:flex;flex-wrap:wrap;align-items:center;flex-basis:100%;gap:var(--s4)}"
     "main a{padding-block:4px}summary{cursor:pointer;padding:var(--s2) 0}.lead{margin:0 0 var(--s3)}.lead b{font-size:var(--t5);font-variant-numeric:tabular-nums;margin-right:var(--s2)}.lead span{color:var(--muted)}.lead.late span{color:var(--danger-text);font-weight:600}"
-    "@media (max-width:640px){header nav{font-size:var(--t2);gap:var(--s3)}.who{display:none}}"
+    "@media (max-width:640px){header nav{font-size:var(--t2);gap:var(--s3)}.who{display:none}}@media (max-width:420px){header nav{gap:var(--s2);justify-content:space-between}}"
     "main{max-width:1000px;margin:0 auto;padding:var(--s4) var(--s3)}h1{font-size:var(--t4);margin:var(--s2) 0 var(--s3);letter-spacing:-.01em}h2{font-size:var(--t3);margin:0 0 var(--s2)}"
     ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0;overflow-x:auto}"
     ".tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s2)}.t{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3)}"
@@ -40,7 +42,7 @@ CSS = ROOT_CSS + BASE_CSS + (
     ".btn,button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap);background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--r1);padding:var(--s2) var(--s4);font:inherit;font-weight:600;text-decoration:none}"
     "button.alt,.btn.alt{background:var(--surface);color:var(--accent);border:1px solid var(--accent)}button.red{background:var(--danger)}"
     "input+button,select+button{margin-top:var(--s2)}.row>button{margin-top:0}"
-    "textarea{width:100%}label{font-weight:600;display:block;margin:var(--s2) 0 2px}"
+    "textarea{width:100%}label{font-weight:600;display:block;margin:var(--s2) 0 2px}td label{font-weight:400}select,input,textarea{max-width:100%}.row>div{min-width:0}"
     ".flash{background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:var(--r2);padding:var(--s2) var(--s3);margin:var(--s3) 0}.err{background:var(--danger-bg);border-color:var(--danger-line)}"
     ".fe{color:var(--danger-text);font-size:var(--t2);font-weight:600}.pv{margin:var(--s1) 0}.pv.warn{color:var(--warn-text)}.pv.bad{color:var(--danger-text)}.pv.ok{color:var(--ok-text)}.banner{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0}"
     ".muted{color:var(--muted);font-size:var(--t2)}.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:end}.filters a{display:inline-block;padding:var(--s2) 0;margin-right:var(--s3)}.filters a.on{font-weight:700;text-decoration:none;color:var(--text)}"
@@ -72,8 +74,8 @@ FLASH = {
 FLASH_ERR = {"grievance_bad": "Enter a valid email address (and an email if you give a name).", "doc_gone": "That reading was already decided, or has nothing to apply.", "bot_invalid": "Enter the WhatsApp number with country code, for example +91 98450 12345.", "pack_unknown": "Choose one of the listed presets.", "digest_no_email": "Add your business email under Business profile first: the digest goes there.", "adviser_unknown": "No adviser with that email. They need an adviser account from the DueClock operator first, and the role must be manager, accountant or viewer.", "privacy_reason": "Say why when you decline a request (for example, a record the law requires you to keep).", "user_password": "That password is too weak or too short (10+ characters, letters and a digit or symbol).", "user_invalid": "Check the email, name and role.", "user_last_owner": "There must always be one active owner.", "self_approval": "You cannot approve a request you made yourself: ask someone else.", "nopack": "No overdue invoices for this buyer, so there is nothing to put in a filing pack yet.", "badfile": "That file was not accepted: use a pdf, image, txt, csv, json, eml, xlsx or docx up to 5 MB, and pick a kind.", "toomany": "This invoice already has the maximum number of files.", "conflict": "That action could not be done: it conflicts with the current state.", "invalid": "Not saved: a value is not valid. Check that amounts are numbers, dates are filled in and day counts are in range, then submit again.", "consent": "Please tick the consent confirmation.", "invalid_days": "Not saved: the number of days must be from 1 to 45.", "invalid_date": "Not saved: enter a date that is not in the future.", "invalid_amount": "Not saved: enter an amount above zero, for example 25000 or 25000.50.", "invalid_email": "Not saved: enter a valid email address (needed if you choose Email).", "fields": "Please fix the highlighted fields."}
 STEP_NAMES = {"S1": "Heads-up", "S2": "Due-day reminder", "S3": "3 days late", "S4": "10 days late", "S5": "30 days late", "P1": "Promise-date follow-up", "S6": "Promise thanks", "S7": "Payment received"}
 
-NAV = (("/app", "Collections", "dash"), ("/app/worklist", "Today", "wl"), ("/app/insights", "Insights", "ins"), ("/app/ask", "Ask", "ask"), ("/app/treds", "TReDS", "treds"), ("/app/report", "Report", "rep"), ("/app/approvals", "Approvals", "apr"), ("/app/privacy", "Privacy", "prv"), ("/app/users", "Team", "usr"), ("/app/payments", "Payments", "pay"), ("/app/settings", "Settings", "set"))
-PRIMARY_NAV = ("dash", "wl", "pay", "ins")
+NAV = (("/app", "Collections", "dash"), ("/app/buyers", "Buyers", "buyers"), ("/app/worklist", "Today", "wl"), ("/app/insights", "Insights", "ins"), ("/app/ask", "Ask", "ask"), ("/app/treds", "TReDS", "treds"), ("/app/report", "Report", "rep"), ("/app/approvals", "Approvals", "apr"), ("/app/privacy", "Privacy", "prv"), ("/app/users", "Team", "usr"), ("/app/payments", "Payments", "pay"), ("/app/settings", "Settings", "set"))
+PRIMARY_NAV = ("dash", "buyers", "wl", "pay", "ins")
 
 
 import contextvars
@@ -153,7 +155,7 @@ def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: s
             body = _mark_field(body, ERR_FIELD[err], FLASH_ERR[err])
     idle = f'<meta name="dc-idle" content="{number("DUECLOCK_SESSION_IDLE_MINUTES")}">' if csrf else ""
     page = (f'<!doctype html><html lang="en"{' class="big"' if TEXT_LARGE.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b3a6f" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b2647" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/app/icon-192.png"><script src="/app/pwa.js" defer></script>'
-            f'<meta name="robots" content="noindex">{idle}<title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{name_tables(_plain_tables(msgs + body))}</main></body></html>')
+            f'<meta name="robots" content="noindex">{idle}<title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{name_tables(stack_tables(_plain_tables(msgs + body)))}</main></body></html>')
     return confirm_destructive(readable_dates(only_allowed(page, ROLE.get() if csrf else None)))
 
 
@@ -214,8 +216,8 @@ def dashboard_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", e
         notes += f'<div class="flash">Getting started: {ob["required_done"]} of {ob["required_total"]} essential steps done. <a href="/app/start">Continue setup</a>.</div>'
     wl = d.get("worklist") or {"items": [], "count": 0}
     if wl["items"]:
-        notes += ('<div class="c"><h2>Today</h2><ol>' + "".join(f'<li><a href="/app/invoices/{e(x["invoice_id"])}">{e(x["invoice"])}</a>: {e(x["action"])}</li>' for x in wl["items"])
-                  + f'</ol><p class="muted"><a href="/app/worklist">All {wl["count"]} items</a></p></div>')
+        notes += ('<div class="c"><h2>Today</h2><ol>' + "".join(f'<li>{_task_link(x)}: {e(x["action"])}</li>' for x in per_buyer(wl["items"])[:3])
+                  + f'</ol><p class="muted"><a href="/app/worklist">All {wl["count"]} invoices needing attention</a></p></div>')
     f = d["filter"]
     cnt = d["counts"]
     filters = " ".join(f'<a href="/app?filter={k}"{" class=on" if k == f else ""}>{label} ({cnt[k]})</a>' for k, label in
@@ -277,6 +279,15 @@ def _terms_block(d: Dict[str, Any], iid: str, csrf: str) -> str:
     return f'<h2>Buyer accepts terms online</h2><p class="muted">The buyer reads fixed wording, types their name and ticks to accept. It is recorded with time and fingerprints, and becomes the written agreement from that day.</p>{since}<ul>{rows}</ul>{form}{wd}'
 
 
+def _basis(pr: Dict[str, Any]) -> str:
+    """What an expected payment date rests on, in a sentence that reads well when there is little history."""
+    mine, total = pr["based_on_buyer_invoices"], pr["based_on_all_invoices"]
+    of = lambda n: f"{n} paid invoice{'s' if n != 1 else ''}"
+    if not mine:
+        return f"This buyer has no payment history yet; the estimate rests on {of(total)} from all buyers."
+    return f"Based on {of(mine)} of this buyer and {of(total)} from all buyers."
+
+
 def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
     v, c = d["view"], d["view"]["clock"]
     iid = e(v["id"])
@@ -305,7 +316,7 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
     expect = ""
     if pr and pr["method"] != "default":
         expect = (f'<p><b>Expected payment:</b> around {e(fmt_date(date.fromisoformat(pr["expected_pay_date"])))} (between {e(fmt_date(date.fromisoformat(pr["range"][0])))} and {e(fmt_date(date.fromisoformat(pr["range"][1])))}); chance of payment within 14 days {round(pr["p_pay_within_14_days"] * 100)}%. '
-                  f'<span class="muted">From {pr["based_on_buyer_invoices"]} earlier invoices of this buyer and {pr["based_on_all_invoices"]} in all: an estimate for planning, not a promise.</span></p>')
+                  f'<span class="muted">{e(_basis(pr))} This is an estimate for planning, not a promise.</span></p>')
     elif pr:
         expect = '<p class="muted">No payment history yet, so no expected payment date.</p>'
     pm = d.get("promises")
@@ -508,7 +519,7 @@ def settings_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
             f'<p class="muted">WhatsApp sender: {"configured" if d["sender"] else "not configured (reminders cannot be sent)"}. Languages: {e(", ".join(d["languages"]))}. '
             f'Sent: {rem["accepted"]}{(", opened: " + str(round(rem["open_rate"] * 100)) + "%") if rem["open_rate"] is not None else ""}.</p>'
             f'<h2>Would send now</h2>{prev}</div>'
-            f'<div class="c"><h2>Tally syncs</h2><table><thead><tr><th>When (UTC)</th><th>Status</th><th class="n">Records</th><th class="n">Errors</th><th>Connector</th><th>Tally</th></tr></thead><tbody>'
+            f'<div class="c"><h2>Tally syncs</h2><table><thead><tr><th>When</th><th>Status</th><th class="n">Records</th><th class="n">Errors</th><th>Connector</th><th>Tally</th></tr></thead><tbody>'
             f'{sy or "<tr><td colspan=6 class=muted>No syncs yet.</td></tr>"}</tbody></table></div>'
             f'<div class="c"><h2>Your data</h2><p class="muted">One zip of spreadsheets with everything you have here: invoices, buyers with their contacts, adjustments, bank credits, buyer events and the audit log.</p>'
             f'<p><a href="/app/export.zip">Download all my data (zip)</a></p></div>')
@@ -602,12 +613,19 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     return layout("Insights", section_links(body, "</p>"), active="ins", csrf=csrf, seller=seller, flash=flash, err=err)
 
 
+def _task_link(x: Dict[str, Any]) -> str:
+    """A merged consent task leads to the Buyers screen, where it is done; anything else to its invoice."""
+    if x.get("invoices", 1) > 1:
+        return f'<a href="/app/buyers">{e(x["buyer"])} ({x["invoices"]} invoices)</a>'
+    return f'<a href="/app/invoices/{e(x["invoice_id"])}">{e(x["invoice"])}</a>'
+
+
 def worklist_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
     """Today's ranked list: who to chase, and why. Read-only."""
     rows = "".join(
-        f'<tr><td>{x["rank"]}</td><td><a href="/app/invoices/{e(x["invoice_id"])}">{e(x["invoice"])}</a></td><td>{e('Rs {:,.0f}'.format(x['outstanding']))}</td>'
-        f'<td>{x["overdue_days"] if x["overdue_days"] > 0 else "-"}</td><td><b>{e(x["action"])}</b><br><span class="muted">{e("; ".join(x["why"]))}</span></td></tr>' for x in d["items"])
-    body = (f'<h1>Today</h1><p class="muted">{d["count"]} invoice(s) need attention; Rs {d["attention_amount"]:,.0f} is waiting on you or on the next reminder run. '
+        f'<tr><td>{x["rank"]}</td><td>{_task_link(x)}</td><td class="n">{e(rupees_sign(x['outstanding'], 0))}</td>'
+        f'<td>{x["overdue_days"] if x["overdue_days"] > 0 else "-"}</td><td><b>{e(x["action"])}</b><br><span class="muted">{e("; ".join(x["why"]))}</span></td></tr>' for x in per_buyer(d["items"]))
+    body = (f'<h1>Today</h1><p class="muted">{d["count"]} invoice(s) need attention; {rupees_sign(d["attention_amount"], 0)} is waiting on you or on the next reminder run. '
             f'Ranked by what is at stake, how late it is, interest and year-end exposure; promises and disputes rank lower because you are waiting, not chasing.</p>'
             f'<div class="c"><table><tr><th>#</th><th>Invoice</th><th>Outstanding</th><th>Days late</th><th>What to do</th></tr>{rows or "<tr><td class=muted colspan=5>Nothing needs attention today. <a href=/app>See all open invoices</a>.</td></tr>"}</table></div>')
     return layout("Today", body, active="wl", csrf=csrf, seller=seller, flash=flash, err=err)
@@ -660,14 +678,14 @@ def users_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: 
         f'<span class="muted">Daily digest to {e(x["email"])}: <b>{"on" if x["id"] in d.get("digest_people", ()) else "off"}</b></span><button class="alt" type="submit">{"Turn off" if x["id"] in d.get("digest_people", ()) else "Turn on"}</button></form></td></tr>' for x in d["users"])
     remove_access = '<button class="alt red" type="submit">Remove access</button>'
     body = (f'<h1>Team</h1><p class="muted">Owner: everything. Manager: everything except people and the business profile; approves held reminders. Accountant: payments, bank matches, adjustments and evidence. Viewer: read only. '
-            f'Signing in with the company key still works and counts as owner.</p><div class="c"><table><tr><th>Person</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Change</th></tr>{rows or "<tr><td class=muted>No users yet: everyone signs in with the company key.</td></tr>"}</table></div>'
+            f'Signing in with the company key still works and counts as owner.</p><div class="c"><table><tr><th>Person</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Change</th></tr>{rows or "<tr><td colspan=5 class=muted>No users yet: everyone signs in with the company key.</td></tr>"}</table></div>'
             f'<div class="c"><h2>Add a person</h2><form method="post" action="/app/users">{_csrf(csrf)}<div class="row"><div><label for="un">Name</label><input id="un" name="name" required></div>'
-            f'<div><label for="ue">Email</label><input id="ue" name="email" type="email" autocomplete="off" required></div><div><label for="ur">Role</label><select id="ur" name="role">{roles}</select></div>'
+            f'<div><label for="ue">Email</label><input id="ue" name="email" type="email" autocomplete="off" required></div><div><label for="ur">Role</label><select id="ur" name="role">{roles.replace('value="viewer"', 'value="viewer" selected')}</select></div>'
             f'<div><label for="up">Password (10+ characters)</label><input id="up" name="password" type="password" autocomplete="new-password" required></div><button type="submit">Add person</button></div></form></div>'
             f'<div class="c"><h2>Advisers (accountants who act for several businesses)</h2><p class="muted">An adviser signs in once and sees every business that gave them access. They get the role you choose here, never owner, and you can remove them at any moment.</p>'
             f'<table>{"".join(f"<tr><td>{e(g[chr(110)+chr(97)+chr(109)+chr(101)])}<br><span class=muted>{e(g[chr(101)+chr(109)+chr(97)+chr(105)+chr(108)])}</span></td><td>{e(g[chr(114)+chr(111)+chr(108)+chr(101)])}</td><td><form method=post action=/app/advisers/{e(g[chr(97)+chr(100)+chr(118)+chr(105)+chr(115)+chr(101)+chr(114)+chr(95)+chr(105)+chr(100)])}/revoke class=row>{_csrf(csrf)}{remove_access}</form></td></tr>" for g in d.get("grants", [])) or "<tr><td class=muted>No advisers have access.</td></tr>"}</table>'
             f'<form method="post" action="/app/advisers/grant"><div class="row">{_csrf(csrf)}<div><label for="ge">Adviser email</label><input id="ge" name="email" type="email" autocomplete="off" required></div>'
-            f'<div><label for="gr">Role</label><select id="gr" name="role">{"".join(f"<option>{r}</option>" for r in d.get("grant_roles", ()))}</select></div><button class="alt" type="submit">Give access</button></div></form></div>'
+            f'<div><label for="gr">Role</label><select id="gr" name="role">{"".join(f"<option{' selected' if r == 'viewer' else ''}>{r}</option>" for r in d.get("grant_roles", ()))}</select></div><button class="alt" type="submit">Give access</button></div></form></div>'
             f'<p class="muted"><a href="/app/audit.csv">Download the audit log (CSV)</a></p>')
     return layout("Team", body, active="usr", csrf=csrf, seller=seller, flash=flash, err=err)
 
@@ -748,7 +766,7 @@ def ask_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: st
     r = d["result"]
     res = ""
     if r:
-        rows = "".join(f'<tr><td><a href="/app/invoices/{e(x["invoice_id"])}">{e(x["invoice"])}</a></td><td>{e(x["buyer"])}</td><td class="n">{e(f"Rs {x[chr(111)+chr(117)+chr(116)+chr(115)+chr(116)+chr(97)+chr(110)+chr(100)+chr(105)+chr(110)+chr(103)]:,.2f}")}</td><td class="n">{x["overdue_days"]}</td></tr>' for x in r["rows"])
+        rows = "".join(f'<tr><td><a href="/app/invoices/{e(x["invoice_id"])}">{e(x["invoice"])}</a></td><td>{e(x["buyer"])}</td><td class="n">{e(rupees_sign(x['outstanding']))}</td><td class="n">{x["overdue_days"]}</td></tr>' for x in r["rows"])
         more = f'<p class="muted">Showing 50 of {r["row_count"]}.</p>' if r["row_count"] > 50 else ""
         res = (f'<div class="c" role="status"><p><b>{e(r["answer"])}</b></p>' + (f'<p class="muted">Read as: {e(r["interpreted_as"])}</p>' if r.get("interpreted_as") else "")
                + (f'<table><thead><tr><th>Invoice</th><th>Buyer</th><th class="n">Outstanding</th><th class="n">Days overdue</th></tr></thead><tbody>{rows}</tbody></table>{more}' if rows else "") + "</div>")
@@ -785,7 +803,7 @@ def notice_page(invoice_id: str, view: Dict[str, Any], out: Dict[str, Any], edit
 def treds_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
     """Which open invoices look ready for a TReDS platform, and why the others are not."""
     ready = [r for r in d["rows"] if r["eligible"]]
-    rows = "".join(f'<tr><td><a href="/app/invoices/{e(r["id"])}">{e(r["invoice_number"])}</a></td><td>{e(r["buyer"])}</td><td class="n">{e(f"Rs {r[chr(111)+chr(117)+chr(116)+chr(115)+chr(116)+chr(97)+chr(110)+chr(100)+chr(105)+chr(110)+chr(103)]:,.2f}")}</td>'
+    rows = "".join(f'<tr><td><a href="/app/invoices/{e(r["id"])}">{e(r["invoice_number"])}</a></td><td>{e(r["buyer"])}</td><td class="n">{e(rupees_sign(r['outstanding']))}</td>'
                    f'<td>{"<b>Ready</b>" if r["eligible"] else "<ul>" + "".join(f"<li>{e(x)}</li>" for x in r["reasons"]) + "</ul>"}</td></tr>' for r in d["rows"])
     body = (f'<h1>TReDS preparation</h1><div class="c"><p>{len(ready)} of {len(d["rows"])} open invoices look ready to offer on a TReDS financing platform. '
             f'<a href="/app/treds.zip">Download the package (zip)</a></p><p class="muted">Not verified against any platform: each one has its own format and onboarding. DueClock cannot know whether your buyer is registered or will accept the invoice. '

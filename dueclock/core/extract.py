@@ -4,6 +4,7 @@ was found and checked, and compares them with what Tally sent. Nothing changes b
 (credit days from a signed agreement) waits in a review queue. A scanned image or a PDF without text is refused with a plain reason: that needs OCR, which is not built.
 """
 from __future__ import annotations
+from .money import rs
 
 import re
 from datetime import date
@@ -129,7 +130,7 @@ def compare(fields: List[Dict[str, Any]], inv: Dict[str, Any], buyer: Dict[str, 
     for f in by.get("total_amount", []):
         tally = inv["amount_paise"] / 100
         if abs(f["value"] - tally) > 1:
-            add("AMOUNT_DIFFERS", f"The document total is Rs {f['value']:,.2f}; Tally has Rs {tally:,.2f}.")
+            add("AMOUNT_DIFFERS", f"The document total is {rs(f['value'])}; Tally has {rs(tally)}.")
     bg = (buyer.get("gstin") or "").upper()
     gs = [f["value"] for f in by.get("gstin", []) if f.get("checksum_ok")]
     if bg and gs and bg not in gs:

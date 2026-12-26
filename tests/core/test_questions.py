@@ -3,6 +3,8 @@ from datetime import date, timedelta
 
 import pytest
 
+from dueclock.core.money import rupees_sign
+
 from dueclock.core import questions as Q
 from tests.core.test_reminders import Env, rec
 
@@ -47,13 +49,13 @@ def test_fifty_questions_match_an_independent_query_of_the_tables(env):
         for phrase in (f"Who owes me over {days} days?", f"which invoices are overdue more than {days} days"):
             a = ask(env, phrase)
             assert a["intent"] == "overdue_over" and nums(a) == inv(lambda r: r["over"] > days), phrase
-            assert f"Rs {tot(lambda r: r['over'] > days):,.2f}" in a["answer"]
+            assert f"{rupees_sign(tot(lambda r: r['over'] > days))}" in a["answer"]
             n_checked += 1
     for buyer, first in (("Zenith Tooling", "Zenith"), ("Orbit Parts", "Orbit"), ("Crest Metals", "crest metals"), ("Echo Tools", "echo"), ("Fresh Foods", "Fresh Foods"), ("Delta Works", "Delta")):
         for phrase in (f"How much does {first} owe?", f"what does {first} owe me"):
             a = ask(env, phrase)
             assert a["intent"] == "buyer_outstanding" and a["buyer"] == buyer and nums(a) == inv(lambda r: r["buyer"] == buyer), phrase
-            assert f"Rs {tot(lambda r: r['buyer'] == buyer):,.2f}" in a["answer"]
+            assert f"{rupees_sign(tot(lambda r: r['buyer'] == buyer))}" in a["answer"]
             n_checked += 1
     for days in (3, 7, 14, 30):
         a = ask(env, f"What is due in the next {days} days?")
@@ -67,9 +69,9 @@ def test_fifty_questions_match_an_independent_query_of_the_tables(env):
         want = [b for b, _ in sorted(by.items(), key=lambda kv: (-kv[1], kv[0]))[:k]]
         assert [b["buyer"] for b in a["buyers"]] == want, k
         n_checked += 1
-    assert ask(env, "How much is outstanding?")["answer"].startswith(f"Rs {tot(lambda r: True):,.2f}")
+    assert ask(env, "How much is outstanding?")["answer"].startswith(f"{rupees_sign(tot(lambda r: True))}")
     od = ask(env, "How much is overdue?")
-    assert od["intent"] == "total_overdue" and nums(od) == inv(lambda r: r["over"] > 0) and f"Rs {tot(lambda r: r['over'] > 0):,.2f}" in od["answer"]
+    assert od["intent"] == "total_overdue" and nums(od) == inv(lambda r: r["over"] > 0) and f"{rupees_sign(tot(lambda r: r['over'] > 0))}" in od["answer"]
     assert nums(ask(env, "Which invoices are disputed?")) == inv(lambda r: r["s"] == "DISPUTED") == ["INV/6"]
     assert nums(ask(env, "Who promised to pay?")) == inv(lambda r: r["pr"]) == ["INV/7"] and ask(env, "Who promised to pay?")["rows"][0]["promised_date"] == "2027-01-20"
     c = ask(env, "How many invoices are overdue?")
@@ -83,7 +85,7 @@ def test_fifty_questions_match_an_independent_query_of_the_tables(env):
 def test_interest_answer_matches_the_engine_and_unknown_questions_are_refused(env):
     a = ask(env, "How much interest has accrued?")
     ids = {i["id"]: i for i in env.c.get("/v1/invoices", headers=env.h).json()["invoices"]}
-    assert a["intent"] == "interest" and f"Rs {sum(v['clock']['interest'] for v in ids.values() if v['clock']['is_overdue']):,.2f}" in a["answer"]
+    assert a["intent"] == "interest" and f"{rupees_sign(sum(v['clock']['interest'] for v in ids.values() if v['clock']['is_overdue']))}" in a["answer"]
     for q in ("delete all invoices", "'; DROP TABLE invoices; --", "what is the weather", "   "):
         r = ask(env, q) if q.strip() else env.c.get("/v1/ask", params={"q": q}, headers=env.h).json()
         assert r["intent"] in ("unknown", "none") and r["rows"] == [] and "Try" in r["answer"] or r["intent"] == "none"

@@ -96,6 +96,21 @@ def name_tables(html: str) -> str:
     return re.sub(r"<table((?:\s[^>]*)?)>(.*?)</table>", one, html, flags=re.S)
 
 
+def stack_tables(html: str) -> str:
+    """A data table with three or more column headings becomes blocks on a narrow screen instead of a strip to scroll sideways: every page, without each
+    one having to remember. Tables that already carry a class, and ones with row headings, are left alone."""
+    def one(m: "re.Match[str]") -> str:
+        attrs, inner = m.group(1) or "", m.group(2)
+        if "class=" in attrs or "presentation" in attrs:
+            return m.group(0)
+        first = re.match(r"\s*(?:<thead>\s*)?<tr>((?:(?!</tr>).)*)</tr>(?:\s*</thead>)?", inner, re.S)
+        if not first or "<td" in first.group(1) or len(re.findall(r"<th\b", first.group(1))) < 3 or re.search(r"<th\b", inner[first.end():]):
+            return m.group(0)
+        return label_cells(f'<table class="stack"{attrs}><thead><tr>{first.group(1)}</tr></thead>{inner[first.end():]}</table>')
+
+    return re.sub(r"<table((?:\s[^>]*)?)>(.*?)</table>", one, html, flags=re.S)
+
+
 def label_cells(table: str) -> str:
     """Copies column headings onto the cells of a ``stack`` table, which narrow screens show as blocks."""
     heads = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<th\b[^>]*>(.*?)</th>", table, re.S)]

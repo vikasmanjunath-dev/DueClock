@@ -1,5 +1,6 @@
 """Inline SVG charts (no scripts, no external files, so the strict Content-Security-Policy stays intact). Styling uses attributes only."""
 from __future__ import annotations
+from .money import rupees_sign
 
 from html import escape as e
 from typing import List, Sequence, Tuple
@@ -17,10 +18,11 @@ def interest_clock_svg(points: Sequence[Tuple[int, float]], today_offset: int, r
     line = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in points)
     ticks = "".join(f'<line x1="{sx(r):.1f}" y1="{T}" x2="{sx(r):.1f}" y2="{H - B}" class="grid-line" stroke="#d9dde3" stroke-dasharray="3 3"/>'
                     f'<text x="{sx(r):.1f}" y="{H - B + 14}" font-size="10" text-anchor="middle" class="axis" fill="#555">{r}d</text>' for r in rest_offsets if x0 <= r <= x1)
-    ycap = f"Rs {y1:,.0f}"
+    ycap = rupees_sign(y1, 0)
     cur = next((y for x, y in points if x >= today_offset), points[-1][1])
+    late_half = sx(today_offset) > W / 2                    # the label goes to the side with room, so it is never cut off
     dot = (f'<circle cx="{sx(today_offset):.1f}" cy="{sy(cur):.1f}" r="5" class="today" fill="#c62828"/>'
-           f'<text x="{min(sx(today_offset) + 8, W - 90):.1f}" y="{max(sy(cur) - 8, T + 10):.1f}" font-size="11" class="today" fill="#c62828">today: Rs {cur:,.0f}</text>') if x0 <= today_offset <= x1 else ""
+           f'<text x="{sx(today_offset) + (-8 if late_half else 8):.1f}" y="{max(sy(cur) - 8, T + 10):.1f}" text-anchor="{"end" if late_half else "start"}" font-size="11" class="today" fill="#c62828">today: {rupees_sign(cur, 0)}</text>') if x0 <= today_offset <= x1 else ""
     return (f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{e(title)}" xmlns="http://www.w3.org/2000/svg">'
             f'<title>{e(title)}</title><rect x="0" y="0" width="{W}" height="{H}" class="plot" fill="#fff"/>'
             f'<line x1="{L}" y1="{H - B}" x2="{W - R}" y2="{H - B}" class="axis-line" stroke="#888"/><line x1="{L}" y1="{T}" x2="{L}" y2="{H - B}" class="axis-line" stroke="#888"/>'

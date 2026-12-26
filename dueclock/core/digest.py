@@ -4,6 +4,7 @@ The digest is a short email to the owner: what is overdue, who to chase first, w
 and it only goes to the supplier's own address on file, when the owner has switched it on.
 """
 from __future__ import annotations
+from .money import rs
 
 import json
 
@@ -16,7 +17,7 @@ from .channels import valid_email
 
 
 def _rs(x: float) -> str:
-    return f"Rs {x:,.0f}"
+    return rs(x, 0)
 
 
 from .csvsafe import cell as _cell          # spreadsheet formula guard (one shared implementation)

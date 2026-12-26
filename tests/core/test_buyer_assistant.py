@@ -63,7 +63,7 @@ def test_buyer_reply_runs_each_intent_through_the_same_rules_as_the_page(env):
     e, ref, iid = env
     phone = "919845012345"                                                                    # the number the reminder went to (+91 98450 12345)
     wa(e, phone, "what is the status", ref)
-    assert "INV/1" in last(e) and "Rs 100,000.00 outstanding" in last(e) and "/p/" in last(e)
+    assert "INV/1" in last(e) and "Rs 1,00,000.00 outstanding" in last(e) and "/p/" in last(e)
     wa(e, phone, "send me the link", ref)
     assert "UPI" in last(e) and "/p/" in last(e)
     wa(e, phone, "I will pay on 20 Jan", ref)

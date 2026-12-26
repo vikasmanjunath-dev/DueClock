@@ -38,7 +38,7 @@ def test_red_team_drafts_are_each_caught(text, code):
 
 
 def test_good_drafts_pass_and_missing_pieces_are_flagged():
-    good = "Precision Metal Works reminds you of invoice INV/1: Rs 100,000.00 due on 11 Jan 2027. Under Section 15 and Section 16 interest applies. If you have already paid, please let us know."
+    good = "Precision Metal Works reminds you of invoice INV/1: Rs 1,00,000.00 due on 11 Jan 2027. Under Section 15 and Section 16 interest applies. If you have already paid, please let us know."
     assert policy.check(good, kind="reminder", seller="Precision Metal Works", amounts=[100000.0], dates=["11 Jan 2027"]) == []
     codes = lambda t, **k: {v["code"] for v in policy.check(t, kind="reminder", seller="Precision Metal Works", amounts=[], dates=[], **k)}
     assert "NO_SENDER" in codes("Please pay. Tell us if wrong.") and "NO_DISPUTE_PATH" in codes("Precision Metal Works: please pay.")
@@ -51,7 +51,7 @@ def test_every_template_is_reproducible_complete_and_passes_the_checks(kind, ton
     a = NT.render(kind, tone, view=view(), supplier=SUP, today=TODAY)
     b = NT.render(kind, tone, view=view(), supplier=SUP, today=TODAY)
     assert a["blocked"] is None and a["violations"] == [] and a["text"] == b["text"] and a["sha256"] == b["sha256"] and a["status"] == "draft" and a["text"].startswith("[DRAFT")
-    assert "Rs 100,000.00" in a["text"] and "Zenith Tooling" in a["text"] and "INV/1" in a["text"] and "26 day(s) overdue" in a["text"] and (kind == "legal_draft" or "UPI precision@icici" in a["text"])
+    assert "Rs 1,00,000.00" in a["text"] and "Zenith Tooling" in a["text"] and "INV/1" in a["text"] and "26 day(s) overdue" in a["text"] and (kind == "legal_draft" or "UPI precision@icici" in a["text"])
     if (kind, tone) != ("reminder", "polite"):                                                                                  # the polite reminder names no date of its own
         assert NT.render(kind, tone, view=view(), supplier=SUP, today=TODAY + timedelta(days=1))["sha256"] != a["sha256"]       # a different day is a different document
     if kind != "reminder":
@@ -112,3 +112,10 @@ def test_api_and_owner_page_flow(tmp_path):
     assert e.c.post(url, content="csrf=bad&text=x", headers=FORM).status_code == 403
     assert any(a["action"] == "notice.export" for a in e.store.audit_entries())
     assert "do not apply" in (lambda s: e.c.get(f"/app/invoices/{iid}/notice?kind=demand&tone=formal").text)(e.c.put("/v1/supplier", json={"business_name": "Precision Metal Works", "category": "MEDIUM", "activity": "MANUFACTURING"}, headers=e.h))
+
+
+@pytest.mark.parametrize("written", ["Rs 9,99,999.00", "Rs. 999999", "₹9,99,999", "₹ 9,99,999.00", "INR 999999"])
+def test_a_made_up_amount_is_caught_however_it_is_written(written):
+    from dueclock.core.policy import _AMOUNT
+    assert _AMOUNT.search(f"Pay {written} now.").group(1).replace(",", "").startswith("999999")
+

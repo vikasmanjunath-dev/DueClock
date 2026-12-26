@@ -9,6 +9,7 @@ missing or still legally open, and hashes for every file so nothing can be alter
     python -m dueclock.core.filing_pack verify pack.zip
 """
 from __future__ import annotations
+from .money import rs
 
 import argparse
 import csv
@@ -96,9 +97,9 @@ def build_pack(supplier: Optional[Dict[str, Any]], buyer: Dict[str, Any], invoic
         f"(Udyam {e(sup.get('udyam_number') or 'number not recorded')}, registered {e(sup.get('udyam_registration_date') or 'date not recorded')}).</p>"
         "<p class='warn'><b>This is a fact dossier, not the official application form.</b> A qualified practitioner must map it to the facilitation council's current format and decide whether to file. "
         "Interest is computed under the rules as implemented, with the legal questions listed below still open.</p>"
-        f"<h2>Summary</h2><p>{len(invoices)} overdue invoice(s); principal outstanding Rs {total_p:,.2f}; computed interest Rs {total_i:,.2f}.</p>"
+        f"<h2>Summary</h2><p>{len(invoices)} overdue invoice(s); principal outstanding {rs(total_p)}; computed interest {rs(total_i)}.</p>"
         "<table><tr><th>Invoice</th><th>Due</th><th>Days overdue</th><th>Outstanding</th><th>Interest</th><th>Evidence</th></tr>"
-        + "".join(f"<tr><td>{e(r[0])}</td><td>{e(str(r[5]))}</td><td>{r[6]}</td><td>Rs {float(r[4]):,.2f}</td><td>Rs {float(r[7]):,.2f}</td><td>{r[10]}</td></tr>" for r in rows) + "</table>"
+        + "".join(f"<tr><td>{e(r[0])}</td><td>{e(str(r[5]))}</td><td>{r[6]}</td><td>{rs(float(r[4]))}</td><td>{rs(float(r[7]))}</td><td>{r[10]}</td></tr>" for r in rows) + "</table>"
         f"<h2>Readiness checklist</h2><ul>{gap_html}</ul>"
         "<h2>Contents</h2><p><code>invoices.csv</code>, <code>reminders.csv</code>, <code>buyer_activity.csv</code>, <code>certificates/</code> (each recomputes offline), <code>evidence/</code>, "
         "<code>manifest.json</code> with a SHA-256 for every file. Check integrity: <code>python -m dueclock.core.filing_pack verify pack.zip</code>.</p>").encode()

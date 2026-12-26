@@ -7,6 +7,7 @@ engine's result and trace. ``content_hash`` (sha256) detects any edit; ``signatu
     python -m dueclock.core.certificate verify cert.json [--secret-file path]
 """
 from __future__ import annotations
+from .money import rs
 
 import argparse
 import hashlib
@@ -98,12 +99,12 @@ def render_html(cert: Dict[str, Any]) -> str:
     from html import escape as e
     r, i, s = cert["result"], cert["inputs"]["invoice"], cert["inputs"]["supplier"]
     rows = [("Invoice", cert["label"]), ("As of", cert["inputs"]["as_of"]), ("Supplier", f"{s['category']} / {s['activity']} (registered {s['udyam_registration_date'] or 'unknown'})"),
-            ("Invoice date", i["invoice_date"]), ("Delivery date", i["delivery_date"] or "not recorded"), ("Outstanding", f"Rs {i['outstanding']:,.2f}"),
+            ("Invoice date", i["invoice_date"]), ("Delivery date", i["delivery_date"] or "not recorded"), ("Outstanding", rs(i['outstanding'])),
             ("Written agreement", f"{'yes' if i['has_written_agreement'] else 'no'}; agreed days {i['agreed_credit_days']}"),
-            ("Recorded adjustments", "; ".join(f"{a['kind'].replace('_', ' ')} Rs {a['amount']:,.2f} on {a['on']}{' (date approximate)' if a['approximate'] else ''}" for a in i.get("adjustments", [])) or "none"),
+            ("Recorded adjustments", "; ".join(f"{a['kind'].replace('_', ' ')} {rs(a['amount'])} on {a['on']}{' (date approximate)' if a['approximate'] else ''}" for a in i.get("adjustments", [])) or "none"),
             ("Coverage", r["coverage"]), ("Clock starts", r["base_date"]), ("Due date", f"{r['due_date']} ({r['effective_days']} days)"),
             ("Days overdue", str(r["overdue_days"])), ("Interest rate", f"{r['annual_interest_rate_pct']}% a year (3x bank rate), monthly rests"),
-            ("Interest", f"Rs {r['interest']:,.2f}"), ("Review flags", ", ".join(r["review_flags"]) or "none"),
+            ("Interest", rs(r['interest'])), ("Review flags", ", ".join(r["review_flags"]) or "none"),
             ("Reviewer rulings", cert["rulings"].get("ref") or "none recorded (open questions stay flagged)")]
     trace = "".join(f"<li>{e(t)}</li>" for t in r["trace"])
     return ("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Calculation certificate</title><style>body{font:14px/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px}"

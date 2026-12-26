@@ -233,21 +233,21 @@ Open:
 ## Fifth batch (2026-12-26): feature quality, found by using every screen
 
 ### What the walkthrough showed
-- [ ] E01 No consent: "Next reminder" must say it is waiting for consent, not "due now"
-- [ ] E02 One money format everywhere: ₹ with Indian grouping (Today page and interest chart say "Rs 920,000")
-- [ ] E03 Table headings and figures never break inside a word or number (Today: "Outstandi ng")
+- [x] E01 No consent: "Next reminder" must say it is waiting for consent, not "due now"
+- [x] E02 One money format everywhere: ₹ with Indian grouping (Today page and interest chart say "Rs 920,000")
+- [x] E03 Table headings and figures never break inside a word or number (Today: "Outstandi ng")
 - [ ] E04 Dates never break over two lines
-- [ ] E05 Interest chart "today" label stays inside the picture
-- [ ] E06 Today groups the consent task per buyer instead of repeating it per invoice
-- [ ] E07 A Buyers screen: who owes what, consent state, record or withdraw consent, contact details
-- [ ] E08 Getting started: the reminders step text matches its state
-- [ ] E09 Expected-payment sentence reads naturally with little history
+- [x] E05 Interest chart "today" label stays inside the picture
+- [x] E06 Today groups the consent task per buyer instead of repeating it per invoice
+- [x] E07 A Buyers screen: who owes what, consent state, record or withdraw consent, mobile number on file (contacts are edited in Settings)
+- [x] E08 Getting started: the reminders step text matches its state
+- [x] E09 Expected-payment sentence reads naturally with little history
 
 ### Screens still to walk
 - [ ] E10 Buyer page in three languages, dispute, promise, goods-received, stop
 - [ ] E11 Payments with real credits: suggestions, confirm, undo, empty and error states
 - [ ] E12 Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate, evidence
-- [ ] E13 Phone width for every screen above
+- [x] E13 Phone width for every screen above
 - [ ] E14 Keyboard only: sign in, find an invoice, record consent, confirm a match
 - [ ] E15 Light theme contrast on every screen
 
@@ -262,6 +262,6 @@ Open:
 - [ ] E21 SQLite and three PostgreSQL passes, commit, push
 
 ### Added during the walkthrough
-- [ ] E22 Buyer tax note speaks of 31 March in the past tense once that date has gone
-- [ ] E23 "Add a person" defaults to the least powerful role, not owner
-- [ ] E24 Empty tables span their columns
+- [x] E22 Buyer tax note speaks of 31 March in the past tense once that date has gone
+- [x] E23 "Add a person" defaults to the least powerful role, not owner
+- [x] E24 Empty tables span their columns
