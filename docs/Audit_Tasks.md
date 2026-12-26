@@ -236,7 +236,7 @@ Open:
 - [x] E01 No consent: "Next reminder" must say it is waiting for consent, not "due now"
 - [x] E02 One money format everywhere: ₹ with Indian grouping (Today page and interest chart say "Rs 920,000")
 - [x] E03 Table headings and figures never break inside a word or number (Today: "Outstandi ng")
-- [ ] E04 Dates never break over two lines
+- [x] E04 Dates never break over two lines
 - [x] E05 Interest chart "today" label stays inside the picture
 - [x] E06 Today groups the consent task per buyer instead of repeating it per invoice
 - [x] E07 A Buyers screen: who owes what, consent state, record or withdraw consent, mobile number on file (contacts are edited in Settings)
@@ -293,3 +293,15 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 ### F. Walk and close
 - [x] F12 Walk every new screen at desktop and phone width, keyboard only
 - [ ] F13 Full suite, CI with three PostgreSQL passes, push
+
+## Seventh batch (27 Dec)
+
+- [x] G01 Deleting a mistaken note also withdraws the promised date it set
+- [x] G02 Repeat guard only on the screens and WhatsApp; the API keeps its Idempotency-Key meaning
+- [ ] G03 Keyboard only: sign in, find an invoice, record consent, confirm a match
+- [ ] G04 Walk Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate and evidence
+- [ ] G05 Buyer page and follow-ups under each role, and from another business's account
+- [ ] G06 Today with thousands of notes stays fast
+- [ ] G07 Hostile text in notes, replies, names and narrations on every screen and CSV
+- [ ] G08 CI green on the last commit, three PostgreSQL passes included
+

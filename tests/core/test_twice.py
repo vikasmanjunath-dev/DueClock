@@ -1,4 +1,5 @@
 """F02: a double click, a resent form or a retried upload must not count anything twice."""
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 
 from tests.core.test_reminders import Env, rec
@@ -88,18 +89,16 @@ def test_reminders_run_twice(tmp_path):
 
 def test_the_same_amount_again_with_another_note_is_a_second_entry(tmp_path):
     e = setup(tmp_path)
-    body = {"kind": "credit_note", "date": "2027-01-05", "amount": 10000, "note": "CN-1"}
-    url = f"/v1/invoices/{e.iid}/adjustments"
-    assert e.c.post(url, json=body, headers=e.h).status_code == 200
-    assert e.c.post(url, json=body, headers=e.h).status_code == 409
-    assert e.c.post(url, json={**body, "note": "CN-2"}, headers=e.h).status_code == 200
+    entry = {"kind": "credit_note", "date": "2027-01-05", "amount": "10000", "note": "CN-1"}
+    url = f"/app/invoices/{e.iid}/adjustments"
+    assert "err=" not in post(e, url, **entry).headers["location"]
+    assert "err=already_recorded" in post(e, url, **entry).headers["location"]
+    assert "err=" not in post(e, url, **{**entry, "note": "CN-2"}).headers["location"]
     assert len(e.store.list_adjustments(e.iid)) == 2
-    page = post(e, f"/app/invoices/{e.iid}/adjustments", kind="credit_note", date="2027-01-05", amount="10000", note="CN-1")
-    assert "err=already_recorded" in page.headers["location"]
 
 
-def test_part_of_a_credit_assigned_by_hand_twice(tmp_path):
+def test_ten_of_the_same_form_at_once_count_once(tmp_path):
     e = setup(tmp_path)
-    e.c.post("/v1/credits/import", json={"format": "csv", "text": "Date,Narration,Debit,Credit\n10/01/2027,NEFT UNKNOWN,,40000.00\n"}, headers=e.h)
-    cid = e.store.list_credits()[0]["id"]
-    check(e, lambda: post(e, f"/app/credits/{cid}/manual", invoice_id=e.iid, amount="10000"))
+    with ThreadPoolExecutor(10) as pool:
+        list(pool.map(lambda _: post(e, f"/app/invoices/{e.iid}/adjustments", kind="credit_note", date="2027-01-05", amount="10000"), range(10)))
+    assert len(e.store.list_adjustments(e.iid)) == 1

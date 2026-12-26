@@ -149,3 +149,4 @@ Format: date | what | test result | commit
 2026-12-26 | F10: owed and late over time on Insights; 400 random sequences passed.
 2026-12-26 | F02: every owner and buyer action done twice (B-113, B-114).
 2026-12-27 | F12: walked new screens on phone width; labelled the buyer page table, readable chart text.
+2026-12-27 | E04, G01, G02: dates stay on one line; deleting a note lifts its hold (B-115); full suite run.

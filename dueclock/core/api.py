@@ -1090,17 +1090,20 @@ def create_core_app(
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
 
-    def _add_adjustment(store: TenantStore, invoice_id: str, kind: str, on: date, amount: float, note: str, actor: str) -> None:
-        """Shared by the API and the owner screen. Raises ValueError for anything invalid."""
+    def _add_adjustment(store: TenantStore, invoice_id: str, kind: str, on: date, amount: float, note: str, actor: str, refuse_repeat: bool = True) -> None:
+        """Shared by the API, the owner screen and the owner's WhatsApp. Raises ValueError for anything invalid. ``refuse_repeat`` is for people, who double-click;
+        API callers send an Idempotency-Key instead, and two identical entries from them are two entries."""
         from .adjustments import KINDS
         if store.get_invoice(invoice_id) is None:
             raise LookupError("invoice not found")
         if kind not in KINDS or not 0 < amount <= 1e9 or on > today_fn() or len(store.list_adjustments(invoice_id)) >= 200:
             raise ValueError(f"kind must be one of {', '.join(KINDS)}; amount positive; date not in the future")
         from .adjustments import AlreadyRecorded, entered_just_now
-        if entered_just_now(store.list_adjustments(invoice_id), kind, on.isoformat(), to_paise(amount), note or "", now_iso()):
-            raise AlreadyRecorded("that entry was recorded a moment ago; to record a second one for the same amount, give it a different note")
-        store.add_adjustment(invoice_id, kind, on.isoformat(), to_paise(amount), "manual", f"manual:{uuid.uuid4().hex[:12]}", False, note)
+        with store.db.transaction():
+            store.lock_for_allocation("", [invoice_id])                        # two requests at once: the second waits, then sees the first
+            if refuse_repeat and entered_just_now(store.list_adjustments(invoice_id), kind, on.isoformat(), to_paise(amount), note or "", now_iso()):
+                raise AlreadyRecorded("that entry was recorded a moment ago; to record a second one for the same amount, give it a different note")
+            store.add_adjustment(invoice_id, kind, on.isoformat(), to_paise(amount), "manual", f"manual:{uuid.uuid4().hex[:12]}", False, note)
         store.audit(actor, "adjustment.add", f"{invoice_id} {kind} {amount} on {on}")
     app.state.add_adjustment = _add_adjustment
 
@@ -1108,12 +1111,11 @@ def create_core_app(
     def add_adjustment(invoice_id: str, body: AdjustmentIn, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         """Record a dated part payment, credit note, TDS deduction or advance. Interest then follows the balance day by day (adjustments.py)."""
         try:
-            _add_adjustment(store, invoice_id, body.kind, body.date, body.amount, body.note, "api")
+            _add_adjustment(store, invoice_id, body.kind, body.date, body.amount, body.note, "api", refuse_repeat=False)
         except LookupError:
             raise HTTPException(status_code=404, detail="invoice not found")
         except ValueError as e:
-            from .adjustments import AlreadyRecorded
-            raise HTTPException(status_code=409 if isinstance(e, AlreadyRecorded) else 422, detail=str(e))
+            raise HTTPException(status_code=422, detail=str(e))
         return {"adjustments": store.list_adjustments(invoice_id)}
 
     @app.get("/v1/invoices/{invoice_id}/adjustments")

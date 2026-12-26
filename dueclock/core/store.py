@@ -1072,10 +1072,26 @@ class TenantStore:
         return self.db.query(sql + " ORDER BY at DESC, id DESC", tuple(args))
 
     def delete_followup(self, followup_id: str, buyer_id: str, actor: str) -> bool:
-        n = self.db.execute("DELETE FROM followups WHERE id = ? AND buyer_id = ? AND tenant_id = ?", (followup_id, buyer_id, self.tid))
-        if n:
+        """Removes a note written by mistake, together with the promised date it put on bills: reminders must not stay held for a promise nobody made."""
+        with self.db.transaction():
+            f = self.db.one("SELECT promised_date, at FROM followups WHERE id = ? AND buyer_id = ? AND tenant_id = ?", (followup_id, buyer_id, self.tid))
+            if f is None:
+                return False
+            self.db.execute("DELETE FROM followups WHERE id = ? AND buyer_id = ? AND tenant_id = ?", (followup_id, buyer_id, self.tid))
+            if f["promised_date"]:
+                self._withdraw_noted_promise(buyer_id, f["promised_date"], f["at"])
             self.audit(actor, "followup.delete", buyer_id)
-        return bool(n)
+        return True
+
+    def _withdraw_noted_promise(self, buyer_id: str, promised: str, at: str) -> None:
+        rows = self.db.query("SELECT e.id, e.invoice_id, e.payload, e.at, i.promised_date FROM buyer_events e JOIN invoices i ON i.id = e.invoice_id AND i.tenant_id = e.tenant_id "
+                             "WHERE e.tenant_id = ? AND i.buyer_id = ? AND e.kind = 'promise' ORDER BY e.at, e.id", (self.tid, buyer_id))
+        mine = [r for r in rows if r["at"] == at and json.loads(r["payload"] or "{}").get("by_owner")]
+        for m in mine:
+            self.db.execute("DELETE FROM buyer_events WHERE id = ? AND tenant_id = ?", (m["id"], self.tid))
+            if m["promised_date"] == promised:                                   # still the date in force: go back to the one before it, if any
+                earlier = [json.loads(r["payload"] or "{}").get("date") for r in rows if r["invoice_id"] == m["invoice_id"] and r["id"] != m["id"]]
+                self.set_promise(m["invoice_id"], earlier[-1] if earlier else None)
 
     def export_rows(self, include_contacts: bool) -> Dict[str, List[Dict[str, Any]]]:
         """Every record the business owns, for the full export (export_all.py). Contacts are decrypted only when asked for; vault blobs and secrets are never selected."""
