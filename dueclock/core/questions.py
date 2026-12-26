@@ -2,6 +2,7 @@
 parameterised intents, computed over the owner's own invoices, and every answer lists the invoices it rests on. A question it does not recognise is
 refused with examples, never guessed. Only the signed-in business's data is ever in reach."""
 from __future__ import annotations
+from .money import rupees_sign
 
 import re
 from typing import Any, Dict, List, Optional
@@ -12,7 +13,7 @@ _NUM = re.compile(r"(\d+)")
 
 
 def _inr(x: float) -> str:
-    return f"Rs {x:,.2f}"
+    return rupees_sign(x)
 
 
 def _cite(it: Dict[str, Any]) -> Dict[str, Any]:

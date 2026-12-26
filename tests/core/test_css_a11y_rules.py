@@ -6,7 +6,8 @@ from dueclock.core import buyer_page, owner_pages, theme
 
 def test_long_words_wrap():
     for css in (buyer_page.CSS, owner_pages.CSS):
-        assert re.search(r"body\{[^}]*overflow-wrap:anywhere", css)
+        assert re.search(r"body\{[^}]*overflow-wrap:break-word", css) and re.search(r"a,h1[^{]*\{overflow-wrap:anywhere\}", css)
+        assert re.search(r"th[^{}]*\{overflow-wrap:normal\}", css)          # a narrow column must not split its own heading
 
 
 def test_focus_is_visible_on_every_screen():

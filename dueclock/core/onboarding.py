@@ -29,7 +29,7 @@ def build(facts: Dict[str, Any], supplier: Optional[Dict[str, Any]], sender_conf
         {"key": "bank", "title": "Import a bank statement", "required": False, "done": facts["credits"] > 0,
          "detail": "Matching bank credits to invoices stops reminders the moment money arrives.", "link": "/app/payments", "link_text": "Payments"},
         {"key": "not_paused", "title": "Reminders switched on", "required": False, "done": not paused,
-         "detail": "Reminders are paused for the whole company.", "link": "/app/settings", "link_text": "Settings"},
+         "detail": "Reminders are paused for the whole company. Resume them in Settings." if paused else "Reminders are not paused for your company.", "link": "/app/settings", "link_text": "Settings"},
     ]
     req = [s for s in steps if s["required"]]
     nxt = next((s for s in req if not s["done"]), next((s for s in steps if not s["done"]), None))

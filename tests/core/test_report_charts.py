@@ -1,4 +1,6 @@
 import xml.etree.ElementTree as ET
+
+import pytest
 from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
@@ -24,7 +26,7 @@ def test_clock_series_is_monotone_hits_each_rest_and_matches_the_engine():
 def test_svg_is_well_formed_escaped_and_marks_today():
     svg = charts.interest_clock_svg([(0, 0.0), (30, 1000.0), (60, 2010.0)], 30, [30, 60], 'Title <b>"x"</b>')
     root = ET.fromstring(svg)
-    assert root.tag.endswith("svg") and "<b>" not in svg and "today: Rs 1,000" in svg and "polyline" in svg and "script" not in svg and "style=" not in svg
+    assert root.tag.endswith("svg") and "<b>" not in svg and "today: ₹1,000" in svg and "polyline" in svg and "script" not in svg and "style=" not in svg
     assert charts.interest_clock_svg([(0, 0.0)], 0, []) == "" and "polyline" in charts.interest_clock_svg([(0, 0.0), (10, 0.0)], 5, [])
 
 
@@ -47,7 +49,7 @@ def test_invoice_page_shows_the_interest_clock_only_when_it_applies(tmp_path):
     app, c, h = make(tmp_path, R)
     ids = {i["invoice_number"]: i["id"] for i in c.get("/v1/invoices", headers=h).json()["invoices"]}
     late = c.get(f"/app/invoices/{ids['I1']}").text
-    assert "Interest clock" in late and "<svg" in late and "today: Rs" in late
+    assert "Interest clock" in late and "<svg" in late and "today: ₹" in late
     c.put("/v1/supplier", json={"business_name": "Acme", "category": "MICRO", "activity": "TRADING"}, headers=h)
     assert "Interest clock" not in c.get(f"/app/invoices/{ids['I1']}").text
 
@@ -63,3 +65,10 @@ def test_report_api_and_page(tmp_path):
         assert needle in page
     assert "@media print" in page and 'href="/app/report"' in page
     assert c.get("/app/report").headers["content-security-policy"].startswith("default-src 'none'")
+
+
+@pytest.mark.parametrize("today,anchor", [(20, "start"), (330, "end")])
+def test_the_today_label_stays_inside_the_picture(today, anchor):
+    from dueclock.core import charts
+    svg = charts.interest_clock_svg([(d, d * 500.0) for d in range(0, 361, 10)], today, [30, 60], "t")
+    assert f'text-anchor="{anchor}" font-size="11" class="today"' in svg

@@ -5,6 +5,7 @@ year-end exposure, then scaled by what is blocking progress: a broken promise is
 (waiting or resolving, not chasing). Every item lists the parts of its score so the owner can see why it ranks where it does.
 """
 from __future__ import annotations
+from .money import rupees_sign
 
 from typing import Any, Dict, Sequence
 
@@ -21,9 +22,9 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     base = out * (1 + min(od, 120) / 30.0)
     interest_pts = 30.0 * it["daily_interest"]
     ye_pts = 0.5 * out if it.get("year_end_risk") else 0.0
-    reasons = [f"Rs {out:,.0f} outstanding" + (f", {od} days overdue" if od > 0 else ", not yet due")]
+    reasons = [f"{rupees_sign(out, 0)} outstanding" + (f", {od} days overdue" if od > 0 else ", not yet due")]
     if it["daily_interest"] >= 1:
-        reasons.append(f"interest growing about Rs {it['daily_interest']:,.0f} a day")
+        reasons.append(f"interest growing about {rupees_sign(it['daily_interest'], 0)} a day")
     if ye_pts:
         reasons.append("will be past the payment limit on 31 March")
     if it.get("pattern"):
@@ -44,7 +45,7 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     elif not it["covered"] and od > 0:
         action, mult = "Follow up (not on the statutory clock)", 0.3
     elif od > 0 and not it["opted_in"]:
-        action, mult = "Record the buyer's consent so reminders can start, or call", 0.9
+        action, mult = CONSENT_ACTION, 0.9
     elif dec.get("action") == "send":
         action, mult = f'The "{_step_name(dec)}" reminder goes out on the next run', 1.0
     elif dec.get("action") == "wait":
@@ -60,6 +61,31 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     raw = base + interest_pts + ye_pts
     return {"invoice": it["invoice"], "invoice_id": it["invoice_id"], "buyer": it["buyer"], "outstanding": out, "overdue_days": od, "action": action,
             "score": round(raw * mult, 1), "blocked": action.startswith(("Wait", "Resolve")), "why": reasons, "year_end_risk": bool(ye_pts)}
+
+
+CONSENT_ACTION = "Record the buyer's consent so reminders can start, or call"
+
+
+def per_buyer(items: Sequence[Dict[str, Any]]) -> list:
+    """For people reading the list: asking a buyer for consent is one task however many invoices wait on it. Merges those lines under the highest-ranked one
+    (the API keeps one item per invoice)."""
+    out, asked = [], {}
+    for x in items:
+        if x["action"] != CONSENT_ACTION:
+            out.append(dict(x, invoices=1))
+            continue
+        g = asked.get(x["buyer"])
+        if g is None:
+            asked[x["buyer"]] = g = dict(x, invoices=1)
+            out.append(g)
+            continue
+        g["invoices"] += 1
+        g["outstanding"] = round(g["outstanding"] + x["outstanding"], 2)
+        g["overdue_days"] = max(g["overdue_days"], x["overdue_days"])
+        g["why"] = [f"{rupees_sign(g['outstanding'], 0)} outstanding across {g['invoices']} invoices", f"oldest {g['overdue_days']} days overdue"]
+    for n, x in enumerate(out, 1):
+        x["rank"] = n
+    return out
 
 
 def build(items: Sequence[Dict[str, Any]], limit: int = 15) -> Dict[str, Any]:

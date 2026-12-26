@@ -52,7 +52,7 @@ def test_explanation_covers_every_flag_the_engine_can_raise_and_reads_plainly(tm
     titles = [s["title"] for s in x["steps"]]
     assert titles[:4] == ["Does the Act apply?", "Where the clock starts", "Days allowed", "Due date"] and "Interest" in titles and "Income-tax effect" in titles
     text = " ".join(s["text"] for s in x["steps"])
-    assert "15 days" in text and "2026-12-25" in text and "overdue" in text and "Rs " in text
+    assert "15 days" in text and "2026-12-25" in text and "overdue" in text and "₹" in text
     e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)
     page = e.c.get(f"/app/invoices/{iid}").text
     assert "How this was worked out" in page and "not tax or legal advice" in page and "Income-tax effect" in page
@@ -144,7 +144,7 @@ def test_digest_text_totals_and_csv_guard(tmp_path):
     e = Env(tmp_path, records=[rec(1, date_="2026-12-10"), rec(2, buyer="=Evil Co", date_="2026-12-20", amount=50000), rec(3, date_="2027-01-01")])
     d = e.c.get("/v1/digest", headers=e.h).json()
     assert d["totals"]["overdue_count"] == 2 and d["totals"]["due_in_7_days"] == 1 and d["totals"]["overdue"] == 150000.0 and not d["enabled"]
-    assert "Chase first:" in d["text"] and "Turn it off under Settings" in d["text"] and "9845012345" not in d["text"].replace(" ", "") and "Rs 150,000 overdue" in d["subject"]
+    assert "Chase first:" in d["text"] and "Turn it off under Settings" in d["text"] and "9845012345" not in d["text"].replace(" ", "") and "Rs 1,50,000 overdue" in d["subject"]
     csv_text = e.c.get("/v1/receivables.csv", headers=e.h).text
     lines = csv_text.strip().splitlines()
     assert lines[0].startswith("buyer,invoice") and len(lines) == 4 and "'=Evil Co" in csv_text and e.c.get("/v1/receivables.csv").status_code == 401

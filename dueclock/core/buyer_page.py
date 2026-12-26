@@ -15,6 +15,7 @@ from datetime import date
 from html import escape as e
 
 from .site_info import contact_line
+from .money import rupees_sign
 from .i18n import LANGS, LANG_NAMES, norm_lang, reason_label, t
 from .store import ist_date
 from .theme import BASE_CSS, ROOT_CSS
@@ -31,7 +32,7 @@ _VPA = re.compile(r"^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$")
 CSS = ROOT_CSS + BASE_CSS + (
     ".qr{display:block;width:200px;height:200px;max-width:100%;margin:var(--s2) auto}.qrbox{background:#fff;color:#111;text-align:center}"
     ".sr{position:absolute;left:-9999px}.blk6{display:block;margin:6px 0}.blk10{display:block;margin:10px 0}.wauto{width:auto}"
-    "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:anywhere}"      # long invoice numbers and names must not push the page sideways
+    "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:break-word}a,h1,h2,h3,td,code,li{overflow-wrap:anywhere}th{overflow-wrap:normal}"      # long invoice numbers and names must not push the page sideways
     "main{max-width:560px;margin:0 auto;padding:var(--s4)}h1{font-size:var(--t4);margin:var(--s2) 0;letter-spacing:-.01em}h2{font-size:var(--t3);margin:0 0 var(--s2)}"
     ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s4);margin:var(--s3) 0}"
     ".amt{font-size:var(--t5);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:normal}.st{font-weight:600}.warn{border-color:var(--warn-line);background:var(--warn-bg)}.ok{border-color:var(--ok-line);background:var(--ok-bg)}"
@@ -58,15 +59,7 @@ def security_headers() -> Dict[str, str]:
 
 
 def inr(x: float) -> str:
-    whole, frac = f"{abs(x):.2f}".split(".")
-    if len(whole) > 3:
-        head, tail, groups = whole[:-3], whole[-3:], []
-        while len(head) > 2:
-            groups.insert(0, head[-2:]); head = head[:-2]
-        if head:
-            groups.insert(0, head)
-        whole = ",".join(groups + [tail])
-    return f"₹{whole}.{frac}"
+    return rupees_sign(x)
 
 
 def fmt_date(d: date, lang: str = "en") -> str:
@@ -181,7 +174,8 @@ def render_invoice_page(d: PageData) -> str:
 
     if d.statutory_ok:
         if d.overdue_days > 0:
-            msg = e(t(L, "tax_over", year=d.fy_end_year, fy=d.fy_label))
+            gone = d.today > date(d.fy_end_year, 3, 31)                      # do not speak of a 31 March that has passed as if it were ahead
+            msg = e(t(L, "tax_past" if gone else "tax_over", year=d.fy_end_year, fy=d.fy_label))
         else:
             msg = e(t(L, "tax_future", due=due, fy=d.fy_label))
         extra = ""

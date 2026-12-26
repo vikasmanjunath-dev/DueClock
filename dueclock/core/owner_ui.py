@@ -24,6 +24,8 @@ from . import oidc
 from .csvsafe import cell as _csv_cell
 from .envcfg import number
 from .store import SIGNED_IN_ACTOR
+from .buyers_screen import mount_buyers_screen
+from .owner_pages import layout
 from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, ROLE, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
 from .buyer_page import fmt_date
 from .metrics import REGISTRY
@@ -90,6 +92,16 @@ def _badges(row: Dict[str, Any], v: Dict[str, Any], today: date) -> List[tuple]:
 def _next_step(store: TenantStore, row: Dict[str, Any], c: Dict[str, Any], today: date) -> str:
     if not c["covered"] or c["outstanding"] <= 0:
         return ""
+    if row["status"] == "DISPUTED":                                  # say why nothing is going out, instead of naming a step that will not be sent
+        return "On hold: disputed"
+    if row["paused"]:
+        return "Paused for this invoice"
+    if row.get("opted_out_at"):
+        return "Stopped: consent withdrawn"
+    if not row.get("opt_in_at"):
+        return "Waiting for consent"
+    if (row.get("promised_date") or "") >= today.isoformat():
+        return f"On hold until the promised date, {fmt_date(date.fromisoformat(row['promised_date']))}"
     sent = {e["step"] for e in store.events_for_steps(row["id"])}
     due = date.fromisoformat(c["due_date"])
     due_now = [step for step, off in STEPS if step not in sent and due + timedelta(days=off) <= today]
@@ -147,7 +159,7 @@ def dashboard_data(store: TenantStore, u: UiContext, flt: str, q: str = "", sort
     waiting = sum(1 for cr in store.list_credits() if cr["status"] in ("unmatched", "suggested", "partial"))
     return {"as_of": today, "tiles": tiles, "rows": shown[(page - 1) * cap:page * cap], "page": page, "cap": cap, "shown_of": len(shown), "counts": counts, "filter": flt if flt in counts else "all", "q": q, "sort": sort,
             "last_sync": last, "profile_incomplete": incomplete, "stale": stale, "credits_waiting": waiting, "paused": store.get_setting("reminders_paused") == "1", "reminders": store.reminder_stats(),
-            "worklist": u.worklist(store, today, 3) if u.worklist else {"items": [], "count": 0}, "anomaly_count": len(store.list_anomalies()), "onboarding": u.onboarding(store) if u.onboarding else None}
+            "worklist": u.worklist(store, today, 100) if u.worklist else {"items": [], "count": 0}, "anomaly_count": len(store.list_anomalies()), "onboarding": u.onboarding(store) if u.onboarding else None}
 
 
 def _bot_state(store: TenantStore, u: "UiContext") -> Dict[str, Any]:
@@ -391,6 +403,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         return r
 
     # ---- pages
+    mount_buyers_screen(app, auth=auth, guarded=guarded, html=html, layout=layout, today_fn=u.today_fn, now_fn=u.now_fn, rates=u.rates, invoice_view=u.invoice_view)
+
     def page(request: Request, builder, data_fn):
         a = auth(request)
         if a is None:

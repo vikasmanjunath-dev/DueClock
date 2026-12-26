@@ -142,6 +142,8 @@ One line per module, from its own description; `tests/core/test_architecture_doc
 - `templates.py` WhatsApp template registry.
 - `theme.py` The one source of UI colour, spacing, radius and target-size tokens, shared by the owner and buyer pages.
 - `jsonlog.py` Optional JSON log lines (T-120)
+- `buyers_screen.py` The Buyers screen: balances and consent per buyer
+- `money.py` One way to write rupees, with Indian grouping
 - `clientip.py` The visitor's address behind a host's proxy (B-091)
 - `tokens.py` Signed, expiring link tokens for the buyer page.
 - `treds.py` TReDS invoice package (F-043)

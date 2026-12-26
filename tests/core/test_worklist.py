@@ -51,6 +51,6 @@ def test_api_dashboard_card_and_page(tmp_path):
     assert w["count"] == 2 and w["items"][0]["invoice"].startswith("Zenith") and "consent" in w["items"][0]["action"] and c.get("/v1/worklist").status_code == 401
     assert c.get("/v1/worklist?limit=1", headers=h).json()["items"].__len__() == 1 and c.get("/v1/worklist?limit=0", headers=h).status_code == 422
     c.post("/app/login", content=f"key={key}", headers={"content-type": "application/x-www-form-urlencoded"})
-    assert "<h2>Today</h2>" in c.get("/app").text and "All 2 items" in c.get("/app").text
+    assert "<h2>Today</h2>" in c.get("/app").text and "All 2 invoices needing attention" in c.get("/app").text
     p = c.get("/app/worklist").text
     assert "Nothing needs attention" not in p and "Zenith / I1" in p
