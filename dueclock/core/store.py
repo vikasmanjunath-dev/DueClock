@@ -1058,7 +1058,7 @@ class TenantStore:
     # ---- what the owner did about a buyer: calls, visits, messages (F04)
     def add_followup(self, buyer_id: str, kind: str, outcome: str, note: str, promised: Optional[str], next_date: Optional[str],
                      invoice_numbers: str, actor: str, at: str) -> str:
-        fid = uuid.uuid4().hex
+        fid = f"{time.time_ns():016x}{uuid.uuid4().hex[:16]}"          # sorts by when it was written, so two notes in one second keep their order
         self.db.execute("INSERT INTO followups (id, tenant_id, buyer_id, kind, outcome, note, promised_date, next_date, invoice_numbers, actor, at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                         (fid, self.tid, buyer_id, kind, outcome, note, promised, next_date, invoice_numbers, actor, at))
         self.audit(actor, "followup.add", f"{buyer_id} {kind} {outcome}")            # the note itself stays out of the audit log

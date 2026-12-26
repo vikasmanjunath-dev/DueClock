@@ -43,7 +43,7 @@ CSS = ROOT_CSS + BASE_CSS + (
     ".btn,button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap);background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--r1);padding:var(--s2) var(--s4);font:inherit;font-weight:600;text-decoration:none}"
     "button.alt,.btn.alt{background:var(--surface);color:var(--accent);border:1px solid var(--accent)}button.red{background:var(--danger)}"
     "input+button,select+button{margin-top:var(--s2)}.row>button{margin-top:0}"
-    "textarea{width:100%}label{font-weight:600;display:block;margin:var(--s2) 0 2px}td label{font-weight:400}select,input,textarea{max-width:100%}.row>div{min-width:0}"
+    "textarea{width:100%}label{font-weight:600;display:block;margin:var(--s2) 0 2px}td label,fieldset label:not([for]){font-weight:400}fieldset{border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0}legend{font-weight:600;padding:0 var(--s1)}select,input,textarea{max-width:100%}.row>div{min-width:0}"
     ".flash{background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:var(--r2);padding:var(--s2) var(--s3);margin:var(--s3) 0}.err{background:var(--danger-bg);border-color:var(--danger-line)}"
     ".fe{color:var(--danger-text);font-size:var(--t2);font-weight:600}.pv{margin:var(--s1) 0}.pv.warn{color:var(--warn-text)}.pv.bad{color:var(--danger-text)}.pv.ok{color:var(--ok-text)}.banner{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0}"
     ".muted{color:var(--muted);font-size:var(--t2)}.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:end}.filters a{display:inline-block;padding:var(--s2) 0;margin-right:var(--s3)}.filters a.on{font-weight:700;text-decoration:none;color:var(--text)}"
@@ -627,9 +627,10 @@ def _cut(total: int, what: str, rest: str) -> str:
 
 
 def _task_link(x: Dict[str, Any]) -> str:
-    """A merged consent task leads to the Buyers screen, where it is done; anything else to its invoice."""
-    if x.get("invoices", 1) > 1:
-        return f'<a href="/app/buyers">{e(x["buyer"])} ({x["invoices"]} invoices)</a>'
+    """A task about the buyer (consent, a call) leads to the buyer's page, where it is done; anything else to its invoice."""
+    if x.get("buyer_level") and x.get("buyer_id"):
+        label = f'{x["buyer"]} ({x["invoices"]} invoices)' if x.get("invoices", 1) > 1 else x["invoice"]
+        return f'<a href="/app/buyers/{e(x["buyer_id"])}">{e(label)}</a>'
     return f'<a href="/app/invoices/{e(x["invoice_id"])}">{e(x["invoice"])}</a>'
 
 

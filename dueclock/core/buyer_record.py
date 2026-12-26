@@ -32,6 +32,16 @@ def _date(raw: str) -> Optional[date]:
         return None
 
 
+def latest_contacts(store: Any) -> Dict[str, Dict[str, Any]]:
+    """For the Today list: each buyer's most recent follow-up, and the call-again date it set (a later follow-up replaces an earlier plan)."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for f in store.followups():                                             # newest first
+        if f["buyer_id"] not in out:
+            out[f["buyer_id"]] = {"last_contact": {"on": date.fromisoformat(ist_date(f["at"])), "kind": KINDS.get(f["kind"], f["kind"]).lower(), "outcome": OUTCOMES.get(f["outcome"], f["outcome"]).lower()},
+                                  "call_again": date.fromisoformat(f["next_date"]) if f["next_date"] else None}
+    return out
+
+
 def gather(store: Any, buyer_id: str, today: date, rates: Any, invoice_view: Callable) -> Optional[Dict[str, Any]]:
     buyer = store.get_buyer(buyer_id)
     if buyer is None:
@@ -105,7 +115,7 @@ def body(d: Dict[str, Any], csrf: str) -> str:
                f'<p class="muted">Tick the bills it covers. Reminders for those bills wait until that date. A buyer who has agreed to messages also gets one confirming it.</p>{boxes}</fieldset>') if boxes else ""
     record = (f'<div class="c"><h2>Write down a follow-up</h2><form method="post" action="/app/buyers/{bid}/followups">{hidden}'
               '<div class="row"><div><label for="fk">How</label><select id="fk" name="kind">' + "".join(f'<option value="{k}">{v}</option>' for k, v in KINDS.items()) + "</select></div>"
-              '<div><label for="fo">What happened</label><select id="fo" name="outcome">' + "".join(f'<option value="{k}">{v}</option>' for k, v in OUTCOMES.items()) + "</select></div></div>"
+              '<div><label for="fo">What happened</label><select id="fo" name="outcome" required><option value="">Choose…</option>' + "".join(f'<option value="{k}">{v}</option>' for k, v in OUTCOMES.items()) + "</select></div></div>"
               f'<label for="fn">Note (optional)</label><textarea id="fn" name="note" rows="3" maxlength="{NOTE_MAX}"></textarea>{promise}'
               f'<label for="fx">Call again on (optional)</label><input id="fx" type="date" name="next" min="{(today + timedelta(days=1)).isoformat()}">'
               '<p><button type="submit">Save follow-up</button></p></form></div>')

@@ -5,6 +5,7 @@ year-end exposure, then scaled by what is blocking progress: a broken promise is
 (waiting or resolving, not chasing). Every item lists the parts of its score so the owner can see why it ranks where it does.
 """
 from __future__ import annotations
+from .buyer_page import fmt_date
 from .money import rupees_sign
 
 from typing import Any, Dict, Sequence
@@ -32,6 +33,9 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     if it.get("promise_note"):
         reasons.append(it["promise_note"])
     today, promised = it["today"], it.get("promised_date")
+    last, again, buyer_level = it.get("last_contact"), it.get("call_again"), False
+    if last:
+        reasons.append(f"last {last['kind']} on {fmt_date(last['on'])}: {last['outcome']}")
     dec = it.get("decision") or {}
     if it["status"] == "DISPUTED":
         dd = it.get("dispute_days")
@@ -42,6 +46,10 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
         action, mult = f"Promise for {promised.isoformat()} was not kept: call the buyer", 1.5
     elif promised and promised >= today:
         action, mult = f"Wait: the buyer promised to pay on {promised.isoformat()}", 0.15
+    elif again and again <= today:
+        action, mult, buyer_level = f"Call the buyer: you planned to on {fmt_date(again)}", 1.6, True
+    elif again:
+        action, mult, buyer_level = f"Wait: you plan to call again on {fmt_date(again)}", 0.2, True
     elif not it["covered"] and od > 0:
         action, mult = "Follow up (not on the statutory clock)", 0.3
     elif od > 0 and not it["opted_in"]:
@@ -59,8 +67,8 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     else:
         return {}
     raw = base + interest_pts + ye_pts
-    return {"invoice": it["invoice"], "invoice_id": it["invoice_id"], "buyer": it["buyer"], "outstanding": out, "overdue_days": od, "action": action,
-            "score": round(raw * mult, 1), "blocked": action.startswith(("Wait", "Resolve")), "why": reasons, "year_end_risk": bool(ye_pts)}
+    return {"invoice": it["invoice"], "invoice_id": it["invoice_id"], "buyer_id": it.get("buyer_id"), "buyer": it["buyer"], "outstanding": out, "overdue_days": od, "action": action,
+            "score": round(raw * mult, 1), "blocked": action.startswith(("Wait", "Resolve")), "buyer_level": buyer_level or action == CONSENT_ACTION, "why": reasons, "year_end_risk": bool(ye_pts)}
 
 
 CONSENT_ACTION = "Record the buyer's consent so reminders can start, or call"
@@ -71,18 +79,18 @@ def per_buyer(items: Sequence[Dict[str, Any]]) -> list:
     (the API keeps one item per invoice)."""
     out, asked = [], {}
     for x in items:
-        if x["action"] != CONSENT_ACTION:
+        if not x.get("buyer_level"):
             out.append(dict(x, invoices=1))
             continue
-        g = asked.get(x["buyer"])
+        g = asked.get((x["buyer"], x["action"]))
         if g is None:
-            asked[x["buyer"]] = g = dict(x, invoices=1)
+            asked[(x["buyer"], x["action"])] = g = dict(x, invoices=1)
             out.append(g)
             continue
         g["invoices"] += 1
         g["outstanding"] = round(g["outstanding"] + x["outstanding"], 2)
         g["overdue_days"] = max(g["overdue_days"], x["overdue_days"])
-        g["why"] = [f"{rupees_sign(g['outstanding'], 0)} outstanding across {g['invoices']} invoices", f"oldest {g['overdue_days']} days overdue"]
+        g["why"] = [f"{rupees_sign(g['outstanding'], 0)} outstanding across {g['invoices']} invoices", f"oldest {g['overdue_days']} days overdue"] + [r for r in g["why"] if r.startswith("last ")]
     for n, x in enumerate(out, 1):
         x["rank"] = n
     return out

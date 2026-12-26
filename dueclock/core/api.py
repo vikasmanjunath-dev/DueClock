@@ -704,6 +704,8 @@ def create_core_app(
         from . import predict as PR
         model, _, _ = _payment_model(store, today)
         ps = _promise_stats(store, today)
+        from .buyer_record import latest_contacts
+        contacts = latest_contacts(store)
         for r in store.list_invoices(include_paid=False):
             res = evaluate_row(r, supplier, today, rates)
             if res.outstanding <= 0:
@@ -713,12 +715,12 @@ def create_core_app(
             promised = date.fromisoformat(r["promised_date"]) if r.get("promised_date") else None
             dec = plan(res, [e["step"] for e in store.events_for_steps(r["id"])], opted_in=opted, now=now_local, paused=bool(r["paused"]), disputed=r["status"] == "DISPUTED", promised_date=promised)
             fye = evaluate_row(r, supplier, financial_year_end(today), rates)
-            items.append({"invoice": f"{r['buyer_name']} / {r['invoice_number']}", "invoice_id": r["id"], "buyer": r["buyer_name"], "outstanding": res.outstanding, "overdue_days": res.overdue_days,
+            items.append({"invoice": f"{r['buyer_name']} / {r['invoice_number']}", "invoice_id": r["id"], "buyer_id": r["buyer_id"], "buyer": r["buyer_name"], "outstanding": res.outstanding, "overdue_days": res.overdue_days,
                           "days_remaining": res.days_remaining, "daily_interest": (res.outstanding * res.annual_interest_rate_pct / 100 / 365) if res.covered and res.is_overdue else 0.0,
                           "covered": res.covered, "status": r["status"], "promised_date": promised, "opted_in": opted, "today": today, "year_end_risk": res.covered and fye.is_overdue and not res.is_overdue,
                           "dispute_days": DP.age_days(store.events_for_invoice(r["id"]), now_fn()) if r["status"] == "DISPUTED" else None,
                           "dispute_files": sum(1 for x in store.list_evidence(r["id"]) if x["kind"] == "BUYER") if r["status"] == "DISPUTED" else 0,
-                          "decision": {"action": dec.action, "step": dec.step, "reason": dec.reason},
+                          "decision": {"action": dec.action, "step": dec.step, "reason": dec.reason}, **contacts.get(r["buyer_id"], {}),
                           "pattern": f"usually pays about {pr.expected_late_days} days after the due date (from {pr.buyer_obs} past invoices)" if pr.buyer_obs >= 3 and pr.expected_late_days >= 10 else "",
                           "promise_note": (f"kept {ps[r['buyer_id']]['kept']} of {ps[r['buyer_id']]['kept'] + ps[r['buyer_id']]['broken']} past promises" if r["buyer_id"] in ps and ps[r["buyer_id"]]["kept"] + ps[r["buyer_id"]]["broken"] >= 2 else "")})
         return W.build(items, limit)

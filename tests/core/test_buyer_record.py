@@ -30,6 +30,11 @@ def post(e, path, data, buyer=None):
     return e.c.post(f"/app/buyers/{buyer or e.buyer}/{path}", content=urlencode({"csrf": token, **data}), headers=FORM)
 
 
+def test_no_outcome_is_chosen_for_the_owner(e):
+    assert '<select id="fo" name="outcome" required><option value="">' in page(e)
+    assert post(e, "followups", {"kind": "call", "outcome": ""}).headers["location"].endswith("err=invalid") and e.store.followups(e.buyer) == []
+
+
 def test_the_page_shows_only_this_buyer(e):
     text = page(e)
     assert "Zenith Tooling" in text and "INV/1" in text and "INV/2" in text and "INV/3" not in text and "Apex" not in text
@@ -124,3 +129,22 @@ def test_the_notes_are_in_exports_and_leave_on_erasure(e):
     assert "Spoke to Ravi" not in "".join(a["detail"] or "" for a in e.store.audit_entries())
     privacy.erase_buyer(e.store, e.buyer, "owner")
     assert all(not f["note"] for f in e.store.followups(e.buyer))
+
+
+def test_today_waits_until_the_call_again_date_and_then_asks(e):
+    post(e, "followups", {"kind": "call", "outcome": "will_check", "next": "2027-01-15"})
+    before = [x for x in e.c.get("/v1/worklist", headers=e.h).json()["items"] if x["buyer"] == "Zenith Tooling"]
+    assert before and all(x["action"] == "Wait: you plan to call again on 15 Jan 2027" for x in before)
+    assert any("last phone call on 11 Jan 2027: will check and come back" in w for w in before[0]["why"])
+    e.now = e.now.replace(day=15)
+    after = [x for x in e.c.get("/v1/worklist", headers=e.h).json()["items"] if x["buyer"] == "Zenith Tooling"]
+    assert all(x["action"] == "Call the buyer: you planned to on 15 Jan 2027" for x in after)
+    e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)                      # four days on, the earlier session has ended
+    today = e.c.get("/app/worklist").text
+    assert "(2 invoices)</a>" in today and today.count("you planned to on 15 Jan 2027") == 1
+
+
+def test_a_later_note_replaces_the_plan(e):
+    post(e, "followups", {"kind": "call", "outcome": "will_check", "next": "2027-01-15"})
+    post(e, "followups", {"kind": "call", "outcome": "note"})
+    assert not any("call again" in x["action"] for x in e.c.get("/v1/worklist", headers=e.h).json()["items"])

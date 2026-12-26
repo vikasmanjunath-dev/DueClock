@@ -276,7 +276,7 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 ### B. The daily follow-up, which has nowhere to be written down today
 - [x] F03 A page per buyer: balances, open bills, consent, contacts, everything that happened
 - [x] F04 Record a call, visit or message: outcome, note, optional promised date on chosen bills, "call again on"
-- [ ] F05 Today brings a buyer back on the "call again on" date and shows the last contact
+- [x] F05 Today brings a buyer back on the "call again on" date and shows the last contact
 - [x] F06 Edit one buyer's mobile and email; a changed number needs consent again
 - [x] F07 New data is in the full export, privacy export and erasure
 
