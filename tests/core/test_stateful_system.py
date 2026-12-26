@@ -22,8 +22,8 @@ from dueclock.core.reminders import IST
 from tests.core.test_reminders import Env, rec
 
 FORM = {"Content-Type": "application/x-www-form-urlencoded"}
-BUYERS = {1: ("Zenith Tooling", "+91 98450 11111"), 2: ("Apex Parts", "+91 98450 22222")}
-BILLS = {1: (1, 100000, "2026-10-01"), 2: (1, 50000, "2026-12-01"), 3: (2, 80000, "2026-11-15"), 4: (2, 25000, "2026-12-28")}
+BUYERS = {1: ("Zenith Tooling", "+91 98450 11111"), 2: ("Apex Parts", "+91 98450 22222"), 3: ("Zenith Unit Two", "98450-11111")}          # ledger 3 is the first firm again, on the same phone
+BILLS = {1: (1, 100000, "2026-10-01"), 2: (1, 50000, "2026-12-01"), 3: (2, 80000, "2026-11-15"), 4: (2, 25000, "2026-12-28"), 5: (3, 60000, "2026-10-20")}
 bills = st.sampled_from(sorted(BILLS))
 buyers = st.sampled_from(sorted(BUYERS))
 

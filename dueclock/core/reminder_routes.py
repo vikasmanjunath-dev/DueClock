@@ -16,6 +16,8 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from .messaging import normalize_mobile
+from .buyer_assistant import opt_out_number
 from .i18n import norm_lang
 from .language_review import offered_languages
 from .channels import CHANNELS, valid_email
@@ -37,7 +39,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
 
     @app.delete("/v1/buyers/{buyer_id}/opt-in")
     def opt_out(buyer_id: str, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
-        if not store.opt_out(buyer_id, now_fn().isoformat(timespec="seconds")):
+        if not opt_out_number(store, normalize_mobile((store.get_buyer(buyer_id) or {}).get("mobile")), now_fn().isoformat(timespec="seconds"), also=buyer_id, actor="seller"):
             raise HTTPException(status_code=404, detail="buyer not found")
         return {"buyer_id": buyer_id, "opted_in": False}
 

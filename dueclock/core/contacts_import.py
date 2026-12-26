@@ -13,10 +13,11 @@ from typing import Any, Dict, List
 
 from .channels import valid_email
 from .messaging import normalize_mobile
+from .names import buyer_key, legacy_key
 
 MAX_ROWS = 2000
-HEADERS = {"name": ("buyer", "buyer name", "party", "party name", "customer", "customer name", "name", "ledger", "ledger name"),
-           "mobile": ("mobile", "mobile no", "mobile number", "phone", "phone no", "phone number", "whatsapp", "whatsapp no", "contact", "contact no"),
+HEADERS = {"name": ("buyer", "buyer name", "party", "party name", "customer", "customer name", "name", "ledger", "ledger name", "party s name", "name of ledger", "buyer s name", "customer s name"),
+           "mobile": ("mobile", "mobile no", "mobile number", "phone", "phone no", "phone number", "whatsapp", "whatsapp no", "contact", "contact no", "phone mobile no", "mobile phone", "contact number", "whatsapp number", "cell", "cell no"),
            "email": ("email", "e mail", "email id", "email address")}
 
 
@@ -64,7 +65,7 @@ def plan(text: str, buyers: List[Dict[str, Any]], overwrite: bool = False) -> Di
         elif not name or not (mobile or email):
             row.update(status="invalid", reason="needs a name and a mobile or email")
         else:
-            hits = by_key.get(" ".join(name.lower().split()), [])
+            hits = by_key.get(buyer_key(name)) or by_key.get(legacy_key(name), [])          # match names the way the Tally sync does
             if not hits:
                 row.update(status="unmatched", reason="no buyer with this name")
             elif len(hits) > 1:
@@ -75,7 +76,8 @@ def plan(text: str, buyers: List[Dict[str, Any]], overwrite: bool = False) -> Di
                 changes, conflicts = {}, []
                 for f, new in (("mobile", mobile), ("email", email)):
                     old = b.get(f)
-                    if new and new != old:
+                    held = (normalize_mobile(old) or old) if f == "mobile" else (old or "").lower() or None          # the same number typed differently is not a change
+                    if new and new != held:
                         if old and not overwrite:
                             conflicts.append(f)
                         else:

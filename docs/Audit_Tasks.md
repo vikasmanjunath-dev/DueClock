@@ -305,3 +305,6 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] G07 Hostile text in notes, replies, names and narrations on every screen and CSV
 - [ ] G08 CI green on the last commit, three PostgreSQL passes included
 - [x] G09 Statement of account to print or download from the buyer page, and tap to call
+- [x] G10 One phone number is one person: daily limit and owner's stop (B-117)
+- [x] G11 Indian bank statement layouts; money out never read as money in (B-118, B-119)
+- [x] G12 Contacts import matches numbers and names as the sync does (B-120)
