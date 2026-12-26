@@ -1228,8 +1228,9 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                 return ("", "invalid_amount")
             try:
                 u.add_adjustment(s, invoice_id, f.get("kind", ""), on, amount, (f.get("note") or "")[:200], "owner screen")
-            except (ValueError, LookupError):
-                return ("", "invalid")
+            except (ValueError, LookupError) as ex:
+                from .adjustments import AlreadyRecorded
+                return ("", "already_recorded" if isinstance(ex, AlreadyRecorded) else "invalid")
             return "adjustment"
         return await invoice_action(request, invoice_id, fn)
 

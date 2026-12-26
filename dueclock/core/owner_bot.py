@@ -123,8 +123,9 @@ def _execute(store: Any, pend: Dict[str, Any], ctx: BotCtx, actor: str) -> str:
             return f"Not recorded: only {_rs(owed)} is outstanding on that invoice now."
         try:
             ctx.add_adjustment(store, p["invoice_id"], "payment", ctx.today, p["amount"], "recorded by WhatsApp", actor)
-        except (ValueError, LookupError):
-            return "That could not be recorded; open DueClock to check the invoice."
+        except (ValueError, LookupError) as ex:
+            from .adjustments import AlreadyRecorded
+            return "That payment is already recorded." if isinstance(ex, AlreadyRecorded) else "That could not be recorded; open DueClock to check the invoice."
         return f"Recorded {_rs(p['amount'])}. Interest now follows it."
     if k in ("approve", "reject"):
         return ("Done: " + k + "d.") if store.decide_approval(p["id"], k == "approve", actor) else "That approval is no longer waiting (someone else decided, or you asked for it yourself)."

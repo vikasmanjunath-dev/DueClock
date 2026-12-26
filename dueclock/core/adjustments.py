@@ -101,3 +101,16 @@ def simulate(original: float, due: date, as_of: date, monthly_rate: Callable[[in
                     take = min(C, x); C -= take; paid_interest += take
                 x -= take
     return {"principal_outstanding": float(P), "interest_outstanding": float(R + C), "interest_paid": float(paid_interest)}
+
+
+REPEAT_SECONDS = 120
+
+
+class AlreadyRecorded(ValueError):
+    """The same entry, typed by hand, a moment ago: a double click or a retried request, not a second credit note."""
+
+
+def entered_just_now(existing, kind: str, event_date: str, paise: int, note: str, now: str) -> bool:
+    from datetime import datetime
+    return any(a["source"] == "manual" and a["kind"] == kind and a["event_date"] == event_date and a["paise"] == paise and (a["note"] or "") == note[:200]
+               and abs((datetime.fromisoformat(now) - datetime.fromisoformat(a["created_at"])).total_seconds()) < REPEAT_SECONDS for a in existing)

@@ -5,9 +5,9 @@ ticked, that date is recorded as their promise on those bills, which holds remin
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from html import escape as e
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
@@ -21,6 +21,7 @@ from .store import ist_date, ist_stamp
 KINDS = {"call": "Phone call", "visit": "Visit", "message": "Message", "other": "Other"}
 OUTCOMES = {"promised": "Promised to pay", "will_check": "Will check and come back", "no_answer": "No answer", "problem": "Says something is wrong", "note": "Note only"}
 PROMISE_MAX_DAYS = 180
+REPEAT_SECONDS = 120
 NOTE_MAX = 500
 TIMELINE = 60
 
@@ -30,6 +31,12 @@ def _date(raw: str) -> Optional[date]:
         return date.fromisoformat(raw)
     except ValueError:
         return None
+
+
+def _just_saved(earlier: List[Dict[str, Any]], entry: Dict[str, Any], now: str) -> bool:
+    if not earlier or any((earlier[0][k] or "") != (v or "") for k, v in entry.items()):
+        return False
+    return abs((datetime.fromisoformat(now) - datetime.fromisoformat(earlier[0]["at"])).total_seconds()) < REPEAT_SECONDS
 
 
 def latest_contacts(store: Any) -> Dict[str, Dict[str, Any]]:
@@ -176,8 +183,11 @@ def mount_buyer_record(app: FastAPI, *, auth: Callable, guarded: Callable, html:
         if ticked and promised is None:
             return to(buyer_id, err="invalid_date")
         actor, now = request.state.actor, now_fn().isoformat(timespec="seconds")
-        store.add_followup(buyer_id, kind, outcome, f.get("note", "").strip()[:NOTE_MAX], promised.isoformat() if promised else None,
-                           again.isoformat() if again else None, ", ".join(sorted(r["invoice_number"] for r in ticked)), actor, now)
+        entry = {"kind": kind, "outcome": outcome, "note": f.get("note", "").strip()[:NOTE_MAX], "promised_date": promised.isoformat() if promised else None,
+                 "next_date": again.isoformat() if again else None, "invoice_numbers": ", ".join(sorted(r["invoice_number"] for r in ticked))}
+        if _just_saved(store.followups(buyer_id), entry, now):                  # a double click or a resent form
+            return to(buyer_id, msg="saved")
+        store.add_followup(buyer_id, *entry.values(), actor, now)
         for r in ticked:
             store.set_promise(r["id"], promised.isoformat())
             store.add_event(r["id"], None, "promise", {"date": promised.isoformat(), "by_owner": True}, at=now)

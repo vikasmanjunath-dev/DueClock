@@ -271,7 +271,7 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 
 ### A. Debug: find what example tests cannot
 - [x] F01 Stateful random test of the whole system (sync, payments, matches, disputes, promises, consent, reminder runs) with invariants: balance never negative; no message without consent; at most one per buyer per day; nothing to paid/disputed/paused; screens never 500
-- [ ] F02 Same actions sent twice and in the wrong order (double clicks, back button, stale forms)
+- [x] F02 Same actions sent twice and in the wrong order (double clicks, back button, stale forms)
 
 ### B. The daily follow-up, which has nowhere to be written down today
 - [x] F03 A page per buyer: balances, open bills, consent, contacts, everything that happened
@@ -288,7 +288,7 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] F10 Trend of outstanding and overdue over time, from the daily snapshots
 
 ### E. Trying DueClock before installing the connector
-- [ ] F11 Upload open bills as a spreadsheet, only while no Tally sync has ever arrived
+- [ ] F11 Upload open bills as a spreadsheet, only while no Tally sync has ever arrived. Held for the owner: a second way in risks the same bill appearing twice once Tally connects, and widens the product past TallyPrime users
 
 ### F. Walk and close
 - [ ] F12 Walk every new screen at desktop and phone width, keyboard only

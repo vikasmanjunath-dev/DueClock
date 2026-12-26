@@ -389,8 +389,10 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
             return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_date_1"), lang, token), 400)
         if not (today < d <= today + timedelta(days=PROMISE_MAX_DAYS)):
             return _html(render_notice_page(_tr(lang, "bad_date_t"), _tr(lang, "bad_date_2", n=PROMISE_MAX_DAYS), lang, token), 400)
+        told = [ev["payload"] for ev in store.events_for_invoice(row["id"]) if ev["kind"] == "promise" and not ev["payload"].get("by_owner")]
         store.set_promise(row["id"], d.isoformat())
-        store.add_event(row["id"], link["id"], "promise", {"date": d.isoformat()}, at=now_fn().isoformat(timespec="seconds"))
+        if not told or told[-1].get("date") != d.isoformat():                    # sending the same date again is not a second promise
+            store.add_event(row["id"], link["id"], "promise", {"date": d.isoformat()}, at=now_fn().isoformat(timespec="seconds"))
         return RedirectResponse(f"/p/{token}?done=promise&lang={lang}", status_code=303)
 
     @app.post("/p/{token}/dispute")

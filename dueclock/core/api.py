@@ -35,7 +35,7 @@ from .messaging import MessageSender, sender_from_env
 from .rates import RateTable
 from . import clientip, jsonlog
 from .reminders import ReminderEngine
-from .store import ControlPlane, TenantStore, to_paise, to_rupees
+from .store import ControlPlane, TenantStore, now_iso, to_paise, to_rupees
 from .owner_ui import UiContext, mount_owner_ui
 from .scan_ui import mount_scan
 from .tokens import SessionSigner, TokenSigner, load_secret, same
@@ -1097,6 +1097,9 @@ def create_core_app(
             raise LookupError("invoice not found")
         if kind not in KINDS or not 0 < amount <= 1e9 or on > today_fn() or len(store.list_adjustments(invoice_id)) >= 200:
             raise ValueError(f"kind must be one of {', '.join(KINDS)}; amount positive; date not in the future")
+        from .adjustments import AlreadyRecorded, entered_just_now
+        if entered_just_now(store.list_adjustments(invoice_id), kind, on.isoformat(), to_paise(amount), note or "", now_iso()):
+            raise AlreadyRecorded("that entry was recorded a moment ago; to record a second one for the same amount, give it a different note")
         store.add_adjustment(invoice_id, kind, on.isoformat(), to_paise(amount), "manual", f"manual:{uuid.uuid4().hex[:12]}", False, note)
         store.audit(actor, "adjustment.add", f"{invoice_id} {kind} {amount} on {on}")
     app.state.add_adjustment = _add_adjustment
@@ -1109,7 +1112,8 @@ def create_core_app(
         except LookupError:
             raise HTTPException(status_code=404, detail="invoice not found")
         except ValueError as e:
-            raise HTTPException(status_code=422, detail=str(e))
+            from .adjustments import AlreadyRecorded
+            raise HTTPException(status_code=409 if isinstance(e, AlreadyRecorded) else 422, detail=str(e))
         return {"adjustments": store.list_adjustments(invoice_id)}
 
     @app.get("/v1/invoices/{invoice_id}/adjustments")

@@ -160,6 +160,9 @@ def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[s
         credit = store.get_credit(credit_id)                            # read under the lock: another assignment may just have used it
         if credit["status"] == "ignored":
             raise ReconError("credit is ignored")
+        held = {x["invoice_id"] for m in store.matches_for_credit(credit_id) if m["status"] == "confirmed" for x in m["allocations"]}
+        if held & {x["invoice_id"] for x in allocations}:                       # a resent form would otherwise count the same money against the bill again
+            raise ReconError("this credit is already assigned to that invoice; undo it first to change the amount")
         _check_allocations(store, credit, allocations, credit["matched_paise"])
         _apply(store, allocations, +1)
         mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=who(actor), at=at)
