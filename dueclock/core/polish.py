@@ -38,12 +38,16 @@ def _dates(text: str) -> str:
     return _ISO.sub(one, text)
 
 
+_DATE_CELL = re.compile(r'<td((?:\s+(?!class=)[a-z-]+="[^"<>]*")*)>(\d{1,2} [A-Z][a-z]{2} \d{4})</td>')          # a date alone in a cell stays on one line
+
+
 def readable_dates(html: str) -> str:
     """ISO dates in visible text become "1 Jan 2027" and machine timestamps (with a T) become IST. Attributes, form values, code and
     anything marked translate="no" (wording someone signs or typed) are not touched."""
     parts = _RAW.split(html)
     for i in range(0, len(parts), 3):
         parts[i] = re.sub(r">([^<>]+)<", lambda m: f">{_dates(m.group(1))}<", parts[i])
+        parts[i] = _DATE_CELL.sub(r'<td class="nowrap"\1>\2</td>', parts[i])
     return "".join(p for i, p in enumerate(parts) if i % 3 != 2)
 
 

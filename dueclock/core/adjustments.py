@@ -110,7 +110,7 @@ class AlreadyRecorded(ValueError):
     """The same entry, typed by hand, a moment ago: a double click or a retried request, not a second credit note."""
 
 
-def entered_just_now(existing, kind: str, event_date: str, paise: int, note: str, now: str) -> bool:
+def entered_just_now(existing: Sequence[Mapping[str, Any]], kind: str, event_date: str, paise: int, note: str, now: str) -> bool:
     from datetime import datetime
     return any(a["source"] == "manual" and a["kind"] == kind and a["event_date"] == event_date and a["paise"] == paise and (a["note"] or "") == note[:200]
                and abs((datetime.fromisoformat(now) - datetime.fromisoformat(a["created_at"])).total_seconds()) < REPEAT_SECONDS for a in existing)

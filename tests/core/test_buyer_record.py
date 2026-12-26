@@ -1,6 +1,7 @@
 """F03-F07: the buyer's own page, follow-up notes, contact changes, and where the new data goes."""
 import io
 import re
+from datetime import timedelta
 import zipfile
 from urllib.parse import urlencode
 
@@ -152,3 +153,22 @@ def test_a_later_note_replaces_the_plan(e):
 
 def test_a_phone_shows_the_column_names_beside_each_value(e):
     assert '<td data-label="Outstanding"' in page(e) and '<td data-label="Position"' in page(e)
+
+
+def test_deleting_a_mistaken_note_lifts_the_hold_it_created(e):
+    bill = e.invoices()["INV/1"]["id"]
+    post(e, "followups", {"kind": "call", "outcome": "promised", "promised": "2027-01-20", "bill_" + bill: "on"})
+    assert e.store.get_invoice(bill)["promised_date"] == "2027-01-20"
+    fid = e.store.followups(e.buyer)[0]["id"]
+    post(e, f"followups/{fid}/delete", {})
+    assert e.store.get_invoice(bill)["promised_date"] is None and not [x for x in e.store.events_for_invoice(bill) if x["kind"] == "promise"]
+
+
+def test_deleting_the_later_of_two_notes_returns_to_the_earlier_date(e):
+    bill = e.invoices()["INV/1"]["id"]
+    post(e, "followups", {"kind": "call", "outcome": "promised", "promised": "2027-01-20", "bill_" + bill: "on"})
+    e.now = e.now + timedelta(minutes=10)
+    post(e, "followups", {"kind": "call", "outcome": "promised", "promised": "2027-02-01", "bill_" + bill: "on"})
+    fid = e.store.followups(e.buyer)[0]["id"]
+    post(e, f"followups/{fid}/delete", {})
+    assert e.store.get_invoice(bill)["promised_date"] == "2027-01-20"

@@ -30,3 +30,10 @@ def test_older_than_half_a_year_is_left_out_and_tenants_do_not_mix(tmp_path):
     e.store.record_snapshot("2027-01-10", {"outstanding": 2, "overdue": 2, "overdue_count": 1, "interest": 0})
     assert "The chart starts once" in e.c.get("/app/insights").text
     assert [r["day"] for r in e.store.snapshots("2000-01-01")] == ["2025-01-01", "2027-01-10"]
+
+
+def test_a_date_alone_in_a_table_cell_does_not_split_over_two_lines():
+    from dueclock.core.polish import readable_dates
+    out = readable_dates('<table><tr><td>2027-01-05</td><td data-label="Due">5 Jan 2027</td><td class="muted">2027-01-05</td><td>paid on 2027-01-05</td></tr></table>')
+    assert '<td class="nowrap">5 Jan 2027</td>' in out and '<td class="nowrap" data-label="Due">5 Jan 2027</td>' in out
+    assert '<td class="muted">5 Jan 2027</td>' in out and "<td>paid on 5 Jan 2027</td>" in out
