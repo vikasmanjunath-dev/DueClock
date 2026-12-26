@@ -1308,8 +1308,9 @@ class TenantStore:
         n_notes = 0
         for ev in self.db.query("SELECT e.id, e.payload FROM buyer_events e JOIN invoices i ON i.id = e.invoice_id WHERE e.tenant_id = ? AND i.buyer_id = ?", (self.tid, buyer_id)):
             p = _j.loads(ev["payload"] or "{}")
-            if "note" in p:
+            if "note" in p or "reply" in p:
                 p.pop("note", None)
+                p.pop("reply", None)
                 self.db.execute("UPDATE buyer_events SET payload = ? WHERE id = ? AND tenant_id = ?", (_j.dumps(p), ev["id"], self.tid))
                 n_notes += 1
         n_notes += self.db.execute("UPDATE followups SET note = '' WHERE tenant_id = ? AND buyer_id = ? AND note IS NOT NULL AND note <> ''", (self.tid, buyer_id))

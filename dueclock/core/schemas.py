@@ -82,6 +82,7 @@ class DisputeResolveIn(BaseModel):
     resolved: bool = True
     outcome: Optional[str] = None            # one of disputes.OUTCOMES; optional so older callers keep working
     note: str = ""
+    reply: str = ""                          # shown to the buyer on their page
 
 
 class ImportIn(BaseModel):

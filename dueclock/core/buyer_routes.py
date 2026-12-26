@@ -71,12 +71,12 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         clock = view["clock"]
         blocked = {"REGISTERED_AFTER_SUPPLY", "SUPPLIER_PROFILE_INCOMPLETE"} & set(clock["review_flags"])
         status = "PAID" if row["status"] == "PAID" or view["outstanding"] <= 0 else ("DISPUTED" if row["status"] == "DISPUTED" else "OPEN")
-        d_on, d_reason, d_closed = None, "", None
+        d_on, d_reason, d_closed, d_how = None, "", None, {}
         for ev in store.events_for_invoice(row["id"]):
             if ev["kind"] == "dispute":
-                d_on, d_reason, d_closed = date.fromisoformat(ist_date(ev["at"])), (ev["payload"] or {}).get("reason", ""), None
+                d_on, d_reason, d_closed, d_how = date.fromisoformat(ist_date(ev["at"])), (ev["payload"] or {}).get("reason", ""), None, {}
             elif ev["kind"] == "dispute_resolved" and d_on:
-                d_closed = date.fromisoformat(ist_date(ev["at"]))
+                d_closed, d_how = date.fromisoformat(ist_date(ev["at"])), ev["payload"] or {}
         due = date.fromisoformat(clock["due_date"])
         fy_end = financial_year_end(due)
         return render_invoice_page(PageData(
@@ -88,7 +88,8 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
             promised_date=date.fromisoformat(row["promised_date"]) if row.get("promised_date") else None,
             scan_url=scan_url, privacy_url=privacy_url, grievance_email=_grievance(store), notice=notice, lang=lang, languages=offered_languages(), payref=payref(store.tid, row["id"]),
             received_date=date.fromisoformat(row["acceptance_date"]) if row.get("acceptance_date") else None,
-            terms_offer=store.open_terms_offer(row["buyer_id"]) is not None, dispute_on=d_on, dispute_reason=d_reason, dispute_closed=d_closed))
+            terms_offer=store.open_terms_offer(row["buyer_id"]) is not None, dispute_on=d_on, dispute_reason=d_reason, dispute_closed=d_closed,
+            dispute_outcome=d_how.get("outcome", ""), dispute_reply=d_how.get("reply", "")))
 
     @app.get("/p/{token}", response_class=HTMLResponse)
     def buyer_page(token: str, request: Request, done: str = "") -> HTMLResponse:
