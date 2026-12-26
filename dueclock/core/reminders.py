@@ -142,7 +142,10 @@ class ReminderEngine:
             row = c.store.get_invoice(ev["invoice_id"])
             if row is None or row["status"] in ("PAID", "DISPUTED") or row["paused"]:
                 continue
+            owed = self._owed(c, row)
             day = ev["payload"].get("date")
+            if owed <= 0:
+                continue
             if not day or day != row.get("promised_date") or day < c.local.date().isoformat():
                 continue                                            # replaced by a later promise, or already past
             step = f"S6:{day}"
@@ -156,7 +159,7 @@ class ReminderEngine:
                 continue
             if self._capped(c, row):
                 continue
-            if self._deliver(c, row, step, seller, amount=to_rupees(row["outstanding_paise"]), when=date.fromisoformat(day)):
+            if self._deliver(c, row, step, seller, amount=owed, when=date.fromisoformat(day)):
                 c.out.confirmations += 1
 
     def _receipts(self, c: "_Ctx", seller: str) -> None:
@@ -182,7 +185,7 @@ class ReminderEngine:
             return
         for ev in c.store.due_retries(c.now.isoformat(timespec="seconds")):
             row = c.store.get_invoice(ev["invoice_id"])
-            if row is None or row["status"] in ("PAID", "DISPUTED") and step_key(ev["step"]) not in ("S6", "S7"):
+            if row is None or step_key(ev["step"]) != "S7" and self._closed(c, row):
                 c.store.update_event(ev["id"], status="failed", error="invoice no longer open")
                 continue
             if step_key(ev["step"]) == "S7" and row["status"] != "PAID" and row["outstanding_paise"] > (row.get("unposted_paise") or 0):
@@ -195,7 +198,7 @@ class ReminderEngine:
                 return
         for ev in c.store.pending_fallbacks():                      # delivery receipts said "undeliverable": try the next channel once
             row = c.store.get_invoice(ev["invoice_id"])
-            if row is None or row["status"] in ("PAID", "DISPUTED"):
+            if row is None or step_key(ev["step"]) != "S7" and self._closed(c, row):
                 c.store.update_event(ev["id"], detail=json.dumps({**self._detail(ev), "fallback": "closed"}))
                 continue
             if row["paused"] or self._promise_pending(c, row, ev["step"]) or self._capped(c, row) or not c.store.claim_fallback(ev["id"], ev["detail"]):
@@ -203,6 +206,13 @@ class ReminderEngine:
             self._after_failed_delivery(c, ev, row, seller)
             if c.out.status != "ok":
                 return
+
+    def _owed(self, c: "_Ctx", row: Dict[str, Any]) -> float:
+        """What the screens say is still owed, in rupees: Tally's balance less matched bank money and recorded payments and credit notes. Messages quote this figure."""
+        return evaluate_row(row, c.store.get_supplier(), c.local.date(), self.rates).outstanding
+
+    def _closed(self, c: "_Ctx", row: Dict[str, Any]) -> bool:
+        return row["status"] in ("PAID", "DISPUTED") or self._owed(c, row) <= 0
 
     @staticmethod
     def _promise_pending(c: "_Ctx", row: Dict[str, Any], step: str) -> bool:
@@ -295,7 +305,7 @@ class ReminderEngine:
             c.store.update_event(ev["id"], status="failed", error="no valid address, consent or sender for " + channel)
             return False
         step = ev["step"]
-        amount = to_rupees(row["amount_paise"] if step_key(step) == "S7" else row["outstanding_paise"])
+        amount = to_rupees(row["amount_paise"]) if step_key(step) == "S7" else self._owed(c, row)
         when = date.fromisoformat(row["promised_date"]) if step_key(step) == "P1" and row.get("promised_date") else \
             (date.fromisoformat(step.split(":", 1)[1]) if ":" in step else c.local.date())
         if step_key(step) in ("S1", "S2", "S3", "S4", "S5"):

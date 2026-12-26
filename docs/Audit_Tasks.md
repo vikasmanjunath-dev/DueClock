@@ -265,3 +265,31 @@ Open:
 - [x] E22 Buyer tax note speaks of 31 March in the past tense once that date has gone
 - [x] E23 "Add a person" defaults to the least powerful role, not owner
 - [x] E24 Empty tables span their columns
+## Sixth batch (2026-12-26): close the daily loop, then break it on purpose
+
+Order: debug the core first (stateful tests), then build what the daily routine lacks, then walk it again.
+
+### A. Debug: find what example tests cannot
+- [x] F01 Stateful random test of the whole system (sync, payments, matches, disputes, promises, consent, reminder runs) with invariants: balance never negative; no message without consent; at most one per buyer per day; nothing to paid/disputed/paused; screens never 500
+- [ ] F02 Same actions sent twice and in the wrong order (double clicks, back button, stale forms)
+
+### B. The daily follow-up, which has nowhere to be written down today
+- [x] F03 A page per buyer: balances, open bills, consent, contacts, everything that happened
+- [x] F04 Record a call, visit or message: outcome, note, optional promised date on chosen bills, "call again on"
+- [ ] F05 Today brings a buyer back on the "call again on" date and shows the last contact
+- [x] F06 Edit one buyer's mobile and email; a changed number needs consent again
+- [x] F07 New data is in the full export, privacy export and erasure
+
+### C. What the buyer sees
+- [ ] F08 A closed dispute shows its outcome to the buyer, in their language (draft wording)
+- [ ] F09 The supplier's short reply to a dispute appears on the buyer's page
+
+### D. Seeing progress
+- [ ] F10 Trend of outstanding and overdue over time, from the daily snapshots
+
+### E. Trying DueClock before installing the connector
+- [ ] F11 Upload open bills as a spreadsheet, only while no Tally sync has ever arrived
+
+### F. Walk and close
+- [ ] F12 Walk every new screen at desktop and phone width, keyboard only
+- [ ] F13 Full suite, CI with three PostgreSQL passes, push

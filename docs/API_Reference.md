@@ -244,6 +244,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `GET` | `/app/ask` |
 | `GET` | `/app/audit.csv` |
 | `GET` | `/app/buyers` |
+| `GET` | `/app/buyers/{buyer_id}` |
 | `GET` | `/app/clients` |
 | `GET` | `/app/clients.csv` |
 | `GET` | `/app/clients/invoices.csv` |
@@ -287,6 +288,9 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/app/anomalies/{anomaly_id}/dismiss` |
 | `POST` | `/app/approvals/{approval_id}/decide` |
 | `POST` | `/app/buyers/{buyer_id}/consent` |
+| `POST` | `/app/buyers/{buyer_id}/contact` |
+| `POST` | `/app/buyers/{buyer_id}/followups` |
+| `POST` | `/app/buyers/{buyer_id}/followups/{followup_id}/delete` |
 | `POST` | `/app/clients/bulk` |
 | `POST` | `/app/clients/leave` |
 | `POST` | `/app/clients/{tenant_id}/open` |

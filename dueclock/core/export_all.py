@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Sequence
 
 from .csvsafe import cell
 
-FILES = ("invoices.csv", "buyers.csv", "adjustments.csv", "bank_credits.csv", "matches.csv", "reminders.csv", "buyer_events.csv", "consent.csv", "agreements.csv",
+FILES = ("invoices.csv", "buyers.csv", "adjustments.csv", "bank_credits.csv", "matches.csv", "reminders.csv", "buyer_events.csv", "followups.csv", "consent.csv", "agreements.csv",
          "privacy_requests.csv", "evidence.csv", "business.csv", "audit_log.csv")
 MAX_EVIDENCE_BYTES = 200 * 1024 * 1024          # the zip is built in memory; past this the files are listed in evidence.csv and fetched one by one
 
@@ -60,6 +60,7 @@ def tables(store, include_contacts: bool) -> Dict[str, str]:
     out["bank_credits.csv"] = _csv(["id", "txn_date", "amount_rs", "utr", "narration", "payer_name", "payer_vpa", "source", "status", "matched_rs", "imported_at"],
                                    [[r["id"], r["txn_date"], rupees(r["amount_paise"]), r["utr"], r["narration"], r["payer_name"], r["payer_vpa"], r["source"], r["status"], rupees(r["matched_paise"]), r["imported_at"]] for r in d["bank_credits"]])
     out["buyer_events.csv"] = _csv(["invoice_id", "kind", "at", "detail"], [[r["invoice_id"], r["kind"], r["at"], r["payload"]] for r in d["buyer_events"]])
+    out["followups.csv"] = _plain(d["followups"], ["buyer_id", "at", "kind", "outcome", "note", "promised_date", "next_date", "invoice_numbers", "actor"])
     out["matches.csv"] = _plain(d["matches"], ["id", "credit_id", "status", "method", "allocations", "created_at", "confirmed_at", "confirmed_by"])
     out["reminders.csv"] = _plain(d["reminders"], ["invoice_id", "step", "channel", "status", "language", "attempts", "created_at", "sent_at", "delivered_at", "read_at", "error"])
     out["consent.csv"] = _plain(d["consent"], ["buyer_id", "purpose", "channel", "action", "source", "actor", "at"])

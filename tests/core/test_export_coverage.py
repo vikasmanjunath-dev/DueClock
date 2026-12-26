@@ -7,7 +7,7 @@ from dueclock.core import export_all
 from dueclock.core.store import TENANT_SCHEMA
 from tests.core.test_export_all import env, read
 
-EXPORTED = {"invoices", "buyers", "adjustments", "bank_credits", "matches", "reminder_events", "buyer_events", "consent_ledger", "terms_offers",
+EXPORTED = {"invoices", "buyers", "adjustments", "bank_credits", "matches", "reminder_events", "buyer_events", "followups", "consent_ledger", "terms_offers",
             "privacy_requests", "evidence", "suppliers", "audit_log"}
 PDF = b"%PDF-1.4\n proof of delivery \n%%EOF"
 

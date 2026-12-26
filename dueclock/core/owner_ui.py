@@ -25,6 +25,7 @@ from . import oidc
 from .csvsafe import cell as _csv_cell
 from .envcfg import number
 from .store import SIGNED_IN_ACTOR
+from .buyer_record import mount_buyer_record
 from .buyers_screen import mount_buyers_screen
 from .owner_pages import layout
 from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, ROLE, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
@@ -413,6 +414,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     # ---- pages
     mount_buyers_screen(app, auth=auth, guarded=guarded, html=html, layout=layout, today_fn=u.today_fn, now_fn=u.now_fn, rates=u.rates, invoice_view=u.invoice_view)
+
+    mount_buyer_record(app, auth=auth, guarded=guarded, html=html, layout=layout, not_found=not_found_page, today_fn=u.today_fn, now_fn=u.now_fn, rates=u.rates, invoice_view=u.invoice_view)
 
     def page(request: Request, builder, data_fn):
         a = auth(request)
