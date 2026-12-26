@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import os
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -118,6 +119,14 @@ def _page_no(request) -> int:
     return int(raw) if raw.isdigit() and len(raw) < 7 else 1
 
 
+def _matches(row: Dict[str, Any], q: str) -> bool:
+    """A buyer name, an invoice number, or an amount as people type it: 920000, 9,20,000 or ₹9,20,000.00."""
+    if q.lower() in f'{row["buyer"]} {row["number"]}'.lower():
+        return True
+    bare = re.sub(r"^(?:rs\.?|inr|₹)\s*", "", q.strip(), flags=re.I).replace(",", "")
+    return bool(re.fullmatch(r"\d+(?:\.\d{1,2})?", bare)) and abs(row["outstanding"] - float(bare)) < (0.005 if "." in bare else 1)
+
+
 def dashboard_data(store: TenantStore, u: UiContext, flt: str, q: str = "", sort: str = "due", page: int = 1, cap: int = 0) -> Dict[str, Any]:
     today, sup = u.today_fn(), store.get_supplier()
     incomplete = sup is None or (sup.get("category") or "UNKNOWN") == "UNKNOWN" or (sup.get("activity") or "UNKNOWN") == "UNKNOWN"
@@ -147,7 +156,7 @@ def dashboard_data(store: TenantStore, u: UiContext, flt: str, q: str = "", sort
             "disputed": lambda r: r["disputed"], "attention": lambda r: r["attention"]}[flt if flt in counts else "all"]
     q = " ".join(q.split())[:80]
     sort = sort if sort in ("due", "amount", "buyer") else "due"
-    shown = [r for r in rows if keep(r) and q.lower() in f'{r["buyer"]} {r["number"]}'.lower()]
+    shown = [r for r in rows if keep(r) and _matches(r, q)]
     if sort == "amount":
         shown.sort(key=lambda x: -x["outstanding"])
     elif sort == "buyer":
@@ -193,7 +202,7 @@ def invoice_data(store: TenantStore, u: UiContext, row: Dict[str, Any]) -> Dict[
                 "dispute_resolved": __import__("dueclock.core.disputes", fromlist=["label"]).label(p)}.get(e["kind"], e["kind"])
         tl.append({"at": e["at"], "text": text})
     tl.sort(key=lambda x: x["at"], reverse=True)
-    return {"view": v, "badges": _badges(row, v, today), "opted_in": bool(row.get("opt_in_at") and not row.get("opted_out_at")), "opted_out_at": row.get("opted_out_at"), "paused": bool(row["paused"]),
+    return {"today": today, "view": v, "badges": _badges(row, v, today), "opted_in": bool(row.get("opt_in_at") and not row.get("opted_out_at")), "opted_out_at": row.get("opted_out_at"), "paused": bool(row["paused"]),
             "rates_checked": getattr(u.rates, "verified_through", None), "dispute_days": (__import__("dueclock.core.disputes", fromlist=["age_days"]).age_days(store.events_for_invoice(row["id"]), u.now_fn()) if row["status"] == "DISPUTED" else None), "agreement": bool(row["buyer_agreement"]), "tally_days": int(row.get("agreed_credit_days") or 0), "curve": u.clock_curve(store, row, today) if u.clock_curve else None, "prediction": next((p for p in u.predictions(store, today)["predictions"] if p["invoice_id"] == row["id"]), None) if u.predictions else None, "evidence": store.list_evidence(row["id"]), "extractions": store.list_extractions(row["id"]), "adjustments": store.list_adjustments(row["id"]), "promises": (u.promise_stats(store, today).get(row["buyer_id"]) if u.promise_stats else None), "terms": store.list_terms(row["buyer_id"])[:5], "pack": __import__("dueclock.core.packs", fromlist=["current"]).current(store), "agreement_from": row.get("buyer_agreement_from"), "link_url": link_url, "link_expires": link_exp or "", "link_views": views,
             "next_step": _next_step(store, row, v["clock"], today), "timeline": tl[:60]}
 

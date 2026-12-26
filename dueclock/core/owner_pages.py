@@ -13,7 +13,8 @@ from html import escape as e
 from typing import Any, Dict, Sequence, Tuple
 
 from .buyer_page import fmt_date, inr
-from .money import rupees_sign
+from .money import counted, rupees_sign
+from .passwords import MIN_LENGTH as PASSWORD_MIN
 from .worklist import per_buyer
 from .packs import GENERAL_NOTES
 from .store import ist_date, ist_stamp
@@ -208,22 +209,22 @@ def dashboard_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", e
     elif d["stale"]:
         notes += f'<div class="flash err">The last Tally sync was {e(ist_stamp(ls["finished_at"]))}. The figures below may be out of date.</div>'
     if d["credits_waiting"]:
-        notes += f'<div class="flash">{d["credits_waiting"]} bank credit(s) are waiting to be matched. <a href="/app/payments">Review payments</a>.</div>'
+        notes += f'<div class="flash">{counted(d["credits_waiting"], "bank credit is", "bank credits are")} waiting to be matched. <a href="/app/payments">Review payments</a>.</div>'
     if d.get("anomaly_count"):
-        notes += f'<div class="flash">{d["anomaly_count"]} data check(s) from Tally need a look. <a href="/app/insights">Review in Insights</a>.</div>'
+        notes += f'<div class="flash">{counted(d["anomaly_count"], "data check from Tally needs", "data checks from Tally need")} a look. <a href="/app/insights">Review in Insights</a>.</div>'
     ob = d.get("onboarding")
     if ob and not ob["complete"]:
         notes += f'<div class="flash">Getting started: {ob["required_done"]} of {ob["required_total"]} essential steps done. <a href="/app/start">Continue setup</a>.</div>'
     wl = d.get("worklist") or {"items": [], "count": 0}
     if wl["items"]:
         notes += ('<div class="c"><h2>Today</h2><ol>' + "".join(f'<li>{_task_link(x)}: {e(x["action"])}</li>' for x in per_buyer(wl["items"])[:3])
-                  + f'</ol><p class="muted"><a href="/app/worklist">All {wl["count"]} invoices needing attention</a></p></div>')
+                  + f'</ol><p class="muted"><a href="/app/worklist">All {counted(wl["count"], "invoice")} needing attention</a></p></div>')
     f = d["filter"]
     cnt = d["counts"]
     filters = " ".join(f'<a href="/app?filter={k}"{" class=on" if k == f else ""}>{label} ({cnt[k]})</a>' for k, label in
                        (("all", "All open"), ("overdue", "Overdue"), ("due7", "Due in 7 days"), ("disputed", "Disputed"), ("attention", "Needs attention")))
     q, order = d.get("q", ""), d.get("sort", "due")
-    search = (f'<form method="get" action="/app" class="row" role="search"><input type="hidden" name="filter" value="{e(f)}"><div><label for="q">Find a buyer or invoice</label>'
+    search = (f'<form method="get" action="/app" class="row" role="search"><input type="hidden" name="filter" value="{e(f)}"><div><label for="q">Find a buyer, invoice or amount</label>'
               f'<input id="q" name="q" type="search" maxlength="80" value="{e(q)}"></div><div><label for="so">Sort by</label><select id="so" name="sort">'
               + "".join(f'<option value="{k}"{" selected" if k == order else ""}>{t}</option>' for k, t in (("due", "Most overdue"), ("amount", "Largest amount"), ("buyer", "Buyer name")))
               + '</select></div><button class="alt" type="submit">Search invoices</button></form>')
@@ -378,7 +379,7 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
                    + (f'<table>{adj_rows}</table>' if adj_rows else '<p class="muted">None recorded.</p>')
                    + f'<form method="post" action="/app/invoices/{iid}/adjustments"><div class="row">{_csrf(csrf)}<div><label for="ak">Kind</label><select id="ak" name="kind"><option value="payment">Payment</option>'
                    '<option value="credit_note">Credit note</option><option value="tds">TDS deducted by buyer</option><option value="advance">Advance</option></select></div>'
-                   '<div><label for="ad">Date</label><input id="ad" type="date" name="date" required></div><div><label for="aa">Amount (Rs)</label><input id="aa" name="amount" inputmode="decimal" required pattern="[0-9][0-9,]*([.][0-9]{1,2})?" title="A number, for example 25000 or 25000.50"></div>'
+                   '<div><label for="ad">Date</label><input id="ad" type="date" name="date" max="' + d["today"].isoformat() + '" required></div><div><label for="aa">Amount (Rs)</label><input id="aa" name="amount" inputmode="decimal" required pattern="[0-9][0-9,]*([.][0-9]{1,2})?" title="A number, for example 25000 or 25000.50"></div>'
                    '<div><label for="an2">Note</label><input id="an2" name="note" maxlength="200"></div><button class="alt" type="submit">Add entry</button></div></form></div>')
     controls = (
         '<div class="c"><h2>Written agreement</h2>'
@@ -443,7 +444,7 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
               f'<input id="q" name="q" type="search" maxlength="80" value="{e(q)}"></div><button class="alt" type="submit">Search credits</button></form>') if d.get("total", 0) > 20 or q else ""
     if q and not cards:
         cards = [f'<div class="c">No credit matches "{e(q)}". <a href="/app/payments">Clear the search</a>.</div>']
-    body = (f'<h1>Payments</h1><p class="muted">Credits: {e(sumtxt)}. Matched but not yet posted in Tally: {mn["invoices"]} invoice(s), {e(inr(mn["amount"]))}.</p>'
+    body = (f'<h1>Payments</h1><p class="muted">Credits: {e(sumtxt)}. Matched but not yet posted in Tally: {counted(mn["invoices"], "invoice")}, {e(inr(mn["amount"]))}.</p>'
             f'{imp}{search + "".join(cards) or "<p class=muted>No bank credits imported yet.</p>"}')
     return layout("Payments", body, active="pay", csrf=csrf, seller=seller, flash=flash, err=err)
 
@@ -625,7 +626,7 @@ def worklist_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     rows = "".join(
         f'<tr><td>{x["rank"]}</td><td>{_task_link(x)}</td><td class="n">{e(rupees_sign(x['outstanding'], 0))}</td>'
         f'<td>{x["overdue_days"] if x["overdue_days"] > 0 else "-"}</td><td><b>{e(x["action"])}</b><br><span class="muted">{e("; ".join(x["why"]))}</span></td></tr>' for x in per_buyer(d["items"]))
-    body = (f'<h1>Today</h1><p class="muted">{d["count"]} invoice(s) need attention; {rupees_sign(d["attention_amount"], 0)} is waiting on you or on the next reminder run. '
+    body = (f'<h1>Today</h1><p class="muted">{counted(d["count"], "invoice needs", "invoices need")} attention; {rupees_sign(d["attention_amount"], 0)} is waiting on you or on the next reminder run. '
             f'Ranked by what is at stake, how late it is, interest and year-end exposure; promises and disputes rank lower because you are waiting, not chasing.</p>'
             f'<div class="c"><table><tr><th>#</th><th>Invoice</th><th>Outstanding</th><th>Days late</th><th>What to do</th></tr>{rows or "<tr><td class=muted colspan=5>Nothing needs attention today. <a href=/app>See all open invoices</a>.</td></tr>"}</table></div>')
     return layout("Today", body, active="wl", csrf=csrf, seller=seller, flash=flash, err=err)
@@ -642,8 +643,8 @@ def report_page(r: Dict[str, Any], csrf: str, seller: str) -> str:
     rl = ", ".join(f"{k}: {v}" for k, v in b["rulings_in_force"].items()) or "none recorded"
     opn = ", ".join(b["rulings_open"]) or "none"
     body = (f'<p class="noprint muted">To keep a copy: use your browser\'s Print and choose Save as PDF.</p><h1>Receivables report: {e(r["company"])}</h1><p class="muted">As of {e(r["as_of"])}</p>'
-            f'<div class="c"><h2>Summary</h2><dl><dt>Outstanding</dt><dd><b>{m(h["outstanding"])}</b> across {h["invoices"]} invoices from {h["buyers"]} buyers</dd>'
-            f'<dt>Overdue</dt><dd>{m(h["overdue"])} ({h["overdue_invoices"]} invoices)</dd><dt>Interest accrued</dt><dd>{m(h["interest_accrued"])} (statutory, covered invoices only)</dd>'
+            f'<div class="c"><h2>Summary</h2><dl><dt>Outstanding</dt><dd><b>{m(h["outstanding"])}</b> across {counted(h["invoices"], "invoice")} from {counted(h["buyers"], "buyer")}</dd>'
+            f'<dt>Overdue</dt><dd>{m(h["overdue"])} ({counted(h["overdue_invoices"], "invoice")})</dd><dt>Interest accrued</dt><dd>{m(h["interest_accrued"])} (statutory, covered invoices only)</dd>'
             f'<dt>Days sales outstanding</dt><dd>{e(str(h["dso_90_days"]) + " days" if h["dso_90_days"] is not None else "not enough sales in the last 90 days")}</dd>'
             f'<dt>Open data checks</dt><dd>{h["data_checks_open"]}</dd></dl></div>'
             f'<div class="c"><h2>Ageing</h2><table><tr><th>Bucket</th><th>Invoices</th><th>Outstanding</th><th>Share</th><th>Interest</th></tr>{ag}</table></div>'
@@ -673,7 +674,7 @@ def users_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: 
         f'<tr><td>{e(x["name"])}<br><span class="muted">{e(x["email"])}</span></td><td>{e(x["role"])}</td><td>{"active" if x["active"] else "disabled"}</td><td class="muted">{e(ist_stamp(x["last_login"]) or "never")}</td>'
         f'<td><form method="post" action="/app/users/{e(x["id"])}/update" class="row">{_csrf(csrf)}<select name="role" aria-label="role"><option value="">role</option>{roles}</select>'
         f'<select name="active" aria-label="status"><option value="">status</option><option value="yes">activate</option><option value="no">disable</option></select>'
-        f'<label for="np-{e(x["id"])}">New password</label><input id="np-{e(x["id"])}" name="password" type="password" autocomplete="new-password"><button class="alt" type="submit">Update password</button></form>'
+        f'<label for="np-{e(x["id"])}">New password</label><input id="np-{e(x["id"])}" name="password" type="password" autocomplete="new-password" minlength="{PASSWORD_MIN}"><button class="alt" type="submit">Update password</button></form>'
         f'<form method="post" action="/app/users/{e(x["id"])}/digest" class="row">{_csrf(csrf)}<input type="hidden" name="on" value="{"no" if x["id"] in d.get("digest_people", ()) else "yes"}">'
         f'<span class="muted">Daily digest to {e(x["email"])}: <b>{"on" if x["id"] in d.get("digest_people", ()) else "off"}</b></span><button class="alt" type="submit">{"Turn off" if x["id"] in d.get("digest_people", ()) else "Turn on"}</button></form></td></tr>' for x in d["users"])
     remove_access = '<button class="alt red" type="submit">Remove access</button>'
@@ -681,7 +682,7 @@ def users_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: 
             f'Signing in with the company key still works and counts as owner.</p><div class="c"><table><tr><th>Person</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Change</th></tr>{rows or "<tr><td colspan=5 class=muted>No users yet: everyone signs in with the company key.</td></tr>"}</table></div>'
             f'<div class="c"><h2>Add a person</h2><form method="post" action="/app/users">{_csrf(csrf)}<div class="row"><div><label for="un">Name</label><input id="un" name="name" required></div>'
             f'<div><label for="ue">Email</label><input id="ue" name="email" type="email" autocomplete="off" required></div><div><label for="ur">Role</label><select id="ur" name="role">{roles.replace('value="viewer"', 'value="viewer" selected')}</select></div>'
-            f'<div><label for="up">Password (10+ characters)</label><input id="up" name="password" type="password" autocomplete="new-password" required></div><button type="submit">Add person</button></div></form></div>'
+            f'<div><label for="up">Password (10+ characters)</label><input id="up" name="password" type="password" autocomplete="new-password" minlength="{PASSWORD_MIN}" required></div><button type="submit">Add person</button></div></form></div>'
             f'<div class="c"><h2>Advisers (accountants who act for several businesses)</h2><p class="muted">An adviser signs in once and sees every business that gave them access. They get the role you choose here, never owner, and you can remove them at any moment.</p>'
             f'<table>{"".join(f"<tr><td>{e(g[chr(110)+chr(97)+chr(109)+chr(101)])}<br><span class=muted>{e(g[chr(101)+chr(109)+chr(97)+chr(105)+chr(108)])}</span></td><td>{e(g[chr(114)+chr(111)+chr(108)+chr(101)])}</td><td><form method=post action=/app/advisers/{e(g[chr(97)+chr(100)+chr(118)+chr(105)+chr(115)+chr(101)+chr(114)+chr(95)+chr(105)+chr(100)])}/revoke class=row>{_csrf(csrf)}{remove_access}</form></td></tr>" for g in d.get("grants", [])) or "<tr><td class=muted>No advisers have access.</td></tr>"}</table>'
             f'<form method="post" action="/app/advisers/grant"><div class="row">{_csrf(csrf)}<div><label for="ge">Adviser email</label><input id="ge" name="email" type="email" autocomplete="off" required></div>'
@@ -732,8 +733,9 @@ def privacy_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
         rows += (f'<tr><td><b>{e(r["kind"])}</b> from {e(r["buyer_name"] or "")}<br><span class="muted">{e(ist_date(r["created_at"]))}; answer by {e(ist_date(r["due_at"]))}{" (OVERDUE)" if late else ""}{(" · " + e(r["note"])) if r.get("note") else ""}</span><br><span class="muted">{("Confirmed by a code sent to the buyer's phone ending " + e(r["verified_last4"])) if r.get("verified_last4") else "Not confirmed by phone code: check who is asking before releasing or erasing data."}</span></td><td>'
                  f'<a href="/app/privacy/{e(r["id"])}/export">Download their data</a>'
                  + (f'<form method="post" action="/app/privacy/{e(r["id"])}/erase" class="row">{_csrf(csrf)}<label for="er-{e(r["id"])}">Type ERASE to confirm</label><input id="er-{e(r["id"])}" required pattern="ERASE" autocomplete="off"><button class="alt red" type="submit">Erase personal details</button></form>' if r["kind"] == "erasure" else "")
-                 + f'<form method="post" action="/app/privacy/{e(r["id"])}/close" class="row">{_csrf(csrf)}<div><label for="oc-{e(r["id"])}">What you did, or why you cannot</label><input id="oc-{e(r["id"])}" name="outcome"></div> '
-                   f'<button class="alt" name="status" value="done" type="submit">Mark done</button> <button class="alt" name="status" value="rejected" type="submit">Decline</button></form></td></tr>')
+                 + f'<form method="post" action="/app/privacy/{e(r["id"])}/close" class="row">{_csrf(csrf)}<div><label for="oc-{e(r["id"])}">What you did</label><input id="oc-{e(r["id"])}" name="outcome"></div> '
+                   f'<button class="alt" name="status" value="done" type="submit">Mark done</button></form>'
+                   f'<form method="post" action="/app/privacy/{e(r["id"])}/close" class="row">{_csrf(csrf)}<div><label for="dc-{e(r["id"])}">Why you cannot do it</label><input id="dc-{e(r["id"])}" name="outcome" required></div><input type="hidden" name="status" value="rejected"><button class="alt red" type="submit">Decline request</button></form></td></tr>')
     closed = "".join(f'<tr><td>{e(r["kind"])} from {e(r["buyer_name"] or "")}</td><td>{e(r["status"])} by {e(r["handled_by"] or "")}<br><span class="muted">{e((r["outcome"] or "")[:200])}</span></td></tr>' for r in d["closed"])
     body = (f'<h1>Privacy requests</h1><p class="muted">Buyers can ask, from their own page, to see, correct or erase their details, or stop reminders (that one is applied at once). You have 30 days. '
             f'Erasing keeps what the law requires you to keep (invoice records, payments, evidence, the audit log) and says so in the outcome.</p>'

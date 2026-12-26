@@ -21,7 +21,7 @@ def build(facts: Dict[str, Any], supplier: Optional[Dict[str, Any]], sender_conf
         {"key": "profile_full", "title": "Add your Udyam date and UPI ID", "required": False, "done": full_profile,
          "detail": "The Udyam registration date removes a review flag; the UPI ID gives buyers a Pay button and QR code.", "link": "/app/settings", "link_text": "Business profile"},
         {"key": "consent", "title": "Record a buyer's consent to reminders", "required": True, "done": facts["consented_buyers"] > 0,
-         "detail": "Reminders go only to buyers you confirm have agreed. Open an overdue invoice and tick the consent box.", "link": "/app", "link_text": "Pick an invoice"},
+         "detail": "Reminders go only to buyers you confirm have agreed. Tick the box beside each one on the Buyers screen.", "link": "/app/buyers", "link_text": "Buyers"},
         {"key": "link", "title": "Create a buyer link", "required": True, "done": facts["links"] > 0,
          "detail": "The buyer sees the invoice, can pay by UPI, promise a date or raise a dispute. Create one from an invoice page.", "link": "/app", "link_text": "Pick an invoice"},
         {"key": "sender", "title": "Connect WhatsApp (or SMS or email)", "required": False, "done": sender_configured,

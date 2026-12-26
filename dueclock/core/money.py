@@ -25,3 +25,8 @@ def rupees_sign(x: float, decimals: int = 2) -> str:
 
 def rs(x: float, decimals: int = 2) -> str:
     return "Rs " + grouped(x, decimals)
+
+
+def counted(n: int, one: str, many: str = "") -> str:
+    """"1 invoice", "2 invoices": no "(s)" on the screens people read every day."""
+    return f"{n} {one if n == 1 else (many or one + 's')}"
