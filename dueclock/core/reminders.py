@@ -10,16 +10,20 @@ Safety properties (each has a test):
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 from .cadence_plan import plan
 from .evaluation import evaluate_row
+from .channels import CHANNELS, render_text, valid_email
 from .messaging import MessageSender, SendResult, normalize_mobile
 from .rates import RateTable
 from .store import TenantStore, to_rupees
-from .templates import DEFAULT_LANGUAGE, TEMPLATES, build_vars, pick_language, step_key, template_name
+from . import sendtime as ST
+from .language_review import offered_languages
+from .templates import TEMPLATES, build_vars, pick_language, step_key, template_name
 from .tokens import TokenSigner
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -35,6 +39,7 @@ class RunSummary:
     retried: int = 0
     failed: int = 0
     receipts: int = 0
+    fallbacks: int = 0
     confirmations: int = 0
     skipped: List[Dict[str, str]] = field(default_factory=list)
     waiting: List[Dict[str, str]] = field(default_factory=list)
@@ -45,8 +50,9 @@ class ReminderEngine:
     def __init__(self, sender: Optional[MessageSender], signer: TokenSigner, *, public_base_url: str, rates: Optional[RateTable] = None,
                  now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc), index_message: Optional[Callable[[str, str], None]] = None,
                  approved_languages=("en",), link_ttl_days: int = 90, max_sends_per_run: int = 200, max_consecutive_failures: int = 3,
-                 max_attempts: int = 5):
+                 max_attempts: int = 5, channel_senders: Optional[Dict[str, Any]] = None):
         self.sender, self.signer, self.rates = sender, signer, rates or RateTable.default()
+        self.channel_senders = dict(channel_senders or {})                 # {"sms": ..., "email": ...}; WhatsApp stays in ``sender``
         self.now_fn, self.index_message = now_fn, index_message
         self.public_base_url = public_base_url.rstrip("/")
         self.approved_languages, self.link_ttl_days = tuple(approved_languages), link_ttl_days
@@ -58,7 +64,10 @@ class ReminderEngine:
         if store.get_setting("reminders_paused") == "1":
             out.status = "paused"
             return out
-        if self.sender is None and not dry_run:
+        if store.get_setting("sandbox") == "1" and not dry_run:
+            out.status = "sandbox"                                  # a sandbox tenant never contacts anyone
+            return out
+        if self.sender is None and not self.channel_senders and not dry_run:
             out.status = "no_sender"
             return out
         now = self.now_fn()
@@ -80,8 +89,19 @@ class ReminderEngine:
     def _in_quiet_hours(self, local: datetime) -> bool:
         return not (QUIET_START <= local.hour < QUIET_END)
 
+    @staticmethod
+    def _day_start(c: "_Ctx") -> str:
+        """Midnight today in India, as the UTC timestamp that events are stored in."""
+        return datetime.combine(c.local.date(), datetime.min.time()).replace(tzinfo=IST).astimezone(timezone.utc).isoformat(timespec="seconds")
+
+    def _capped(self, c: "_Ctx", row: Dict[str, Any]) -> bool:
+        """One message per buyer per day, for the phases the planner does not decide."""
+        if not c.store.buyer_had_message_since(row["buyer_id"], self._day_start(c), c.same_number(row["buyer_id"])):
+            return False
+        c.out.waiting.append({"invoice": row["invoice_number"], "reason": "DAILY_CAP"})
+        return True
+
     def _cadence(self, c: "_Ctx", supplier: Optional[Dict[str, Any]], seller: str) -> None:
-        day_start = datetime.combine(c.local.date(), datetime.min.time()).replace(tzinfo=IST).astimezone(timezone.utc).isoformat(timespec="seconds")
         for row in c.store.list_invoices(include_paid=False):
             result = evaluate_row(row, supplier, c.local.date(), self.rates)
             events = c.store.events_for_steps(row["id"])
@@ -89,7 +109,7 @@ class ReminderEngine:
                 result, [e["step"] for e in events],
                 opted_in=bool(row.get("opt_in_at")) and not row.get("opted_out_at"), now=c.local, paused=bool(row["paused"]),
                 disputed=row["status"] == "DISPUTED", promised_date=date.fromisoformat(row["promised_date"]) if row.get("promised_date") else None,
-                sent_today_to_buyer=c.store.count_buyer_events_since(row["buyer_id"], day_start),
+                sent_today_to_buyer=c.store.count_buyer_events_since(row["buyer_id"], self._day_start(c), c.same_number(row["buyer_id"])),
             )
             label = {"invoice": row["invoice_number"], "reason": decision.reason}
             if decision.action == "none":
@@ -104,6 +124,11 @@ class ReminderEngine:
             if c.counters["sent"] >= self.max_sends:
                 c.out.waiting.append({"invoice": row["invoice_number"], "reason": "RUN_CAP"})
                 continue
+            if c.store.get_setting("optimise_send_time") == "1" and ST.in_treatment(row["buyer_id"]):
+                pref = ST.learn(c.store.read_history(row["buyer_id"]))
+                if pref is not None and not ST.within_window(c.local.hour, pref):
+                    c.out.waiting.append({"invoice": row["invoice_number"], "reason": f"PREFERRED_HOUR_{pref}"})
+                    continue
             when = date.fromisoformat(row["promised_date"]) if decision.step == "P1" and row.get("promised_date") else result.due_date
             self._deliver(c, row, decision.step, seller, amount=result.outstanding, when=when)
             if c.out.status != "ok":
@@ -115,9 +140,15 @@ class ReminderEngine:
             if c.out.status != "ok":
                 return
             row = c.store.get_invoice(ev["invoice_id"])
-            if row is None or row["status"] in ("PAID", "DISPUTED"):
+            if row is None or row["status"] in ("PAID", "DISPUTED") or row["paused"]:
                 continue
-            step = f"S6:{ev['payload'].get('date')}"
+            owed = self._owed(c, row)
+            day = ev["payload"].get("date")
+            if owed <= 0:
+                continue
+            if not day or day != row.get("promised_date") or day < c.local.date().isoformat():
+                continue                                            # replaced by a later promise, or already past
+            step = f"S6:{day}"
             if any(e["step"] == step for e in c.store.events_for_steps(row["id"])) or not self._consented(row):
                 continue
             if self._in_quiet_hours(c.local):
@@ -126,7 +157,9 @@ class ReminderEngine:
             if c.dry_run:
                 c.out.decisions.append({"invoice": row["invoice_number"], "step": step, "buyer": row["buyer_name"]})
                 continue
-            if self._deliver(c, row, step, seller, amount=to_rupees(row["outstanding_paise"]), when=date.fromisoformat(ev["payload"]["date"])):
+            if self._capped(c, row):
+                continue
+            if self._deliver(c, row, step, seller, amount=owed, when=date.fromisoformat(day)):
                 c.out.confirmations += 1
 
     def _receipts(self, c: "_Ctx", seller: str) -> None:
@@ -134,13 +167,15 @@ class ReminderEngine:
         for row in c.store.paid_invoices_awaiting_receipt():
             if c.out.status != "ok":
                 return
-            if not self._consented(row):
+            if row["paused"] or not self._consented(row):
                 continue
             if self._in_quiet_hours(c.local):
                 c.out.waiting.append({"invoice": row["invoice_number"], "reason": "QUIET_HOURS"})
                 continue
             if c.dry_run:
                 c.out.decisions.append({"invoice": row["invoice_number"], "step": "S7", "buyer": row["buyer_name"]})
+                continue
+            if self._capped(c, row):
                 continue
             if self._deliver(c, row, "S7", seller, amount=to_rupees(row["amount_paise"]), when=c.local.date()):
                 c.out.receipts += 1
@@ -150,12 +185,39 @@ class ReminderEngine:
             return
         for ev in c.store.due_retries(c.now.isoformat(timespec="seconds")):
             row = c.store.get_invoice(ev["invoice_id"])
-            if row is None or row["status"] in ("PAID", "DISPUTED") and step_key(ev["step"]) not in ("S6", "S7"):
+            if row is None or step_key(ev["step"]) != "S7" and self._closed(c, row):
                 c.store.update_event(ev["id"], status="failed", error="invoice no longer open")
+                continue
+            if step_key(ev["step"]) == "S7" and row["status"] != "PAID" and row["outstanding_paise"] > (row.get("unposted_paise") or 0):
+                c.store.update_event(ev["id"], status="failed", error="invoice open again")
+                continue
+            if row["paused"] or self._promise_pending(c, row, ev["step"]) or self._capped(c, row) or not c.store.claim_retry(ev["id"]):
                 continue
             self._send_existing(c, ev, row, seller)
             if c.out.status != "ok":
                 return
+        for ev in c.store.pending_fallbacks():                      # delivery receipts said "undeliverable": try the next channel once
+            row = c.store.get_invoice(ev["invoice_id"])
+            if row is None or step_key(ev["step"]) != "S7" and self._closed(c, row):
+                c.store.update_event(ev["id"], detail=json.dumps({**self._detail(ev), "fallback": "closed"}))
+                continue
+            if row["paused"] or self._promise_pending(c, row, ev["step"]) or self._capped(c, row) or not c.store.claim_fallback(ev["id"], ev["detail"]):
+                continue
+            self._after_failed_delivery(c, ev, row, seller)
+            if c.out.status != "ok":
+                return
+
+    def _owed(self, c: "_Ctx", row: Dict[str, Any]) -> float:
+        """What the screens say is still owed, in rupees: Tally's balance less matched bank money and recorded payments and credit notes. Messages quote this figure."""
+        return evaluate_row(row, c.store.get_supplier(), c.local.date(), self.rates).outstanding
+
+    def _closed(self, c: "_Ctx", row: Dict[str, Any]) -> bool:
+        return row["status"] in ("PAID", "DISPUTED") or self._owed(c, row) <= 0
+
+    @staticmethod
+    def _promise_pending(c: "_Ctx", row: Dict[str, Any], step: str) -> bool:
+        """A buyer who has named a later date is not chased again before it."""
+        return step_key(step) not in ("S6", "S7") and bool(row.get("promised_date")) and row["promised_date"] > c.local.date().isoformat()
 
     # ------------------------------------------------------------------ delivery
     @staticmethod
@@ -172,31 +234,78 @@ class ReminderEngine:
         return self.signer.issue(store.tid, lid, int(expires.timestamp()))
 
     def _message_parts(self, c: "_Ctx", row: Dict[str, Any], step: str, seller: str, amount: float, when: date):
-        lang = pick_language(row.get("buyer_language"), self.approved_languages)
+        allowed = tuple(l for l in self.approved_languages if l in offered_languages())        # also needs a current review sign-off in production
+        lang = pick_language(row.get("buyer_language"), allowed)
         tdef = TEMPLATES[step_key(step)]
         body = build_vars(step, buyer=row["buyer_name"], seller=seller, invoice=row["invoice_number"], amount=amount, when=when)
         button = self._ensure_token(c.store, row["id"], c.now) if tdef.button else None
         return template_name(step, lang), lang, body, button
 
-    def _deliver(self, c: "_Ctx", row: Dict[str, Any], step: str, seller: str, *, amount: float, when: date) -> bool:
-        mobile = normalize_mobile(row.get("buyer_mobile"))
-        if mobile is None:
-            c.out.skipped.append({"invoice": row["invoice_number"], "reason": "NO_VALID_MOBILE"})
+    @staticmethod
+    def _detail(ev: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            d = json.loads(ev.get("detail") or "{}")
+            return d if isinstance(d, dict) else {}
+        except ValueError:
+            return {}
+
+    def _after_failed_delivery(self, c: "_Ctx", ev: Dict[str, Any], row: Dict[str, Any], seller: str) -> bool:
+        tried = list(self._detail(ev).get("tried") or [ev.get("channel") or "whatsapp"])
+        rest = self._channels_for(row, exclude=tried)
+        if not rest:
+            c.store.update_event(ev["id"], detail=json.dumps({"tried": tried, "fallback": "none"}))
             return False
+        nxt = rest[0]
+        tried.append(nxt)
+        c.store.update_event(ev["id"], channel=nxt, status="sending", error=None, attempts=0, provider_message_id=None, detail=json.dumps({"tried": tried, "fallback": "done"}))
+        c.out.fallbacks += 1
+        return self._send_existing(c, {**ev, "channel": nxt, "attempts": 0, "tried": tried}, row, seller)
+
+    def _sender_for(self, channel: str):
+        return self.sender if channel == "whatsapp" else self.channel_senders.get(channel)
+
+    def _address(self, row: Dict[str, Any], channel: str) -> Optional[str]:
+        if channel == "email":
+            return (row.get("buyer_email") or "").strip() if valid_email(row.get("buyer_email")) else None
+        return normalize_mobile(row.get("buyer_mobile"))
+
+    def _channel_consent(self, row: Dict[str, Any], channel: str) -> bool:
+        if not self._consented(row):
+            return False
+        return channel == "whatsapp" or channel in (row.get("buyer_consent_channels") or "").split(",")
+
+    def _channels_for(self, row: Dict[str, Any], exclude=()) -> List[str]:
+        """Usable channels in order: the buyer's preferred first, then WhatsApp, SMS, email. Needs a sender, a valid address and consent for that channel."""
+        pref = row.get("buyer_preferred_channel")
+        order = ([pref] if pref in CHANNELS else []) + [ch for ch in CHANNELS if ch != pref]
+        return [ch for ch in order if ch not in exclude and self._sender_for(ch) is not None and self._address(row, ch) and self._channel_consent(row, ch)]
+
+    def _deliver(self, c: "_Ctx", row: Dict[str, Any], step: str, seller: str, *, amount: float, when: date) -> bool:
+        usable = self._channels_for(row)
+        if not usable:
+            c.out.skipped.append({"invoice": row["invoice_number"], "reason": "NO_USABLE_CHANNEL" if self.channel_senders or row.get("buyer_email") else "NO_VALID_MOBILE"})
+            return False
+        channel = usable[0]
+        if step_key(step) in ("S4", "S5") and c.store.get_setting("approval_firm_steps") == "1":          # maker-checker: a person approves firm reminders
+            state = c.store.request_approval("firm_step", f"{row['id']}:{step}", f"{row['buyer_name']} / {row['invoice_number']}: firm reminder {step_key(step)}", "system")
+            if state != "approved":
+                (c.out.skipped if state == "rejected" else c.out.waiting).append({"invoice": row["invoice_number"], "reason": "APPROVAL_REJECTED" if state == "rejected" else "AWAITING_APPROVAL"})
+                return False
         template, lang, body, button = self._message_parts(c, row, step, seller, amount, when)
-        eid = c.store.claim_step(row["id"], step, "whatsapp", template, lang, c.now.isoformat(timespec="seconds"))
+        eid = c.store.claim_step(row["id"], step, channel, template if channel == "whatsapp" else step_key(step), lang, c.now.isoformat(timespec="seconds"))
         if eid is None:
             return False                                         # already claimed: never send twice
-        ev = {"id": eid, "step": step, "attempts": 0}
-        return self._attempt(c, ev, row, mobile, template, lang, body, button)
+        ev = {"id": eid, "step": step, "attempts": 0, "channel": channel}
+        return self._attempt(c, ev, row, self._address(row, channel), template, lang, body, button)
 
     def _send_existing(self, c: "_Ctx", ev: Dict[str, Any], row: Dict[str, Any], seller: str) -> bool:
-        mobile = normalize_mobile(row.get("buyer_mobile"))
-        if mobile is None or not self._consented(row):
-            c.store.update_event(ev["id"], status="failed", error="no valid mobile or consent")
+        channel = ev.get("channel") or "whatsapp"
+        mobile = self._address(row, channel)
+        if mobile is None or not self._channel_consent(row, channel) or self._sender_for(channel) is None:
+            c.store.update_event(ev["id"], status="failed", error="no valid address, consent or sender for " + channel)
             return False
         step = ev["step"]
-        amount = to_rupees(row["amount_paise"] if step_key(step) == "S7" else row["outstanding_paise"])
+        amount = to_rupees(row["amount_paise"]) if step_key(step) == "S7" else self._owed(c, row)
         when = date.fromisoformat(row["promised_date"]) if step_key(step) == "P1" and row.get("promised_date") else \
             (date.fromisoformat(step.split(":", 1)[1]) if ":" in step else c.local.date())
         if step_key(step) in ("S1", "S2", "S3", "S4", "S5"):
@@ -205,18 +314,40 @@ class ReminderEngine:
         template, lang, body, button = self._message_parts(c, row, step, seller, amount, when)
         return self._attempt(c, ev, row, mobile, template, lang, body, button)
 
+    def _send(self, channel: str, row: Dict[str, Any], to: str, step: str, template: str, lang: str, body: List[str], button: Optional[str]) -> SendResult:
+        if channel == "whatsapp":
+            return self.sender.send_template(to=to, template=template, language=lang, body_vars=body, button_suffix=button)
+        text = render_text(step_key(step), lang, body, f"{self.public_base_url}/p/{button}" if button else None)
+        subject = f"Payment reminder: invoice {body[2]} from {body[1]}" if len(body) > 2 else "Payment reminder"
+        return self._sender_for(channel).send_text(to=to, text=text, subject=subject, template_key=step_key(step))
+
+    def _fallback(self, c: "_Ctx", ev: Dict[str, Any], row: Dict[str, Any], template: str, lang: str, body: List[str], button: Optional[str]) -> bool:
+        """The channel failed for good: try the next usable channel once, on the same claimed step (so the buyer still gets exactly one message)."""
+        tried = ev.setdefault("tried", [ev.get("channel") or "whatsapp"])
+        rest = self._channels_for(row, exclude=tried)
+        if not rest:
+            return False
+        nxt = rest[0]
+        tried.append(nxt)
+        c.store.update_event(ev["id"], channel=nxt, status="sending", error=None, attempts=0, detail=json.dumps({"tried": tried, "fallback": "done"}))
+        ev["channel"], ev["attempts"] = nxt, 0
+        c.out.fallbacks += 1
+        return self._attempt(c, ev, row, self._address(row, nxt), template, lang, body, button)
+
     def _attempt(self, c: "_Ctx", ev: Dict[str, Any], row: Dict[str, Any], mobile: str, template: str, lang: str, body: List[str], button: Optional[str]) -> bool:
         attempts = int(ev.get("attempts") or 0) + 1
+        channel = ev.get("channel") or "whatsapp"
         try:
-            res: SendResult = self.sender.send_template(to=mobile, template=template, language=lang, body_vars=body, button_suffix=button)
+            res: SendResult = self._send(channel, row, mobile, ev["step"], template, lang, body, button)
         except Exception as e:                                   # unknown outcome: never auto-resend
-            c.store.update_event(ev["id"], status="unknown", attempts=attempts, error=f"{type(e).__name__}")
+            c.store.update_event(ev["id"], status="unknown", attempts=attempts, error=f"{type(e).__name__}", sent_at=c.now.isoformat(timespec="seconds"))
             c.out.failed += 1
             return self._count_failure(c)
         if res.ok:
             c.store.update_event(ev["id"], status="sent", attempts=attempts, provider_message_id=res.provider_id, sent_at=c.now.isoformat(timespec="seconds"), error=None, next_attempt_at=None)
             if res.provider_id and self.index_message:
                 self.index_message(res.provider_id, c.store.tid)
+            c.store.emit("reminder.sent", {"invoice_id": row["id"], "step": ev["step"], "channel": channel})
             c.counters["fail"] = 0
             c.counters["sent"] += 1
             c.out.sent += 1
@@ -230,7 +361,15 @@ class ReminderEngine:
             c.store.update_event(ev["id"], status="retry", attempts=attempts, error=res.error, next_attempt_at=(c.now + timedelta(minutes=delay)).isoformat(timespec="seconds"))
             c.out.retried += 1
         else:
+            if not res.retryable and self._channels_for(row, exclude=ev.get("tried") or [channel]):
+                c.store.update_event(ev["id"], attempts=attempts, error=f"{channel}: {res.error}")
+                return self._fallback(c, ev, row, template, lang, body, button)
+            if res.template_fault and attempts < self.max_attempts:       # a day to fix the template, then try this reminder again
+                c.store.update_event(ev["id"], status="retry", attempts=attempts, error=res.error, next_attempt_at=(c.now + timedelta(days=1)).isoformat(timespec="seconds"))
+                c.out.retried += 1
+                return self._count_failure(c)
             c.store.update_event(ev["id"], status="failed", attempts=attempts, error=res.error)
+            c.store.emit("reminder.failed", {"invoice_id": row["id"], "step": ev["step"], "channel": channel, "error": res.error})
             c.out.failed += 1
         return self._count_failure(c)
 
@@ -249,3 +388,10 @@ class _Ctx:
     out: RunSummary
     dry_run: bool
     counters: Dict[str, int]
+    peers: Optional[Dict[str, List[str]]] = None
+
+    def same_number(self, buyer_id: str) -> List[str]:
+        """Other records holding this buyer's number, worked out once a run."""
+        if self.peers is None:
+            self.peers = self.store.number_peers()
+        return self.peers.get(buyer_id, [])

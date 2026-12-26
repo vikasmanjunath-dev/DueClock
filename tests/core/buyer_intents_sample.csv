@@ -1,0 +1,90 @@
+text,intent
+what is the status of this invoice,status
+how much do I owe,status
+kitna balance hai,status
+Please send details of the bill,status
+what invoice is this,status
+amount due?,status
+how much is outstanding,status
+which invoice is this about,status
+invoice details please,status
+what is the due date,status
+send me the payment link,pay
+how do I pay,pay
+UPI link bhejo,pay
+please share the QR,pay
+where to pay,pay
+kaise pay karu,pay
+send link,pay
+payment link please,pay
+I will pay on 20 Jan,promise
+we will pay by 25th,promise
+kal pay kar denge,promise
+payment next week,promise
+I'll pay on Friday,promise
+will clear in 5 days,promise
+pay by 2 Feb,promise
+parso tak payment kar dunga,promise
+payment on 28/01,promise
+we will settle on 3rd,promise
+15 Jan,promise
+tomorrow,promise
+I will pay,promise
+we will make the payment soon,promise
+payment kar denge,promise
+already paid,paid_claim
+I have paid this last week,paid_claim
+payment done yesterday via NEFT,paid_claim
+we paid on 5th,paid_claim
+paisa bhej diya hai,paid_claim
+UPI done,paid_claim
+payment made please check,paid_claim
+pay kar diya tha,paid_claim
+sent the payment on Monday,paid_claim
+amount was transferred,paid_claim
+goods not received,dispute
+we never received the material,dispute
+wrong amount in the invoice,dispute
+the items were damaged,dispute
+maal nahi mila,dispute
+quality issue with the lot,dispute
+this is not our invoice,dispute
+invoice is incorrect,dispute
+we have rejected the goods,dispute
+short supply of 20 pieces,dispute
+I want to raise a dispute,dispute
+galat amount hai,dispute
+material was defective,dispute
+we were overcharged,dispute
+please call me,human
+I want to talk to someone,human
+call back please,human
+can I speak to the owner,human
+baat karni hai,human
+phone karo,human
+connect me to your manager,human
+need a real person,human
+stop,stop
+please stop messaging me,stop
+do not contact me again,stop
+unsubscribe,stop
+no more reminders,stop
+dont message me,stop
+mat bhejo message,stop
+remove my number,stop
+hello,unknown
+ok,unknown
+thanks,unknown
+good morning,unknown
+who is this,unknown
+yes,unknown
+👍,unknown
+I am travelling,unknown
+what,unknown
+hmm will check,unknown
+send,unknown
+the weather is nice,unknown
+my name is Ravi,unknown
+checking with accounts,unknown
+please wait,unknown
+we are looking into it,unknown

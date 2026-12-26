@@ -17,7 +17,15 @@ The server is one container: `Dockerfile` (python 3.12, non-root, `requirements-
 | `PGPASSWORD` | the database password | **yes** |
 | `DUECLOCK_TOKEN_SECRET` | `openssl rand -hex 32`, **the same on every server, never changed** (changing it breaks every buyer link and owner session) | **yes** |
 | `DUECLOCK_TRUST_PROXY` | `1` (only when the app is reachable solely through the host's proxy) | no |
+| `DUECLOCK_LOG_JSON` | `1` for one JSON object per log line (request id, route, status, time taken) | no |
+| `DUECLOCK_CLIENT_IP_HEADER` | only if the proxy puts the visitor's address in its own header (for example `CF-Connecting-IP`). Fly and Vercel are recognised; otherwise the last `X-Forwarded-For` entry is used. With two proxies in a row, set it, or all visitors share the inner proxy's allowance | no |
 | `DUECLOCK_SCHEDULER` / `_MINUTES` | `1` / `60`: reminders run inside the server. Several servers or repeated runs are safe (a UNIQUE database row claims each reminder step) | no |
+| `DUECLOCK_BENCH_RELEASE` | `monthly` (default in production) freezes sector benchmark figures per calendar month; `live` recomputes hourly | no |
+| `DUECLOCK_METRICS_MULTIPROC` | `1` combines web workers and the scheduler worker in `/v1/metrics` | no |
+| `DUECLOCK_DB_CONNECTIONS_PER_URL`, `DUECLOCK_MAX_OPEN_DBS` | PostgreSQL connections: customers in one database share this many connections (default 4); with separate databases per customer, idle connections beyond the second number (default 50) are closed and reopen on use | no |
+| `DUECLOCK_DB_STATEMENT_TIMEOUT_MS` | PostgreSQL statement timeout per transaction (default 60000; `0` turns it off) | no |
+| `DUECLOCK_SQLITE_BUSY_SECONDS` | how long a SQLite connection waits for another process's write lock (default 30) | no |
+| Separate worker | Run `python -m dueclock.core.worker` as its own process (same environment) and leave `DUECLOCK_SCHEDULER` unset on the web servers. `--once` for a cron job; `--check` exits 1 when the last pass is older than two intervals (use it as the worker's health check) | no |
 | `DUECLOCK_WA_MODE=cloud`, `DUECLOCK_WA_PHONE_NUMBER_ID`, `DUECLOCK_WA_TOKEN`, `DUECLOCK_WA_APP_SECRET`, `DUECLOCK_WA_VERIFY_TOKEN` | WhatsApp Cloud API (not live until set: reminders use a mock sender and nothing reaches buyers) | token, app secret, verify token: **yes** |
 
 Check an environment any time: `python3 -m dueclock.core.cli preflight --probe` (lists FAIL / WARN, never prints secrets, `--probe` also connects to both databases).
@@ -71,3 +79,24 @@ This folder is not a git repository yet. Create a **private** GitHub repository,
 ## Region
 Each request makes several database queries, so run the app near the database. The Supabase project is in ap-northeast-2 (Seoul). Fly has no Seoul region (`icn` is refused; `fly launch` silently picked Amsterdam). Use Tokyo, `nrt` (about 30-40 ms from Seoul; Mumbai would be about 110 ms per query): `fly.toml` says `nrt`, and machines must be cloned there with `fly machine clone <id> --region nrt`. `fly platform regions` lists what your account can use. On Render pick Singapore. Run ONE machine for a pilot; a second machine only doubles the cost, and the reminder scheduler is safe either way.
 Note: `fly launch` rewrites `fly.toml` (quotes, extra fields); that is expected, keep the file it leaves.
+
+## Configuration added since the first deploy (19 Nov 2026)
+| Variable | Purpose | Secret? |
+|---|---|---|
+| `DUECLOCK_CRON_SECRET` / `CRON_SECRET` | bearer secret for `GET /v1/cron/reminders` (Vercel cron or any external scheduler) | **yes** |
+| `DUECLOCK_SMS_URL`, `DUECLOCK_SMS_AUTH`, `DUECLOCK_SMS_SENDER`, `DUECLOCK_SMS_TEMPLATE_IDS` | SMS gateway (generic JSON shape; DLT template id per step as JSON) | auth is **yes** |
+| `DUECLOCK_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_FROM`, `_STARTTLS` | email reminders | password is **yes** |
+| `DUECLOCK_RULINGS_FILE` | reviewer rulings JSON (`review_pack rulings`) | no |
+| `DUECLOCK_RATES_FILE` | confirmed bank-rate table JSON (`rate_feed export/confirm`) | no |
+| `DUECLOCK_LANG_REVIEWS_FILE` | Hindi/Kannada sign-off ledger; in production only reviewed languages reach buyers | no |
+| `DUECLOCK_ALLOW_UNREVIEWED_LANGS=1` | override of that gate; not for production | no |
+
+The files above must be on a persistent disk or baked into the image (a container's disk is lost on restart). New dependencies: `python-multipart` (evidence upload form) and `segno` (QR codes); `requirements.txt` must stay identical to `requirements-server.txt` (a test checks). Full operations guide: `docs/Operations_Runbook.md`.
+
+### Connection limits for `serve`
+`DUECLOCK_KEEPALIVE_SECONDS` (default 5), `DUECLOCK_MAX_CONNECTIONS` (default 500; 0 = no cap) and `DUECLOCK_MAX_HEADER_BYTES` (default 16384) keep one slow or abusive client from holding the process. A bad value falls back to the default and preflight reports it.
+`DUECLOCK_SESSION_IDLE_MINUTES` (default 120): an owner-screen session ends after this long without a request; activity keeps it alive up to its 12-hour limit.
+
+## Build id and request ids
+
+`/v1/ready` reports `build`: set `DUECLOCK_BUILD_ID` to the git commit at build time (for example `docker build --build-arg BUILD_ID=$(git rev-parse --short HEAD)`), then compare it with the commit you pushed. Every response carries `X-Request-ID` (a caller's own id is kept if it is 8 to 64 plain characters); a 500 page quotes that id as its reference, and every log line made during the request carries it as `request_id`. `/v1` responses with an API key also send `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (seconds until the allowance is full again).

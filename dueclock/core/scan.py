@@ -80,7 +80,10 @@ def parse_payables_csv(text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
     start = next((i for i, ln in enumerate(lines) if any(k in ln.lower() for k in ("vendor", "supplier", "party", "creditor")) and "date" in ln.lower()), None)
     if start is None:
         return [], ["No header row found. The first row needs columns such as Vendor, Bill Date and Amount."]
-    rows = [{re.sub(r"\s+", " ", (k or "").strip().lower()): v for k, v in r.items()} for r in csv.DictReader(io.StringIO("\n".join(lines[start:])))]
+    try:
+        rows = [{re.sub(r"\s+", " ", (k or "").strip().lower()): v for k, v in r.items()} for r in csv.DictReader(io.StringIO("\n".join(lines[start:])))]
+    except csv.Error as e:
+        return [], [f"The file could not be read as CSV ({e}). Check for an unclosed quote."]
     return _records(rows)
 
 

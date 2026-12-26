@@ -14,10 +14,11 @@ from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
 from . import scan as S
+from .site_info import operator_footer
 from .buyer_page import _shell, fmt_date, inr, security_headers
 from .rates import RateTable
 from .store import ControlPlane
@@ -53,7 +54,7 @@ def form_page(msg: str = "", err: str = "", privacy_url: str = "/privacy", today
         banner = f'<div class="c warn" role="alert">{e(err)}</div>'
     body = (
         f'<h1>Free year-end exposure scan</h1>{banner}'
-        '<div class="c">Paste your list of unpaid vendor bills and see which could lose their tax deduction under Section 43B(h) if still unpaid at the financial year end. '
+        '<div class="c">Paste your list of unpaid vendor bills and see which could lose their tax deduction under Section 43B(h). That happens if they are still unpaid at the financial year end. '
         'Micro and small manufacturers and service providers must be paid within 15 days, or within the days agreed in writing (at most 45).</div>'
         '<form method="post" action="/exposure-scan" class="c"><label for="f">Format</label><select id="f" name="format"><option value="csv">CSV (with a header row)</option><option value="tally_xml">Tally XML export (Bills Payable)</option></select>'
         '<label for="l">Your payables list</label><textarea id="l" name="ledger" rows="9" required placeholder="Vendor,Bill No,Bill Date,Amount,Pending,Category,Activity,Credit Days"></textarea>'
@@ -64,7 +65,7 @@ def form_page(msg: str = "", err: str = "", privacy_url: str = "/privacy", today
         '<button type="submit">Run the scan</button></form>'
         f'<footer>We keep your list for {SCAN_TTL_HOURS} hours so you can return to it, then delete it. You can delete it sooner. Computed for your CA to review; not legal advice. '
         f'<a href="{e(privacy_url, quote=True)}">Privacy notice</a></footer>')
-    return _shell("Exposure scan", body)
+    return _shell("Exposure scan · DueClock", body + operator_footer(), desc="Paste your unpaid vendor bills and see which could lose their tax deduction at year end.")
 
 
 def notice(title: str, message: str) -> str:
@@ -85,19 +86,19 @@ def result_page(sid: str, d: Dict[str, Any], unlocked: bool, privacy_url: str, n
     errs = ("<div class=\"c warn\">" + "<br>".join(e(x) for x in d["errors"][:8]) + "</div>") if d["errors"] else ""
     if not unlocked:
         gate = (f'<div class="c"><h2>See the vendors and bills, and download the list</h2><form method="post" action="/exposure-scan/r/{e(sid)}/unlock"><label for="m">Your work email</label>'
-                f'<input id="m" name="email" type="email" required maxlength="120" autocomplete="email"><label><input type="checkbox" name="consent" value="on" style="width:auto"> '
-                f'I agree that DueClock may email me about this scan and the year-end deadlines. I can ask for deletion at any time.</label><button type="submit">Unlock the full list</button></form></div>')
+                f'<input id="m" name="email" type="email" required maxlength="120" autocomplete="email"><label><input type="checkbox" name="consent" value="on" class="wauto"> '
+                f'I agree that DueClock may email me about this scan and the year-end deadlines. I can ask for deletion at any time.</label><button type="submit">Show the full list</button></form></div>')
         detail = gate
     else:
-        vrows = "".join(f'<tr><td>{e(v["vendor"])}</td><td>{e(_label(v["status"]))}</td><td style="text-align:right">{e(inr(v["outstanding"]))}</td>'
-                        f'<td style="text-align:right">{e(inr(v["confirmed_at_risk"] or v["possible_at_risk"]))}</td></tr>' for v in d["vendors"][:TABLE_CAP])
-        first = "".join(f'<tr><td>{e(p["vendor"])} {e(p["bill_no"])}</td><td>{e(fmt_date(date.fromisoformat(p["due_date"])))}</td><td style="text-align:right">{e(inr(p["outstanding"]))}</td></tr>' for p in s["pay_first"])
+        vrows = "".join(f'<tr><td>{e(v["vendor"])}</td><td>{e(_label(v["status"]))}</td><td class="tr">{e(inr(v["outstanding"]))}</td>'
+                        f'<td class="tr">{e(inr(v["confirmed_at_risk"] or v["possible_at_risk"]))}</td></tr>' for v in d["vendors"][:TABLE_CAP])
+        first = "".join(f'<tr><td>{e(p["vendor"])} {e(p["bill_no"])}</td><td>{e(fmt_date(date.fromisoformat(p["due_date"])))}</td><td class="tr">{e(inr(p["outstanding"]))}</td></tr>' for p in s["pay_first"])
         detail = (f'<div class="c"><h2>Pay these first</h2><p class="s">Bills at risk, earliest limit first. A bill still unpaid on the year end after its limit may not be deductible this year.</p>'
-                  f'<table><tr><td><b>Bill</b></td><td><b>Limit</b></td><td style="text-align:right"><b>Outstanding</b></td></tr>{first or "<tr><td>None</td><td></td><td></td></tr>"}</table></div>'
-                  f'<div class="c"><h2>By vendor</h2><table><tr><td><b>Vendor</b></td><td><b>Status</b></td><td style="text-align:right"><b>Outstanding</b></td><td style="text-align:right"><b>At risk</b></td></tr>{vrows}</table>'
-                  f'<p class="s">Showing up to {TABLE_CAP} vendors. The CSV has every bill.</p><a class="b" href="/exposure-scan/r/{e(sid)}/csv">Download CSV</a></div>')
+                  f'<table><tr><td><b>Bill</b></td><td><b>Limit</b></td><td class="tr"><b>Outstanding</b></td></tr>{first or "<tr><td>None</td><td></td><td></td></tr>"}</table></div>'
+                  f'<div class="c"><h2>By vendor</h2><table><tr><td><b>Vendor</b></td><td><b>Status</b></td><td class="tr"><b>Outstanding</b></td><td class="tr"><b>At risk</b></td></tr>{vrows}</table>'
+                  f'<p class="s">Showing up to {TABLE_CAP} vendors. The CSV has every bill.</p><a class="b alt" href="/exposure-scan/r/{e(sid)}/csv">Download CSV</a></div>')
     foot = (f'<form method="post" action="/exposure-scan/r/{e(sid)}/delete" class="c"><p class="s">This page is private to you and is deleted after {SCAN_TTL_HOURS} hours.</p>'
-            f'<button type="submit">Delete my scan now</button></form><footer>As of {e(fmt_date(date.fromisoformat(d["as_of"])))}. Computed for your CA to review. This is not legal advice. '
+            f'<details class="confirm"><summary>Delete my scan…</summary><p>The results page and the download stop working. To keep them, close this line.</p><button class="alt" type="submit">Delete my scan now</button></details></form><footer>As of {e(fmt_date(date.fromisoformat(d["as_of"])))}. Computed for your CA to review. This is not legal advice. '
             f'<a href="{e(privacy_url, quote=True)}">Privacy notice</a></footer>')
     return _shell("Your exposure scan", f'<h1>Your exposure scan</h1>{note}{errs}{cards}{detail}{foot}')
 
@@ -153,7 +154,7 @@ def mount_scan(app: FastAPI, control: ControlPlane, *, now_fn: Callable[[], date
         if got is None:
             return html(notice("This scan is not available", "It may have expired or been deleted."), 404)
         row, d = got
-        msg = "Thank you. The full list is unlocked." if request.query_params.get("msg") == "unlocked" else ""
+        msg = "Thank you. The full list is now shown." if request.query_params.get("msg") == "unlocked" else ""
         return html(result_page(sid, d, bool(row["unlocked"]), privacy_url, msg))
 
     @app.post("/exposure-scan/r/{sid}/unlock")
@@ -175,7 +176,7 @@ def mount_scan(app: FastAPI, control: ControlPlane, *, now_fn: Callable[[], date
         if got is None:
             return html(notice("This scan is not available", "It may have expired or been deleted."), 404)
         if not got[0]["unlocked"]:
-            return html(notice("Unlock first", "Enter your email on the results page to download the list."), 403)
+            return html(notice("Email needed first", "Enter your email on the results page to download the list."), 403)
         d = got[1]
         res = S.ScanResult(date.fromisoformat(d["as_of"]), date.fromisoformat(d["fy_end"]), d["fy_label"], d["summary"], d["vendors"], d["bills"], d["errors"])
         return Response(S.to_csv(res), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="exposure-scan.csv"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})

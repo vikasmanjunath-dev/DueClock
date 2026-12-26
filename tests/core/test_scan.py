@@ -120,7 +120,7 @@ def test_form_and_headline_are_free(env):
     sid = env.sid()
     page = env.c.get(f"/exposure-scan/r/{sid}").text
     assert "₹1,55,000.00" in page and "₹1,05,000.00" in page and "₹50,000.00" in page and "₹80,000.00" in page and "31 Mar 2027" in page
-    assert "Apex Castings" not in page and "Unlock the full list" in page and "not legal advice" in page          # vendors stay hidden until email
+    assert "Apex Castings" not in page and "Show the full list" in page and "not legal advice" in page          # vendors stay hidden until email
 
 
 def test_unlock_needs_a_valid_email_and_consent_then_shows_everything(env):
@@ -134,7 +134,7 @@ def test_unlock_needs_a_valid_email_and_consent_then_shows_everything(env):
     ok = post("email=Finance%40Buyer.co&consent=on")
     assert ok.status_code == 303 and ok.headers["location"].endswith("?msg=unlocked")
     page = env.c.get(f"/exposure-scan/r/{sid}").text
-    assert "Apex Castings" in page and "Pay these first" in page and "Download CSV" in page and "Unlock the full list" not in page
+    assert "Apex Castings" in page and "Pay these first" in page and "Download CSV" in page and "Show the full list" not in page
     lead = env.app.state.control.db.query("SELECT email, scan_id FROM scan_leads")
     assert lead == [{"email": "finance@buyer.co", "scan_id": sid}]
     csv_r = env.c.get(f"/exposure-scan/r/{sid}/csv")

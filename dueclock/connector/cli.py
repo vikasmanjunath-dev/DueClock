@@ -5,6 +5,7 @@
     python -m dueclock.connector run-once       --config connector.json [--dry-run] [--confirm-vanished]
     python -m dueclock.connector import-export  --config connector.json bills.csv|bills.json
     python -m dueclock.connector status         --config connector.json
+    python -m dueclock.connector requeue        --config connector.json
     python -m dueclock.connector serve          --config connector.json
 """
 import argparse
@@ -21,8 +22,8 @@ from .config import ConfigError, ConnectorConfig
 from .paths import default_paths
 from .setup_cmd import read_params_file, run_setup
 from .task_scheduler import action_for_run, install_task, remove_task, task_status, task_xml
-from .service import ConnectorService, setup_logging
-from .uploader import build_payload
+from .service import ConnectorService, _key, setup_logging
+from .uploader import AuthRejected, build_payload
 
 
 def _load_rows(path: str):
@@ -57,6 +58,7 @@ def _tally_check(a) -> int:
     from .tally_check import render_text, run_check, save_profile
     from .tally_client import TallyClient
     host, port, bills_tpl = "127.0.0.1", 9000, None
+    no_config = not os.path.exists(a.config)
     try:
         cfg = ConnectorConfig.load(a.config)
         host, port = cfg.tally_host, cfg.tally_port
@@ -69,7 +71,9 @@ def _tally_check(a) -> int:
     rep = run_check(TallyClient(host, port, 30.0), company=a.company, out_dir=out, redact=not a.no_redact, bills_template=bills_tpl)
     print(render_text(rep))
     print("report folder:", out)
-    if a.save_profile and rep["profile"]:
+    if a.save_profile and no_config:
+        print(f"Nothing saved: there is no config at {a.config} yet. Run 'dueclock-connector setup' first, then run this check again with --save-profile.", file=sys.stderr)
+    elif a.save_profile and rep["profile"]:
         try:
             save_profile(a.config, rep["profile"])
             print("saved working request variants to", a.config, rep["profile"])
@@ -98,9 +102,20 @@ def _task(a) -> int:
     return 0
 
 
+def _safe_console() -> None:
+    """A Windows console often uses a legacy code page (cp437, cp1252): printing a Hindi or Kannada company or buyer name would raise UnicodeEncodeError and end a run. Replace what
+    cannot be shown instead of failing; the data itself is never changed."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 def main(argv=None) -> int:
+    _safe_console()
     p = argparse.ArgumentParser(prog="dueclock-connector")
-    p.add_argument("command", choices=["probe", "diagnose", "run-once", "import-export", "status", "serve", "setup", "install-task", "remove-task", "version", "doctor", "tally-check", "tally-fixture"])
+    p.add_argument("command", choices=["probe", "diagnose", "run-once", "import-export", "status", "serve", "setup", "install-task", "remove-task", "version", "doctor", "tally-check", "tally-fixture", "requeue"])
     p.add_argument("file", nargs="?", help="import-export: the export file; tally-fixture: the capture to turn into a test fixture")
     p.add_argument("--name", default=None, help="tally-fixture: short label for the Tally version, e.g. prime-5-0")
     p.add_argument("--dest", default=os.path.join("tests", "fixtures", "tally"), help="tally-fixture: folder to save into")
@@ -156,17 +171,30 @@ def main(argv=None) -> int:
     if a.command == "status":
         print(json.dumps({"queue": svc.store.queue_stats(), "last_runs": svc.store.last_runs(5)}, indent=2, default=str))
         return 0
+    if a.command == "requeue":
+        n = svc.store.requeue_dead(key_of=_key)
+        print(f"{n} batch{'' if n == 1 else 'es'} queued again; they are sent on the next run")
+        return 0
     if a.command == "import-export":
         if not a.file:
             p.error("export file required")
-        parsed = parse_export_rows(_load_rows(a.file))
+        try:
+            rows = _load_rows(a.file)
+        except (OSError, ValueError, AttributeError, csv.Error) as e:
+            print(f"error: cannot read {a.file} ({type(e).__name__})", file=sys.stderr)
+            return 2
+        parsed = parse_export_rows(rows)
         print(f"parsed {len(parsed.records)} rows, {len(parsed.errors)} errors")
         for e in parsed.errors[:10]:
             print("  -", e)
         if parsed.records and not a.dry_run:
             for i in range(0, len(parsed.records), cfg.batch_size):
                 svc.store.enqueue(build_payload(parsed.records[i:i + cfg.batch_size], "export-import"))
-            print(f"flushed: {svc.uploader.flush().records_sent} records sent")
+            try:
+                print(f"flushed: {svc.uploader.flush().records_sent} records sent")
+            except AuthRejected:
+                print("error: the cloud rejected the access key; the records stay queued", file=sys.stderr)
+                return 1
         return 0 if parsed.records else 1
     if a.command == "serve":
         svc.serve_forever()

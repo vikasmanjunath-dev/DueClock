@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from . import CONNECTOR_VERSION
-from .tally_client import BILLS_VARIANTS, COMPANY_VARIANTS, TallyClient, TallyError, bills_receivable_request, companies_request, custom_request
+from .tally_client import _PLACEHOLDER, BILLS_VARIANTS, COMPANY_VARIANTS, TallyClient, TallyError, bills_receivable_request, companies_request, custom_request
 
 SAFE_TAGS = {"BILLDATE", "DATE", "BILLCL", "BILLDUE", "BILLOVERDUE", "BILLOPENING", "BILLOPENGING", "BILLCREDITPERIOD", "AMOUNT", "CLOSINGBALANCE",
              "OPENINGBALANCE", "PENDINGAMOUNT", "VERSION", "TALLYREQUEST", "TYPE", "ID", "SVEXPORTFORMAT", "EXPLODEFLAG", "STATUS", "LINEERROR"}
@@ -198,7 +198,7 @@ def _company_names(xml: str) -> List[str]:
     except ET.ParseError:
         return []
     for tag in ("COMPANYNAME", "NAME"):
-        names = [e.text.strip() for e in root.iter(tag) if e.text and e.text.strip()]
+        names = [e.text.strip() for e in root.iter(tag) if e.text and e.text.strip() and not _PLACEHOLDER.match(e.text.strip())]
         if names:
             return list(dict.fromkeys(names))
     return []

@@ -53,8 +53,11 @@ def clean_supplier(raw: Mapping[str, Any], today: date, *, strict: bool = True) 
             err["udyam_registration_date"] = "Enter the date as YYYY-MM-DD."
 
     v["gstin"] = s("gstin").upper() or None
-    if v["gstin"] and not GSTIN.match(v["gstin"]):
-        err["gstin"] = "A GSTIN has 15 characters, for example 29ABCDE1234F1Z5."
+    if v["gstin"]:
+        from . import gstin as _gstin
+        chk = _gstin.check(v["gstin"])
+        if not chk["ok"]:
+            err["gstin"] = " ".join(chk["reasons"])
 
     v["upi_vpa"] = s("upi_vpa") or None
     if v["upi_vpa"] and not valid_vpa(v["upi_vpa"]):

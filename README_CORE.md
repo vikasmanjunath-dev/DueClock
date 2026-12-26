@@ -1,11 +1,13 @@
 # DueClock core
 
+> Full documentation index: [docs/README.md](docs/README.md). This file keeps the module-level notes; test counts below are from earlier runs (latest: see docs/Testing.md).
+
 The tested engine behind the product, in `dueclock/core/`. The older prototype (`dueclock/app.py` and friends) stays as a demo; new work goes here.
 
 ## Run
 
 ```bash
-python3 -m pytest -q                                                    # 392 tests on SQLite; ./scripts/test_postgres.sh runs the suite three times on PostgreSQL (428 / 413 / 413)
+python3 -m pytest -q                                                    # 411 tests on SQLite; ./scripts/test_postgres.sh runs the suite three times on PostgreSQL (428 / 413 / 413)
 python3 -m dueclock.core.cli create-tenant "Customer name" --data-dir ./data   # prints the API key once
 python3 -m dueclock.core.cli serve --data-dir ./data --port 8100
 ```
@@ -190,3 +192,35 @@ Everything is in `packaging/windows/`; the installer is built on Windows (not on
 ## Next to build
 
 Hindi and Kannada versions of the buyer page; build and install-test the Windows installer on a real PC (see `packaging/windows/SMOKE_TEST.md`).
+
+## Reviewer rulings and rates (F-001, F-002, F-006)
+
+- `rulings.py`: structured answers to the reviewer pack's open questions. `review_pack rulings signed.xlsx --out rulings.json`, then set `DUECLOCK_RULINGS_FILE`. Undecided questions keep the old behaviour and flag; every result carries `ruling_ref`.
+- `rate_feed.py`: `check` (reads RBI's home page, changes nothing), `export` / `confirm` / `verify` (a named person adds a dated, sourced row); set `DUECLOCK_RATES_FILE` to use the confirmed table. Flag `RATE_BEFORE_TABLE` when a due date predates the first row.
+- `tests/core/xcheck.py`: an independent calculator; `test_xcheck_property.py` compares it with the engine on thousands of random invoices.
+
+## Keys, logs and languages (F-007, F-010)
+
+- Extra API keys per tenant: `create-key <tenant id> --label "Tally PC" --scope connector --days 90`, `list-keys`, `revoke-key`. Scopes: `connector` (only `/v1/connector/*`), `read` (GET only), `full`. The original tenant key stays `full`; `rotate-key` still replaces it.
+- `redact.py` keeps keys, bearer tokens and database passwords out of server logs; `scripts/scan_secrets.py` (CI: `.github/workflows/secrets.yml`) fails on a committed secret.
+- `language_review.py`: `status`, `sheet hi file.xlsx`, `sign hi --reviewer ... --role native --date ...`. In production only reviewed languages reach buyers or WhatsApp; any text change voids the sign-off.
+
+## Audit chain, coverage doctor, certificates (F-013, F-066, F-014)
+
+- `auditchain.py`: each audit entry commits to the previous one. `GET /v1/audit/verify[?anchor=SEQ:HASH]`, `dueclock-core audit-verify <tenant id> [--anchor SEQ:HASH]`. Save the printed anchor somewhere else to detect a cut-back tail.
+- `coverage_doctor.py`: `coverage_doctor` on every invoice (API) and "Why this rule applies" on the owner invoice page.
+- `certificate.py`: `GET /v1/invoices/{id}/certificate`, owner page `/app/invoices/{id}/certificate` (print) and `?fmt=json`. `python -m dueclock.core.certificate verify cert.json [--secret-file ...]` recomputes everything offline from the embedded inputs, rate rows and rulings.
+
+## Rule sets, impact, evidence, matching, mutation tests (F-015, F-011, F-019, F-064)
+
+- `rules.py`: effective-dated statutory parameters; `ruleset_id` on every result. `POST /v1/impact` previews what a proposed rate table or ruling would change (`impact.py`).
+- `evidence.py`: `POST/GET /v1/invoices/{id}/evidence`, `GET /v1/evidence/{id}/download`, `GET /v1/invoices/{id}/evidence/bundle` (zip with hashed manifest + certificate); owner screen "Evidence" card; verify offline with `python -m dueclock.core.evidence verify bundle.zip`. Needs `python-multipart` (owner upload form).
+- `tests/core/matching_bench.py` + `test_matching_benchmark.py`: labelled synthetic credits; accuracy >= 90% and no wrong auto-confirms.
+- `scripts/mutate_clock.py`: mutation test of the clock (runs ~3 minutes); `tests/core/decision_table_due_days.csv` is the reviewer-readable rule table.
+
+## Settlement, adjustments, channels, UPI (F-016, F-017, F-021, F-018)
+
+- `settlement.py`: `POST /v1/invoices/{id}/settlement` and the owner "What if" page. Part payments are shown under both allocation rules until ruling Q10 is recorded.
+- `adjustments.py`: dated part payments, credit notes, TDS and advances; interest follows the balance day by day. Bank-confirmed matches record exact dates, drops seen in Tally record the sync day (flagged approximate), `POST /v1/invoices/{id}/adjustments` records the rest. New rulings Q10 (payment allocation) and Q11 (credit note timing).
+- `channels.py`: SMS (generic HTTP gateway, DLT template ids in `DUECLOCK_SMS_TEMPLATE_IDS`) and email (`DUECLOCK_SMTP_*`). `PUT /v1/buyers/{id}/contact` sets email, preferred channel and the channels the buyer agreed to; a permanent failure falls back to the next usable channel on the same step.
+- `upi.py`: pay link with reference `DCxxxxxx`, inline QR (needs `segno`), reference-based matching.

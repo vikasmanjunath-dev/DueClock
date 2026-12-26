@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from .bank_import import ImportResult
 from .matching import DEFAULT_TOLERANCE_PCT, alias_key, suggest
-from .store import TenantStore, now_iso
+from .store import TenantStore, now_iso, who
 
 
 class ReconError(Exception):
@@ -66,6 +66,8 @@ def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: 
     total = sum(a["paise"] for a in allocations)
     if total <= 0 or any(a["paise"] <= 0 for a in allocations):
         raise ReconError("allocations must be positive", 422)
+    if len({a["invoice_id"] for a in allocations}) != len(allocations):
+        raise ReconError("list each invoice once", 422)
     if already + total > credit["amount_paise"]:
         raise ReconError("allocations exceed the credit amount")
     for a in allocations:
@@ -74,6 +76,12 @@ def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: 
             raise ReconError("invoice not found", 404)
         if a["paise"] > inv["outstanding_paise"] - int(inv.get("unposted_paise") or 0):
             raise ReconError(f"allocation exceeds what is outstanding on {inv['invoice_number']}")
+
+
+def _record(store: TenantStore, ref: str, credit: Dict[str, Any], allocations: List[Dict[str, Any]]) -> None:
+    """A confirmed bank credit is a dated payment on each invoice it pays: the interest calculation follows it."""
+    for a in allocations:
+        store.add_adjustment(a["invoice_id"], "payment", credit["txn_date"], a["paise"], "bank", f"{ref}:{a['invoice_id']}", False, f"bank credit {credit['txn_date']}")
 
 
 def _apply(store: TenantStore, allocations: List[Dict[str, Any]], sign: int) -> None:
@@ -87,11 +95,16 @@ def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = N
         raise ReconError("match not found", 404)
     if m["status"] != "suggested":
         raise ReconError(f"match is already {m['status']}")
-    credit = store.get_credit(m["credit_id"])
     with store.db.transaction():
-        _check_allocations(store, credit, m["allocations"], credit["matched_paise"])
+        # claim the match first, in one conditional update: of two simultaneous confirmations (two people, two servers) only one goes on to record the payment
+        if not store.claim_match(match_id, "suggested", status="confirmed", confirmed_by=who(actor), confirmed_at=at or now_iso()):
+            raise ReconError(f"match is already {(store.get_match(match_id) or m)['status']}")
+        store.lock_for_allocation(m["credit_id"], [a["invoice_id"] for a in m["allocations"]])
+        credit = store.get_credit(m["credit_id"])                      # read after the claim, under the lock
+        _check_allocations(store, credit, m["allocations"], credit["matched_paise"])        # a ReconError here rolls the claim back with the transaction
         _apply(store, m["allocations"], +1)
-        store.update_match(match_id, status="confirmed", confirmed_by=actor, confirmed_at=at or now_iso())
+        _record(store, f"match:{match_id}", credit, m["allocations"])
+        store.emit("payment.matched", {"credit_id": credit["id"], "date": credit["txn_date"], "allocations": [{"invoice_id": a["invoice_id"], "rupees": a["paise"] / 100} for a in m["allocations"]]})
         for other in store.matches_for_credit(credit["id"]):
             if other["id"] != match_id and other["status"] == "suggested":
                 store.update_match(other["id"], status="rejected")
@@ -105,7 +118,9 @@ def _learn_alias(store: TenantStore, credit: Dict[str, Any], allocations: List[D
     key = alias_key(credit.get("payer_name"))
     buyers = {store.get_invoice(a["invoice_id"])["buyer_id"] for a in allocations}
     if key and len(buyers) == 1:
-        store.put_alias(key, next(iter(buyers)))
+        buyer_id = next(iter(buyers))
+        if not store.get_buyer(buyer_id)["name_key"].startswith("erased:"):      # the payer's name was removed on request: do not learn it again
+            store.put_alias(key, buyer_id)
 
 
 def reject(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
@@ -114,7 +129,8 @@ def reject(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
         raise ReconError("match not found", 404)
     if m["status"] != "suggested":
         raise ReconError(f"match is already {m['status']}")
-    store.update_match(match_id, status="rejected")
+    if not store.claim_match(match_id, "suggested", status="rejected"):
+        raise ReconError(f"match is already {(store.get_match(match_id) or m)['status']}")
     _refresh_credit(store, m["credit_id"])
     store.audit(actor, "match.reject", match_id)
     return store.get_match(match_id)
@@ -127,23 +143,30 @@ def unconfirm(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
     if m["status"] != "confirmed":
         raise ReconError("only a confirmed match can be undone")
     with store.db.transaction():
+        if not store.claim_match(match_id, "confirmed", status="reversed"):
+            raise ReconError("only a confirmed match can be undone")     # undone a moment ago by someone else
         _apply(store, m["allocations"], -1)
-        store.update_match(match_id, status="reversed")
+        store.delete_adjustments_by_ref(f"match:{match_id}:")
         _refresh_credit(store, m["credit_id"])
         store.audit(actor, "match.unconfirm", match_id)
     return store.get_match(match_id)
 
 
 def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[str, Any]], actor: str, at: Optional[str] = None) -> Dict[str, Any]:
-    credit = store.get_credit(credit_id)
-    if credit is None:
+    if store.get_credit(credit_id) is None:
         raise ReconError("credit not found", 404)
-    if credit["status"] == "ignored":
-        raise ReconError("credit is ignored")
     with store.db.transaction():
+        store.lock_for_allocation(credit_id, [a["invoice_id"] for a in allocations])
+        credit = store.get_credit(credit_id)                            # read under the lock: another assignment may just have used it
+        if credit["status"] == "ignored":
+            raise ReconError("credit is ignored")
+        held = {x["invoice_id"] for m in store.matches_for_credit(credit_id) if m["status"] == "confirmed" for x in m["allocations"]}
+        if held & {x["invoice_id"] for x in allocations}:                       # a resent form would otherwise count the same money against the bill again
+            raise ReconError("this credit is already assigned to that invoice; undo it first to change the amount")
         _check_allocations(store, credit, allocations, credit["matched_paise"])
         _apply(store, allocations, +1)
-        mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=actor, at=at)
+        mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=who(actor), at=at)
+        _record(store, f"match:{mid}", credit, allocations)
         _refresh_credit(store, credit_id)
         _learn_alias(store, credit, allocations)
         store.audit(actor, "match.manual", mid)
@@ -151,11 +174,12 @@ def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[s
 
 
 def ignore_credit(store: TenantStore, credit_id: str, actor: str) -> None:
-    credit = store.get_credit(credit_id)
-    if credit is None:
+    if store.get_credit(credit_id) is None:
         raise ReconError("credit not found", 404)
-    if credit["matched_paise"] > 0:
-        raise ReconError("undo the confirmed matches first")
-    store.delete_suggested_matches(credit_id)
-    store.update_credit(credit_id, status="ignored")
-    store.audit(actor, "credit.ignore", credit_id)
+    with store.db.transaction():
+        store.lock_for_allocation(credit_id, [])
+        if store.get_credit(credit_id)["matched_paise"] > 0:
+            raise ReconError("undo the confirmed matches first")
+        store.delete_suggested_matches(credit_id)
+        store.update_credit(credit_id, status="ignored")
+        store.audit(actor, "credit.ignore", credit_id)
