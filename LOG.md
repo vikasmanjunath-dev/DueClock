@@ -146,3 +146,4 @@ Format: date | what | test result | commit
 2026-12-26 | Sixth batch F01, F03, F04, F06, F07: random whole-system test (found B-111); buyer page with follow-up notes; consent reset on number change (B-112).
 2026-12-26 | F05: Today waits for and then raises the call-again date, shows the last contact; outcome must be chosen.
 2026-12-26 | F08, F09: dispute outcome and supplier reply on the buyer page.
+2026-12-26 | F10: owed and late over time on Insights; 400 random sequences passed.

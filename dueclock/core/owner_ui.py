@@ -919,7 +919,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     @app.get("/app/insights", response_class=HTMLResponse)
     def insights(request: Request):
-        return page(request, insights_page, lambda s: {**u.analytics(s, u.today_fn()), "bench": u.benchmarks(s) if u.benchmarks else None})
+        return page(request, insights_page, lambda s: {**u.analytics(s, u.today_fn()), "bench": u.benchmarks(s) if u.benchmarks else None,
+                                                  "trend": s.snapshots((u.today_fn() - timedelta(days=180)).isoformat())})
 
     @app.post("/app/settings/benchmarks")
     async def benchmarks_switch(request: Request):

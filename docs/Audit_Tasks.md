@@ -285,7 +285,7 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] F09 The supplier's short reply to a dispute appears on the buyer's page
 
 ### D. Seeing progress
-- [ ] F10 Trend of outstanding and overdue over time, from the daily snapshots
+- [x] F10 Trend of outstanding and overdue over time, from the daily snapshots
 
 ### E. Trying DueClock before installing the connector
 - [ ] F11 Upload open bills as a spreadsheet, only while no Tally sync has ever arrived
