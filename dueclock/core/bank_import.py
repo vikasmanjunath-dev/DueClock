@@ -26,7 +26,8 @@ AMOUNT_COLS = ("amount", "transactionamount", "txnamount")
 DIRECTION_COLS = ("drcr", "crdr", "debitcredit", "creditdebit", "dc", "cd")          # these say which way the money went
 TYPE_COLS = ("type", "txntype", "transactiontype")                                    # these may say so, or may say "NEFT"
 _HEADER_DATE_HINTS, _HEADER_NARR_HINTS = ("date", "txn dt", "value dt"), ("narration", "description", "particulars", "remarks", "details")
-EXTRA_DATE_FORMATS = ("%d/%m/%y", "%d-%m-%y", "%d %b %Y", "%d %b %y", "%d.%m.%Y")
+EXTRA_DATE_FORMATS = ("%d/%m/%y", "%d-%m-%y", "%d %b %Y", "%d %b %y", "%d.%m.%Y", "%d.%m.%y", "%Y/%m/%d", "%d/%b/%Y", "%d/%b/%y", "%d %B %Y")
+_TIME_OF_DAY = re.compile(r"[ T]\d{1,2}:\d{2}(:\d{2})?(\s*[APap][Mm])?$")          # some banks stamp each line with a time
 
 
 @dataclass
@@ -37,6 +38,7 @@ class ImportResult:
 
 
 def _date(text: Optional[str]) -> Optional[date]:
+    text = _TIME_OF_DAY.sub("", (text or "").strip())
     d = parse_tally_date(text)
     if d:
         return d

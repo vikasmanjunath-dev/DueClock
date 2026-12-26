@@ -31,3 +31,19 @@ def test_an_unreadable_direction_is_refused_not_guessed():
 def test_a_type_column_that_names_the_method_is_ignored():
     assert len(parse_csv("Date,Narration,Type,Amount\n01-12-2026,ZENITH,NEFT,100\n").credits) == 1
     assert parse_rows([{"Date": "2026-12-01", "Narration": "x", "amount": "100"}]).credits[0]["amount_paise"] == 10000
+
+
+def test_amounts_as_people_write_them():
+    from dueclock.core.http_extras import form_amount
+    from dueclock.core.tally_parse import parse_amount
+    assert [form_amount(x) for x in ("₹1,00,000", "Rs. 500", "rs500.50", "INR 2,000/-", " 75 ", "-5")] == [100000, 500, 500.5, 2000, 75, -5]
+    for bad in ("", "1 lakh", "abc", "nan", "inf", "5 Rs 5"):
+        with pytest.raises(ValueError):
+            form_amount(bad)
+    assert parse_amount("1,00,000.00/-") == 100000
+
+
+@pytest.mark.parametrize("written", ["01/12/2026", "01/12/26", "01-12-2026", "1-Dec-2026", "01-Dec-26", "1 Dec 2026", "01.12.26", "2026/12/01", "2026-12-01", "01/Dec/2026", "1 December 2026",
+                                     "01/12/2026 10:30:00", "01-12-2026 9:05 PM", "2026-12-01T23:59:00"])
+def test_dates_as_banks_write_them(written):
+    assert parse_rows([{"Date": written, "Narration": "x", "Credit": "1"}]).credits[0]["txn_date"] == "2026-12-01"

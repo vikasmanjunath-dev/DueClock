@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from typing import Any, Optional
 
 from fastapi import FastAPI, Request
@@ -52,7 +53,7 @@ def outermost(app: FastAPI, *names: str) -> None:
 def form_amount(text: Optional[str]) -> float:
     """An amount typed into an owner form. Raises ValueError for text that is no number; infinity, not-a-number and anything beyond the database's range
     are also counted as refused (they once reached ``to_paise`` and ended as a 500)."""
-    value = float((text or "").replace(",", ""))
+    value = float(re.sub(r"(?i)^\s*(?:rs\.?|inr|₹)|/-\s*$|,", "", (text or "").strip()).strip())          # "₹1,00,000", "Rs 500", "2,000/-"
     if not math.isfinite(value) or abs(value) > MAX_RUPEES:
         REGISTRY.inc("dueclock_refused_amounts_total", {"source": "owner"})
         raise ValueError("amount out of range")
