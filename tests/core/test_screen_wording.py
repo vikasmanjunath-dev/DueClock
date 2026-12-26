@@ -41,3 +41,10 @@ def test_what_an_expected_date_rests_on(mine, total, text):
 def test_the_reminders_step_says_what_is_true(paused, text):
     src = onboarding.__file__
     assert src and text in open(src, encoding="utf-8").read()
+
+
+def test_an_estimate_with_one_date_does_not_print_it_three_times():
+    from dueclock.core.owner_pages import _expected
+    one = {"expected_pay_date": "2027-02-04", "range": ["2027-02-04", "2027-02-04"], "p_pay_within_14_days": 0.5, "based_on_buyer_invoices": 6, "based_on_all_invoices": 9}
+    assert _expected(one).count("4 Feb 2027") == 1 and "between" not in _expected(one)
+    assert "between 1 Feb 2027 and 9 Feb 2027" in _expected({**one, "range": ["2027-02-01", "2027-02-09"]})
