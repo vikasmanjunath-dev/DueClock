@@ -62,7 +62,7 @@ def test_explanation_for_not_covered_not_due_and_capped():
     base = {"coverage": "NOT_COVERED_TRADER", "covered": False, "base_date": "2027-01-01", "due_date": "2027-01-31", "statutory_cap_days": None, "effective_days": 30, "days_remaining": 5, "overdue_days": 0, "is_overdue": False,
             "outstanding": 1000.0, "annual_interest_rate_pct": 0, "interest": 0, "disallowance_exposure": False, "financial_year": "FY2026-27", "review_flags": [], "trace": ["base date = invoice date 2027-01-01"]}
     s = EX.explain(base)
-    assert "no statutory clock" in s["steps"][2]["text"] and "5 day(s) away" in s["steps"][3]["text"] and s["summary"].endswith("not covered by the Act.")
+    assert "no statutory clock" in s["steps"][2]["text"] and "5 days away" in s["steps"][3]["text"] and s["summary"].endswith("not covered by the Act.")
     cov = {**base, "coverage": "COVERED", "covered": True, "statutory_cap_days": 45, "effective_days": 45, "trace": ["base date = delivery date 2027-01-01", "agreed 60 days capped at 45 (MSMED s.15)"], "review_flags": ["AGREEMENT_CAPPED"]}
     s = EX.explain(cov)
     assert "limit of 45 days" in s["steps"][2]["text"] and s["steps"][1]["text"].startswith("It starts on the delivery date") and s["flags"][0]["text"].startswith("The agreed credit period")

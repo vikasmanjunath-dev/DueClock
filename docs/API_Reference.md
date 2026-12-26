@@ -245,6 +245,8 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `GET` | `/app/audit.csv` |
 | `GET` | `/app/buyers` |
 | `GET` | `/app/buyers/{buyer_id}` |
+| `GET` | `/app/buyers/{buyer_id}/statement` |
+| `GET` | `/app/buyers/{buyer_id}/statement.csv` |
 | `GET` | `/app/clients` |
 | `GET` | `/app/clients.csv` |
 | `GET` | `/app/clients/invoices.csv` |
