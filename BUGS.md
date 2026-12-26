@@ -107,3 +107,4 @@ B-083 | the same buyer in composed vs decomposed accents, full-width letters or 
 - B-113 | A double click could enter a credit note or payment twice, or count one bank credit against a bill twice | no guard on repeated submits | an identical hand entry within two minutes is refused with a plain message; a credit already assigned to a bill must be undone first | tests/core/test_twice.py
 - B-114 | Re-sending a promised date or a follow-up note recorded it twice | each submit was stored | an identical repeat is ignored | tests/core/test_twice.py
 - B-115 | Deleting a follow-up note written by mistake left its promised date in force, so reminders stayed held | only the note was removed | the promised date it set is withdrawn with it | tests/core/test_buyer_record.py
+- B-116 | Insights listed every open data check: 1,500 rows and 843 KB at 2,000 bills | that one table had no cap | the newest 100 are shown, with a count | tests/core/test_trend.py

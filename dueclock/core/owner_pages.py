@@ -623,9 +623,9 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     from .anomalies import KINDS
     an = "".join(f'<tr><td>{e(a["kind"].replace("_", " ").title())}</td><td><a href="/app/invoices/{e(a["invoice_id"])}">{e(a.get("buyer_name") or "")} / {e(a.get("invoice_number") or "")}</a><br>'
                  f'<span class="muted">{e(a["detail"])}. {e(KINDS.get(a["kind"], ""))}</span></td><td><form method="post" action="/app/anomalies/{e(a["id"])}/dismiss" class="row">{_csrf(csrf)}'
-                 f'<button class="alt" type="submit">Looks fine</button></form></td></tr>' for a in d.get("anomalies", []))
+                 f'<button class="alt" type="submit">Looks fine</button></form></td></tr>' for a in d.get("anomalies", [])[:SHOWN_ROWS])
     body += (f'<div class="c"><h2>Data checks</h2><p class="muted">Things in the Tally data that changed or look unusual. Each has an ordinary explanation more often than not; look, then dismiss.</p>'
-             f'<table>{an or "<tr><td class=muted>Nothing to review.</td></tr>"}</table></div>')
+             f'<table>{an or "<tr><td class=muted>Nothing to review.</td></tr>"}</table>{_cut(len(d.get("anomalies", [])), "checks", "Newest first; dismiss some to see the rest.")}</div>')
     b = d.get("bench")
     if b is not None:
         rows = "".join(f'<tr><td>{e(c["metric"])}</td><td class="n">{c["yours"]}</td><td class="n">{c["p25"]} / {c["median"]} / {c["p75"]}</td><td>{e(c["position"])}</td></tr>' for c in b["comparison"])
