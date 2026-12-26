@@ -246,7 +246,7 @@ Open:
 ### Screens still to walk
 - [x] E10 Buyer page in three languages, dispute, promise, goods-received, stop
 - [x] E11 Payments with real credits: suggestions, confirm, undo, empty and error states
-- [ ] E12 Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate, evidence
+- [x] E12 Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate, evidence
 - [x] E13 Phone width for every screen above
 - [x] E14 Keyboard only: sign in, find an invoice, record consent, confirm a match
 - [x] E15 Light theme contrast on every screen
@@ -299,9 +299,9 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] G01 Deleting a mistaken note also withdraws the promised date it set
 - [x] G02 Repeat guard only on the screens and WhatsApp; the API keeps its Idempotency-Key meaning
 - [x] G03 Keyboard only: sign in, find an invoice, record consent, confirm a match
-- [ ] G04 Walk Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate and evidence
+- [x] G04 Walk Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate and evidence
 - [x] G05 Buyer page and follow-ups under each role, and from another business's account
 - [x] G06 Today with thousands of notes stays fast
 - [x] G07 Hostile text in notes, replies, names and narrations on every screen and CSV
 - [ ] G08 CI green on the last commit, three PostgreSQL passes included
-
+- [x] G09 Statement of account to print or download from the buyer page, and tap to call

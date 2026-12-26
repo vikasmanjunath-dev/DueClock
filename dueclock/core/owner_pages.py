@@ -26,7 +26,7 @@ from .polish import confirm_destructive, label_cells, name_tables, only_allowed,
 CSS = ROOT_CSS + BASE_CSS + (
     "@media print{header,form,.noprint,button{display:none!important}body{background:#fff;color:#000}.c{border:0;border-bottom:1px solid var(--line)}a{color:#000;text-decoration:none}}"
     ".w100{width:100%}.inl{display:inline}.mt6{margin-top:6px}.nowrap{white-space:nowrap}"
-    "body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:break-word}a,h1,h2,h3,dd,code,li{overflow-wrap:anywhere}th,td.n{overflow-wrap:normal}"      # long numbers and names wrap; headings and figures do not break
+    "body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:break-word}a,h1,h2,h3,dd,code,li{overflow-wrap:anywhere}th,td.n{overflow-wrap:normal}td a{overflow-wrap:break-word}td ul{text-align:left;margin:0;padding-left:1.2em}"      # long numbers and names wrap; headings and figures do not break
     "header{background:var(--brand);color:var(--on-brand);padding:var(--s2) var(--s4);display:flex;gap:var(--s1) var(--s4);align-items:center;flex-wrap:wrap}"
     "header b{font-size:var(--t3);margin-right:var(--s2)}header a{color:var(--brand-link);text-decoration:none;display:inline-flex;align-items:center;min-height:var(--tap);white-space:nowrap;border-bottom:2px solid transparent}"
     "@media (hover:hover){header a:hover{color:var(--on-brand)}}header a[aria-current]{color:var(--on-brand);border-bottom-color:var(--on-brand)}header :focus-visible{outline-color:var(--on-brand)}"

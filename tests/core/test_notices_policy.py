@@ -51,7 +51,7 @@ def test_every_template_is_reproducible_complete_and_passes_the_checks(kind, ton
     a = NT.render(kind, tone, view=view(), supplier=SUP, today=TODAY)
     b = NT.render(kind, tone, view=view(), supplier=SUP, today=TODAY)
     assert a["blocked"] is None and a["violations"] == [] and a["text"] == b["text"] and a["sha256"] == b["sha256"] and a["status"] == "draft" and a["text"].startswith("[DRAFT")
-    assert "Rs 1,00,000.00" in a["text"] and "Zenith Tooling" in a["text"] and "INV/1" in a["text"] and "26 day(s) overdue" in a["text"] and (kind == "legal_draft" or "UPI precision@icici" in a["text"])
+    assert "Rs 1,00,000.00" in a["text"] and "Zenith Tooling" in a["text"] and "INV/1" in a["text"] and "26 days overdue" in a["text"] and (kind == "legal_draft" or "UPI precision@icici" in a["text"])
     if (kind, tone) != ("reminder", "polite"):                                                                                  # the polite reminder names no date of its own
         assert NT.render(kind, tone, view=view(), supplier=SUP, today=TODAY + timedelta(days=1))["sha256"] != a["sha256"]       # a different day is a different document
     if kind != "reminder":

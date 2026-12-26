@@ -10,9 +10,9 @@ from html import escape as e
 from typing import Any, Callable, Dict, List, Optional
 
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
-from .buyer_page import fmt_date
+from .buyer_page import StatementRow, fmt_date, statement_csv
 from .channels import valid_email
 from .messaging import normalize_mobile
 from .money import counted, rupees_sign
@@ -60,7 +60,8 @@ def gather(store: Any, buyer_id: str, today: date, rates: Any, invoice_view: Cal
         v = invoice_view(r, supplier, today, rates)
         if v["outstanding"] > 0:
             bills.append({"id": r["id"], "number": r["invoice_number"], "outstanding": v["outstanding"], "due": date.fromisoformat(v["clock"]["due_date"]),
-                          "overdue_days": v["clock"]["overdue_days"], "status": r["status"], "promised": r.get("promised_date")})
+                          "overdue_days": v["clock"]["overdue_days"], "status": r["status"], "promised": r.get("promised_date"),
+                          "raised": date.fromisoformat(r["invoice_date"]), "amount": v["amount"]})
         for ev in store.events_for_invoice(r["id"]):
             text = _buyer_event(r["invoice_number"], ev)
             if text:
@@ -135,8 +136,27 @@ def body(d: Dict[str, Any], csrf: str) -> str:
     mistakes = f'<details><summary class="muted">Wrote something wrong? Delete a recent note</summary><ul>{deletable}</ul></details>' if deletable else ""
     lines = "".join(f'<li><span class="muted">{e(ist_stamp(at))}</span> {e(text)}</li>' for at, text in d["happened"][:TIMELINE])
     history = ('<div class="c"><h2>History</h2>' + (f"<ul>{lines}</ul>" if lines else '<p class="muted">Nothing yet.</p>') + mistakes + "</div>")
+    number = normalize_mobile(b.get("mobile"))
+    reach = (f'<a href="tel:+{e(number)}">Call {e(b["mobile"])}</a> · ' if number else "") + (f'<a href="/app/buyers/{bid}/statement">Statement to send them</a>' if d["bills"] else "")
     return (f'<p><a href="/app/buyers">&larr; Buyers</a></p><h1>{e(b["name"])}</h1><p class="lead{" late" if late else ""}"><b>{e(rupees_sign(owed))}</b> '
-            f'<span>{e("owed on " + counted(len(d["bills"]), "bill") + (", " + rupees_sign(late) + " late" if late else ""))}</span></p>{bills}{record}{contact}{history}')
+            f'<span>{e("owed on " + counted(len(d["bills"]), "bill") + (", " + rupees_sign(late) + " late" if late else ""))}</span></p>' + (f'<p>{reach}</p>' if reach else "") + f'{bills}{record}{contact}{history}')
+
+
+def statement(d: Dict[str, Any], supplier: Dict[str, Any]) -> str:
+    """What this buyer owes, on one sheet to print or save and send. Balances and dates only: interest is a claim the owner makes separately."""
+    b, bills, today = d["buyer"], d["bills"], d["today"]
+    seller = supplier.get("business_name") or "Your supplier"
+    rows = "".join(f'<tr><td>{e(x["number"])}</td><td>{e(fmt_date(x["raised"]))}</td><td>{e(fmt_date(x["due"]))}</td><td class="n">{e(rupees_sign(x["amount"]))}</td>'
+                   f'<td class="n">{e(rupees_sign(x["outstanding"]))}</td><td>{e(counted(x["overdue_days"], "day") + " late" if x["overdue_days"] > 0 else "not due")}'
+                   f'{", you have raised a problem" if x["status"] == "DISPUTED" else ""}</td></tr>' for x in bills)
+    owed, late = sum(x["outstanding"] for x in bills), sum(x["outstanding"] for x in bills if x["overdue_days"] > 0)
+    pay = f'<p>You can pay by UPI to <b translate="no">{e(supplier["upi_vpa"])}</b>. Please quote the invoice numbers.</p>' if supplier.get("upi_vpa") else ""
+    table = (f'<table class="stack"><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th class="n">Billed</th><th class="n">Still owed</th><th>Position</th></tr></thead><tbody>{rows}</tbody></table>'
+             f'<p><b>Total still owed: {e(rupees_sign(owed))}</b>' + (f", of which {e(rupees_sign(late))} is past its due date" if late else "") + f".</p>{pay}") if rows else "<p>Nothing is owed.</p>"
+    return (f'<p class="noprint"><a href="/app/buyers/{e(b["id"])}">&larr; {e(b["name"])}</a> · <a href="/app/buyers/{e(b["id"])}/statement.csv">Download as CSV</a></p>'
+            f'<p class="noprint muted">To send it, use your browser\'s Print and choose Save as PDF. DueClock does not send it.</p>'
+            f'<h1>Statement of account</h1><p>From <b>{e(seller)}</b> to <b>{e(b["name"])}</b>, as of {e(fmt_date(today))}.</p><div class="c">{table}'
+            '<p class="muted">If any of this does not match your records, please tell us.</p></div>')
 
 
 def mount_buyer_record(app: FastAPI, *, auth: Callable, guarded: Callable, html: Callable, layout: Callable, not_found: Callable, today_fn: Callable, now_fn: Callable,
@@ -164,6 +184,29 @@ def mount_buyer_record(app: FastAPI, *, auth: Callable, guarded: Callable, html:
         if g[0].get_buyer(buyer_id) is None:
             return html(not_found(), 404)
         return g
+
+    @app.get("/app/buyers/{buyer_id}/statement", include_in_schema=False)
+    def print_statement(buyer_id: str, request: Request):
+        a = auth(request)
+        if a is None:
+            return RedirectResponse("/app/login", status_code=303)
+        store, ctx, csrf = a
+        d = gather(store, buyer_id, today_fn(), rates, invoice_view)
+        if d is None:
+            return html(not_found(), 404)
+        return html(layout("Statement", statement(d, store.get_supplier() or {}), active="buyers", csrf=csrf, seller=ctx.name))
+
+    @app.get("/app/buyers/{buyer_id}/statement.csv", include_in_schema=False)
+    def statement_file(buyer_id: str, request: Request):
+        a = auth(request)
+        if a is None:
+            return RedirectResponse("/app/login", status_code=303)
+        d = gather(a[0], buyer_id, today_fn(), rates, invoice_view)
+        if d is None:
+            return html(not_found(), 404)
+        rows = [StatementRow(x["number"], x["raised"], x["due"], x["outstanding"], "DISPUTED" if x["status"] == "DISPUTED" else ("OVERDUE" if x["overdue_days"] > 0 else "OPEN"), x["overdue_days"])
+                for x in d["bills"]]
+        return Response(statement_csv(rows), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="statement.csv"', "Cache-Control": "no-store"})
 
     @app.post("/app/buyers/{buyer_id}/followups", include_in_schema=False)
     async def add(buyer_id: str, request: Request):

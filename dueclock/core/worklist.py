@@ -6,7 +6,7 @@ year-end exposure, then scaled by what is blocking progress: a broken promise is
 """
 from __future__ import annotations
 from .buyer_page import fmt_date
-from .money import rupees_sign
+from .money import counted, rupees_sign
 
 from typing import Any, Dict, Sequence
 
@@ -63,7 +63,7 @@ def _score(it: Dict[str, Any]) -> Dict[str, Any]:
     elif ye_pts:
         action, mult = "Heading past the payment limit by 31 March: ask for payment before then", 0.7
     elif it["days_remaining"] <= 3:
-        action, mult = f"Due in {it['days_remaining']} day(s): the heads-up goes out automatically", 0.3
+        action, mult = f"Due in {counted(it['days_remaining'], 'day')}: the heads-up goes out automatically", 0.3
     else:
         return {}
     raw = base + interest_pts + ye_pts

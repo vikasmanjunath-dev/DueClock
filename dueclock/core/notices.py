@@ -6,6 +6,7 @@ exact text hash (DUECLOCK_NOTICE_APPROVALS); until then every output is headed D
 Nothing here sends anything: it produces text for the owner to read, edit and send.
 """
 from __future__ import annotations
+from .money import counted
 from .money import rs
 
 import hashlib
@@ -88,7 +89,7 @@ def render(kind: str, tone: str, *, view: Dict[str, Any], supplier: Dict[str, An
     pay = supplier.get("upi_vpa")
     vals = {"seller": supplier.get("business_name") or "[Seller name]", "buyer": view["buyer_name"], "invoice": view["invoice_number"], "invoice_date": _fmt_date(date.fromisoformat(view["invoice_date"])),
             "due_date": _fmt_date(date.fromisoformat(c["due_date"])), "amount": _rs(view["outstanding"]), "interest": _rs(c["interest"]), "rate": f"{c['annual_interest_rate_pct']:.2f}%",
-            "today": _fmt_date(today), "deadline": _fmt_date(deadline), "overdue_phrase": f"{c['overdue_days']} day(s) overdue" if c["overdue_days"] > 0 else "not yet overdue",
+            "today": _fmt_date(today), "deadline": _fmt_date(deadline), "overdue_phrase": f"{counted(c['overdue_days'], 'day')} overdue" if c["overdue_days"] > 0 else "not yet overdue",
             "pay_to": f"UPI {pay}" if pay else "[Payment details]", "seller_address": seller_address or "[Seller address]", "signatory": signatory or "[Name and designation]"}
     vals["open"], vals["ask"] = _OPEN.get(tone, "").format(**vals), _ASK.get(tone, "").format(**vals)
     body = "\n\n".join(p.format(**vals) for p in _PARAS[kind])

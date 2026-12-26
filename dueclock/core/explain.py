@@ -3,6 +3,7 @@ produced: no model, nothing invented. Every sentence names the rule it rests on 
 or accountant yet (tracker F-038); it describes what the engine did, it does not advise.
 """
 from __future__ import annotations
+from .money import counted
 from .money import rupees_sign
 
 from typing import Any, Dict, List
@@ -61,8 +62,8 @@ def explain(c: Dict[str, Any]) -> Dict[str, Any]:
     else:
         steps.append(_step("Days allowed", f"Only the agreed terms of {c['effective_days']} days apply; there is no statutory clock.", "", ("R-05",)))
     left = c["days_remaining"]
-    state = (f"That makes the due date {c['due_date']}, which is {left} day(s) away." if left > 0 else f"That makes the due date {c['due_date']}, which is today." if left == 0
-             else f"That made the due date {c['due_date']}, so the invoice is {c['overdue_days']} day(s) overdue.")
+    state = (f"That makes the due date {c['due_date']}, which is {counted(left, 'day')} away." if left > 0 else f"That makes the due date {c['due_date']}, which is today." if left == 0
+             else f"That made the due date {c['due_date']}, so the invoice is {counted(c['overdue_days'], 'day')} overdue.")
     steps.append(_step("Due date", state))
     if covered and c["is_overdue"]:
         adj = c.get("adjustments_used") or 0
@@ -78,5 +79,5 @@ def explain(c: Dict[str, Any]) -> Dict[str, Any]:
         steps.append(_step("Interest", "Nothing is overdue, so no interest has accrued.", "MSMED Act s.16", ("R-06",)))
     flags = [{"flag": f, "text": FLAG_TEXT.get(f, f)} for f in c.get("review_flags") or []]
     head = f"Invoice due {c['due_date']}; "
-    summary = head + ("not covered by the Act." if not covered else f"{c['overdue_days']} day(s) overdue with {_rs(c['interest'])} interest." if c["is_overdue"] else "not overdue.")
+    summary = head + ("not covered by the Act." if not covered else f"{counted(c['overdue_days'], 'day')} overdue with {_rs(c['interest'])} interest." if c["is_overdue"] else "not overdue.")
     return {"summary": summary, "steps": steps, "flags": flags, "ruling_ref": c.get("ruling_ref") or "", "ruleset": c.get("ruleset_id") or ""}

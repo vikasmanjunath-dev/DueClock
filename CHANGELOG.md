@@ -6,6 +6,8 @@
 - The buyer's page shows how a dispute ended and any message the supplier wrote for them (Hindi and Kannada lines await review).
 - Insights shows what is owed and what is late over the last six months.
 - A payment date is estimated only once there are five paid invoices to base it on.
+- From a buyer's page: print or download a statement of what they owe, and tap to call them.
+- Clearer certificate and notices; long reason lists and invoice numbers no longer break badly.
 - A page per buyer: balances, open bills, contact and consent, history, and a place to write down calls and the date a buyer named. Changing a number asks for consent again.
 - Fixed: messages after a bank-matched payment quoted the full amount.
 - New Buyers screen: what each buyer owes, whether they agreed to reminders, and recording or withdrawing that agreement.
