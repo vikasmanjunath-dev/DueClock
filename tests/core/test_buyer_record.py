@@ -148,3 +148,7 @@ def test_a_later_note_replaces_the_plan(e):
     post(e, "followups", {"kind": "call", "outcome": "will_check", "next": "2027-01-15"})
     post(e, "followups", {"kind": "call", "outcome": "note"})
     assert not any("call again" in x["action"] for x in e.c.get("/v1/worklist", headers=e.h).json()["items"])
+
+
+def test_a_phone_shows_the_column_names_beside_each_value(e):
+    assert '<td data-label="Outstanding"' in page(e) and '<td data-label="Position"' in page(e)
