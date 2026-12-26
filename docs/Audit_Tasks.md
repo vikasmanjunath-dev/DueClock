@@ -300,8 +300,8 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] G02 Repeat guard only on the screens and WhatsApp; the API keeps its Idempotency-Key meaning
 - [ ] G03 Keyboard only: sign in, find an invoice, record consent, confirm a match
 - [ ] G04 Walk Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate and evidence
-- [ ] G05 Buyer page and follow-ups under each role, and from another business's account
-- [ ] G06 Today with thousands of notes stays fast
-- [ ] G07 Hostile text in notes, replies, names and narrations on every screen and CSV
+- [x] G05 Buyer page and follow-ups under each role, and from another business's account
+- [x] G06 Today with thousands of notes stays fast
+- [x] G07 Hostile text in notes, replies, names and narrations on every screen and CSV
 - [ ] G08 CI green on the last commit, three PostgreSQL passes included
 

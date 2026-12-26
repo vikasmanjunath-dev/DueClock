@@ -37,3 +37,12 @@ def test_a_date_alone_in_a_table_cell_does_not_split_over_two_lines():
     out = readable_dates('<table><tr><td>2027-01-05</td><td data-label="Due">5 Jan 2027</td><td class="muted">2027-01-05</td><td>paid on 2027-01-05</td></tr></table>')
     assert '<td class="nowrap">5 Jan 2027</td>' in out and '<td class="nowrap" data-label="Due">5 Jan 2027</td>' in out
     assert '<td class="muted">5 Jan 2027</td>' in out and "<td>paid on 5 Jan 2027</td>" in out
+
+
+def test_a_long_list_of_data_checks_is_cut_and_says_so(tmp_path):
+    e = signed_in(tmp_path)
+    iid = e.store.list_invoices(True)[0]["id"]
+    for i in range(130):
+        e.store.add_anomaly(iid, "AMOUNT_CHANGED", f"change {i}", f"ref-{i}")
+    page = e.c.get("/app/insights").text
+    assert page.count("Looks fine") == 100 and "The first 100 of 130 checks are shown." in page
