@@ -57,7 +57,7 @@ def parse_amount(text: Optional[str]) -> Optional[float]:
     """Tally shows debit/credit signs, commas and currency marks. Returns the absolute rupee amount."""
     if text is None:
         return None
-    s = re.sub(r"(?i)(rs\.?|inr|₹|dr|cr|,|\s)", "", text.strip())
+    s = re.sub(r"(?i)(rs\.?|inr|₹|dr|cr|,|\s|/-)", "", text.strip())
     s = s.strip("()")
     if not s:
         return None
