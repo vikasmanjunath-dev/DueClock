@@ -68,7 +68,7 @@ def body(rows: List[Dict[str, Any]], csrf: str) -> str:
         phone = f"WhatsApp number ends {e(b['mobile'][-4:])}" if b["mobile"] else '<a href="/app/settings">No mobile number: add contacts</a>'
         overdue = (f'{e(rupees_sign(b["overdue"]))}<br><span class="muted">oldest {b["oldest"]} day{"s" if b["oldest"] != 1 else ""} late</span>' if b["overdue"] > 0
                    else '<span class="muted">nothing overdue</span>')
-        lines.append(f'<tr><td><a href="/app/invoices/{e(b["first"])}">{e(b["name"])}</a><br><span class="muted">{phone}</span></td>'
+        lines.append(f'<tr><td><a href="/app/buyers/{e(b["id"])}">{e(b["name"])}</a><br><span class="muted">{phone}</span></td>'
                      f'<td class="n">{e(rupees_sign(b["outstanding"]))}<br><span class="muted">{b["invoices"]} invoice{"s" if b["invoices"] != 1 else ""}</span></td>'
                      f'<td class="n">{overdue}</td><td>{_state(b)}</td><td>{_action(b, csrf)}</td></tr>')
     more = f'<p class="muted">The first {SHOWN} of {len(rows)} are shown: find others from Collections.</p>' if len(rows) > SHOWN else ""
@@ -97,10 +97,11 @@ def mount_buyers_screen(app: FastAPI, *, auth: Callable, guarded: Callable, html
         if store.get_buyer(buyer_id) is None:
             return RedirectResponse("/app/buyers", status_code=303)
         now = now_fn().isoformat(timespec="seconds")
+        here = f"/app/buyers/{store.get_buyer(buyer_id)['id']}" if f.get("back") == "record" else "/app/buyers"       # back to the page the button was on
         if f.get("opt") == "no":
             store.opt_out(buyer_id, now)
-            return RedirectResponse("/app/buyers?msg=optout", status_code=303)
+            return RedirectResponse(here + "?msg=optout", status_code=303)
         if f.get("confirm") != "on":
-            return RedirectResponse("/app/buyers?err=consent", status_code=303)
+            return RedirectResponse(here + "?err=consent", status_code=303)
         store.set_opt_in(buyer_id, "owner screen: seller confirms the buyer agreed", now)
-        return RedirectResponse("/app/buyers?msg=optin", status_code=303)
+        return RedirectResponse(here + "?msg=optin", status_code=303)

@@ -143,3 +143,4 @@ Format: date | what | test result | commit
 2026-12-26 | E16-E19: search by amount, confirm before declining a data request, browser-side limits on passwords and payment dates, plain counts and consent guidance.
 2026-12-26 | E11, E12, E20: long screens cut to 100 rows; fixed duplicate match suggestion (B-109) and pre-chosen invoice on Payments (B-110); plain answers on Ask.
 2026-12-26 | E10: buyer page actions walked; a refused entry now links back to the invoice in the buyer's language.
+2026-12-26 | Sixth batch F01, F03, F04, F06, F07: random whole-system test (found B-111); buyer page with follow-up notes; consent reset on number change (B-112).

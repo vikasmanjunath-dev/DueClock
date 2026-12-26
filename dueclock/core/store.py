@@ -83,6 +83,9 @@ TENANT_SCHEMA = [
     """CREATE TABLE IF NOT EXISTS snapshots (
         tenant_id TEXT NOT NULL, day TEXT NOT NULL, outstanding_paise INTEGER NOT NULL, overdue_paise INTEGER NOT NULL, overdue_count INTEGER NOT NULL, interest_paise INTEGER NOT NULL,
         PRIMARY KEY (tenant_id, day))""",
+    """CREATE TABLE IF NOT EXISTS followups (
+        id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, buyer_id TEXT NOT NULL, kind TEXT NOT NULL, outcome TEXT NOT NULL, note TEXT,
+        promised_date TEXT, next_date TEXT, invoice_numbers TEXT, actor TEXT, at TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS terms_otps (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, offer_id TEXT NOT NULL, code_hash TEXT NOT NULL, last4 TEXT NOT NULL, sent_at TEXT NOT NULL, expires_at TEXT NOT NULL,
         attempts INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0)""",
@@ -126,6 +129,7 @@ TENANT_SCHEMA = [
     "CREATE INDEX IF NOT EXISTS ix_privacy_requests ON privacy_requests (tenant_id, buyer_id)",
     "CREATE INDEX IF NOT EXISTS ix_terms_offers ON terms_offers (tenant_id, buyer_id)",
     "CREATE INDEX IF NOT EXISTS ix_terms_otps ON terms_otps (tenant_id)",
+    "CREATE INDEX IF NOT EXISTS ix_followups ON followups (tenant_id, buyer_id)",
     "CREATE INDEX IF NOT EXISTS ix_tally_batches ON tally_batches (tenant_id)",
     "CREATE INDEX IF NOT EXISTS ix_tally_batch_rows ON tally_batch_rows (tenant_id, invoice_id)",
     "CREATE INDEX IF NOT EXISTS ix_webhook_endpoints ON webhook_endpoints (tenant_id)",
@@ -1025,7 +1029,53 @@ class TenantStore:
                 args.append(self._enc(f"buyers.{col}", val))
         if not sets:
             return False
-        return bool(self.db.execute(f"UPDATE buyers SET {', '.join(sets)} WHERE id = ? AND tenant_id = ?", (*args, buyer_id, self.tid)))
+        before = self.get_buyer(buyer_id)
+        n = self.db.execute(f"UPDATE buyers SET {', '.join(sets)} WHERE id = ? AND tenant_id = ?", (*args, buyer_id, self.tid))
+        if n and mobile and before and self._digits(before.get("mobile")) != self._digits(mobile):
+            self._consent_was_for_the_old_number(buyer_id)
+        return bool(n)
+
+    @staticmethod
+    def _digits(number: Optional[str]) -> str:
+        return re.sub(r"\D", "", number or "")[-10:]
+
+    def _consent_was_for_the_old_number(self, buyer_id: str) -> None:
+        """A yes to messages was given by whoever holds the old number. A new number starts without it. A "stop" already recorded stays."""
+        if self.db.execute("UPDATE buyers SET opt_in_at = NULL WHERE id = ? AND tenant_id = ? AND opt_in_at IS NOT NULL", (buyer_id, self.tid)):
+            self.audit("system", "buyer.consent_reset", f"{buyer_id}: mobile number changed")
+            self.consent_record(buyer_id, "payment_reminders", "whatsapp", "withdrawn", "mobile number changed", "system")
+
+    def replace_mobile(self, buyer_id: str, mobile: Optional[str], actor: str) -> bool:
+        """Set or remove one buyer's number from the owner's own screen."""
+        before = self.get_buyer(buyer_id)
+        if before is None or self._digits(before.get("mobile")) == self._digits(mobile):
+            return False
+        self.db.execute("UPDATE buyers SET mobile = ? WHERE id = ? AND tenant_id = ?", (self._enc("buyers.mobile", mobile) if mobile else None, buyer_id, self.tid))
+        self.audit(actor, "buyer.mobile", buyer_id)
+        self._consent_was_for_the_old_number(buyer_id)
+        return True
+
+    # ---- what the owner did about a buyer: calls, visits, messages (F04)
+    def add_followup(self, buyer_id: str, kind: str, outcome: str, note: str, promised: Optional[str], next_date: Optional[str],
+                     invoice_numbers: str, actor: str, at: str) -> str:
+        fid = uuid.uuid4().hex
+        self.db.execute("INSERT INTO followups (id, tenant_id, buyer_id, kind, outcome, note, promised_date, next_date, invoice_numbers, actor, at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        (fid, self.tid, buyer_id, kind, outcome, note, promised, next_date, invoice_numbers, actor, at))
+        self.audit(actor, "followup.add", f"{buyer_id} {kind} {outcome}")            # the note itself stays out of the audit log
+        return fid
+
+    def followups(self, buyer_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Newest first; all buyers when none is named."""
+        sql, args = "SELECT * FROM followups WHERE tenant_id = ?", [self.tid]
+        if buyer_id:
+            sql, args = sql + " AND buyer_id = ?", args + [buyer_id]
+        return self.db.query(sql + " ORDER BY at DESC, id DESC", tuple(args))
+
+    def delete_followup(self, followup_id: str, buyer_id: str, actor: str) -> bool:
+        n = self.db.execute("DELETE FROM followups WHERE id = ? AND buyer_id = ? AND tenant_id = ?", (followup_id, buyer_id, self.tid))
+        if n:
+            self.audit(actor, "followup.delete", buyer_id)
+        return bool(n)
 
     def export_rows(self, include_contacts: bool) -> Dict[str, List[Dict[str, Any]]]:
         """Every record the business owns, for the full export (export_all.py). Contacts are decrypted only when asked for; vault blobs and secrets are never selected."""
@@ -1041,6 +1091,7 @@ class TenantStore:
                 "adjustments": self.db.query("SELECT id, invoice_id, kind, event_date, paise, source, source_ref, approximate, note, created_at FROM adjustments WHERE tenant_id = ? ORDER BY event_date, id", t),
                 "bank_credits": self.db.query("SELECT id, txn_date, amount_paise, utr, narration, payer_name, payer_vpa, source, status, matched_paise, imported_at FROM bank_credits WHERE tenant_id = ? ORDER BY txn_date, id", t),
                 "buyer_events": self.db.query("SELECT invoice_id, kind, payload, at FROM buyer_events WHERE tenant_id = ? ORDER BY at", t),
+                "followups": self.db.query("SELECT buyer_id, at, kind, outcome, note, promised_date, next_date, invoice_numbers, actor FROM followups WHERE tenant_id = ? ORDER BY at, id", t),
                 "reminders": self.db.query("SELECT invoice_id, step, channel, status, language, attempts, created_at, sent_at, delivered_at, read_at, error FROM reminder_events WHERE tenant_id = ? ORDER BY created_at, id", t),
                 "matches": self.db.query("SELECT id, credit_id, status, method, allocations, created_at, confirmed_at, confirmed_by FROM matches WHERE tenant_id = ? ORDER BY created_at, id", t),
                 "consent": self.db.query("SELECT buyer_id, purpose, channel, action, source, actor, at FROM consent_ledger WHERE tenant_id = ? ORDER BY at, id", t),
@@ -1261,6 +1312,7 @@ class TenantStore:
                 p.pop("note", None)
                 self.db.execute("UPDATE buyer_events SET payload = ? WHERE id = ? AND tenant_id = ?", (_j.dumps(p), ev["id"], self.tid))
                 n_notes += 1
+        n_notes += self.db.execute("UPDATE followups SET note = '' WHERE tenant_id = ? AND buyer_id = ? AND note IS NOT NULL AND note <> ''", (self.tid, buyer_id))
         for ev in self.db.query("SELECT e.id FROM evidence e JOIN invoices i ON i.id = e.invoice_id WHERE e.tenant_id = ? AND i.buyer_id = ? AND e.kind = 'BUYER' AND e.note IS NOT NULL AND e.note <> ''", (self.tid, buyer_id)):
             self.db.execute("UPDATE evidence SET note = '' WHERE id = ? AND tenant_id = ?", (ev["id"], self.tid))          # the buyer's own words about a file they sent; the file itself is kept as proof
             n_notes += 1

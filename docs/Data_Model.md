@@ -59,6 +59,9 @@ Constraints: `UNIQUE (tenant_id, evidence_id)`
 `tenant_id`, `day`, `outstanding_paise`, `overdue_paise`, `overdue_count`, `interest_paise`  
 Constraints: `PRIMARY KEY (tenant_id, day)`
 
+### `followups`
+`id`, `tenant_id`, `buyer_id`, `kind`, `outcome`, `note`, `promised_date`, `next_date`, `invoice_numbers`, `actor`, `at`
+
 ### `terms_otps`
 `id`, `tenant_id`, `offer_id`, `code_hash`, `last4`, `sent_at`, `expires_at`, `attempts`, `used`
 

@@ -38,6 +38,7 @@ def export_buyer(store, buyer_id: str) -> Dict[str, Any]:
         "buyer": {k: b.get(k) for k in ("name", "gstin", "mobile", "email", "preferred_channel", "consent_channels", "opt_in_at", "opted_out_at", "language")},
         "consent_ledger": store.consent_history(buyer_id),
         "invoices": [{"invoice_number": r["invoice_number"], "invoice_date": r["invoice_date"], "amount": r["amount_paise"] / 100, "outstanding": r["outstanding_paise"] / 100, "status": r["status"]} for r in invoices],
+        "our_follow_ups_with_you": [{k: f[k] for k in ("at", "kind", "outcome", "note", "promised_date")} for f in store.followups(buyer_id)],
         "reminders": [{"invoice": r["invoice_number"], "step": e["step"], "channel": e.get("channel"), "status": e.get("status"), "sent_at": e.get("sent_at")} for r in invoices for e in store.events_for_steps(r["id"])],
         "activity_on_your_pages": [{"invoice": r["invoice_number"], "at": e["at"], "kind": e["kind"], "detail": e.get("payload")} for r in invoices for e in store.events_for_invoice(r["id"])],
         "evidence_files": [{"invoice": r["invoice_number"], "kind": x["kind"], "filename": x["filename"]} for r in invoices for x in store.list_evidence(r["id"])],
