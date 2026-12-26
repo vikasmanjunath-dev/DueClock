@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
-from typing import Callable, Dict, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Sequence
 
 KINDS = ("payment", "credit_note", "tds", "advance")
 MAX_DAYS = 3650
@@ -27,6 +27,37 @@ class Adjustment:
     amount: float
     approximate: bool = False        # the date is a best guess (e.g. the day Tally's balance was seen to drop)
     note: str = ""
+
+
+SAME_PAYMENT_DAYS = 7
+
+
+def without_repeats(rows: Sequence[Mapping[str, Any]], reduction_paise: int) -> List[Dict[str, Any]]:
+    """One payment can be recorded three ways: typed by the owner, matched from the bank, and seen as a lower balance in Tally. When the records together take off more
+    than the invoice has actually come down (``reduction_paise``), drop the repeats, for the calculation only (nothing stored changes):
+    a hand entry that a bank credit of the same amount within a week also shows; then the undated "Tally balance dropped" entry, as far as dated entries from no later than it cover it.
+    Money recorded by hand that Tally has not caught up with is kept."""
+    out = [dict(r) for r in rows]
+    excess = sum(int(r["paise"]) for r in out) - max(0, reduction_paise)
+    banked = [r for r in out if r.get("source") == "bank"]
+    for r in list(out):
+        if excess <= 0:
+            break
+        if r.get("source") != "manual" or r["kind"] != "payment" or int(r["paise"]) > excess:
+            continue
+        twin = next((b for b in banked if int(b["paise"]) == int(r["paise"]) and abs((date.fromisoformat(b["event_date"]) - date.fromisoformat(r["event_date"])).days) <= SAME_PAYMENT_DAYS), None)
+        if twin is not None:
+            banked.remove(twin)
+            out.remove(r)
+            excess -= int(r["paise"])
+    used = 0
+    for t in sorted((r for r in out if r.get("source") == "tally"), key=lambda r: r["event_date"]):
+        covered = sum(int(r["paise"]) for r in out if r.get("source") in ("manual", "bank") and r["event_date"] <= t["event_date"]) - used
+        cut = max(0, min(excess, int(t["paise"]), covered))
+        t["paise"] = int(t["paise"]) - cut
+        excess -= cut
+        used += cut
+    return [r for r in out if int(r["paise"]) > 0]
 
 
 def simulate(original: float, due: date, as_of: date, monthly_rate: Callable[[int], Fraction], adjustments: Sequence[Adjustment], *, rest_days: int = 30,

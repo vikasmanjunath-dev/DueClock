@@ -22,7 +22,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from .names import buyer_key, legacy_key
@@ -114,6 +114,25 @@ TENANT_SCHEMA = [
         UNIQUE (tenant_id, invoice_id, sha256))""",
     """CREATE TABLE IF NOT EXISTS audit_log (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, actor TEXT, action TEXT, detail TEXT, at TEXT)""",
+    # Lookups always filter on tenant_id and then on one parent record: without these each is a full table scan.
+    "CREATE INDEX IF NOT EXISTS ix_invoices ON invoices (tenant_id, buyer_id)",
+    "CREATE INDEX IF NOT EXISTS ix_sync_runs ON sync_runs (tenant_id, finished_at)",
+    "CREATE INDEX IF NOT EXISTS ix_reminder_events ON reminder_events (tenant_id, invoice_id)",
+    "CREATE INDEX IF NOT EXISTS ix_buyer_links ON buyer_links (tenant_id, invoice_id)",
+    "CREATE INDEX IF NOT EXISTS ix_buyer_events ON buyer_events (tenant_id, invoice_id)",
+    "CREATE INDEX IF NOT EXISTS ix_matches ON matches (tenant_id, credit_id)",
+    "CREATE INDEX IF NOT EXISTS ix_payer_aliases ON payer_aliases (tenant_id, buyer_id)",
+    "CREATE INDEX IF NOT EXISTS ix_consent_ledger ON consent_ledger (tenant_id, buyer_id)",
+    "CREATE INDEX IF NOT EXISTS ix_privacy_requests ON privacy_requests (tenant_id, buyer_id)",
+    "CREATE INDEX IF NOT EXISTS ix_terms_offers ON terms_offers (tenant_id, buyer_id)",
+    "CREATE INDEX IF NOT EXISTS ix_terms_otps ON terms_otps (tenant_id)",
+    "CREATE INDEX IF NOT EXISTS ix_tally_batches ON tally_batches (tenant_id)",
+    "CREATE INDEX IF NOT EXISTS ix_tally_batch_rows ON tally_batch_rows (tenant_id, invoice_id)",
+    "CREATE INDEX IF NOT EXISTS ix_webhook_endpoints ON webhook_endpoints (tenant_id)",
+    "CREATE INDEX IF NOT EXISTS ix_webhook_outbox ON webhook_outbox (tenant_id, endpoint_id)",
+    "CREATE INDEX IF NOT EXISTS ix_extractions ON extractions (tenant_id, invoice_id)",
+    "CREATE INDEX IF NOT EXISTS ix_anomalies ON anomalies (tenant_id, invoice_id)",
+    "CREATE INDEX IF NOT EXISTS ix_audit_log ON audit_log (tenant_id, at)",
 ]
 MIGRATIONS = [
     ("invoices", "unposted_paise", "INTEGER DEFAULT 0"),
@@ -147,6 +166,9 @@ CONTROL_SCHEMA = [
     """CREATE TABLE IF NOT EXISTS api_keys (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL, scope TEXT NOT NULL,
         created_at TEXT NOT NULL, expires_at TEXT, revoked_at TEXT)""",
+    "CREATE INDEX IF NOT EXISTS ix_api_keys ON api_keys (tenant_id)",
+    "CREATE INDEX IF NOT EXISTS ix_users ON users (tenant_id)",
+    "CREATE INDEX IF NOT EXISTS ix_adviser_grants ON adviser_grants (tenant_id)",
 ]
 KEY_SCOPES = ("connector", "read", "full")          # connector: /v1/connector/* only; read: GET only; full: everything (the original tenant key)
 
@@ -473,7 +495,7 @@ def db_check(url: str, control: bool = False) -> Dict[str, Any]:
             db.lock_down()
     else:
         TenantStore(db, "dbcheck")
-    out: Dict[str, Any] = {"kind": db.kind, "ok": True, "tables": len(CONTROL_SCHEMA if control else TENANT_SCHEMA), "database": "control" if control else "tenant"}
+    out: Dict[str, Any] = {"kind": db.kind, "ok": True, "tables": sum("CREATE TABLE" in s for s in (CONTROL_SCHEMA if control else TENANT_SCHEMA)), "database": "control" if control else "tenant"}
     if db.kind == "pg":
         out["server"] = db.one("SELECT version() AS v")["v"].split(",")[0]
         out["schema"] = db.one("SELECT current_schema() AS s")["s"]
@@ -482,7 +504,7 @@ def db_check(url: str, control: bool = False) -> Dict[str, Any]:
         exposed = []
         for role in ("anon", "authenticated"):
             if db.one("SELECT 1 AS x FROM pg_roles WHERE rolname = ?", (role,)):
-                if db.one(f"SELECT 1 AS x FROM information_schema.role_table_grants WHERE grantee = ? AND table_schema = current_schema() LIMIT 1", (role,)):
+                if db.one("SELECT 1 AS x FROM information_schema.role_table_grants WHERE grantee = ? AND table_schema = current_schema() LIMIT 1", (role,)):
                     exposed.append(role)
         out["roles_with_table_access"] = exposed
         out["ok"] = not out["tables_without_rls"] and not exposed
@@ -690,6 +712,17 @@ class ControlPlane:
         self.db.execute("UPDATE advisers SET last_login = ? WHERE id = ?", (now_iso(), row["id"]))
         return {"id": row["id"], "email": row["email"], "name": row["name"]}
 
+    def credential_stamp(self, tenant_id: str, user_id: str = "") -> str:
+        """A short fingerprint of what a browser session was signed in with: the company key, a user's password or an adviser's password.
+        It changes when that credential does, which ends every session made with the old one."""
+        if user_id.startswith("adv_"):
+            row = self.db.one("SELECT pw_hash AS h FROM advisers WHERE id = ?", (user_id[4:],))
+        elif user_id:
+            row = self.db.one("SELECT pw_hash AS h FROM users WHERE tenant_id = ? AND id = ?", (tenant_id, user_id))
+        else:
+            row = self.db.one("SELECT key_hash AS h FROM tenants WHERE id = ?", (tenant_id,))
+        return hashlib.sha256(("session-stamp|" + (row["h"] if row else "")).encode()).hexdigest()[:16]
+
     def get_adviser(self, adviser_id: str) -> Optional[Dict[str, Any]]:
         return self.db.one("SELECT id, email, name, active FROM advisers WHERE id = ?", (adviser_id,))
 
@@ -784,6 +817,8 @@ class ControlPlane:
 
     def contain_tenant(self, tenant_id: str) -> Dict[str, Any]:
         """Incident containment: new company key, every extra key revoked, every user disabled. Returns the new key (shown once) and counts."""
+        if not self.db.one("SELECT 1 AS x FROM tenants WHERE id = ?", (tenant_id,)):
+            raise ValueError("unknown tenant id")
         self.db.execute("UPDATE api_keys SET revoked_at = ? WHERE tenant_id = ? AND revoked_at IS NULL", (now_iso(), tenant_id))
         users = self.db.execute("UPDATE users SET active = 0 WHERE tenant_id = ? AND active = 1", (tenant_id,))
         self.db.execute("UPDATE adviser_grants SET revoked_at = ? WHERE tenant_id = ? AND revoked_at IS NULL", (now_iso(), tenant_id))
@@ -792,7 +827,8 @@ class ControlPlane:
 
     def rotate_key(self, tenant_id: str) -> str:
         api_key = "dc_" + secrets.token_urlsafe(32)
-        self.db.execute("UPDATE tenants SET key_hash = ? WHERE id = ?", (hash_key(api_key), tenant_id))
+        if not self.db.execute("UPDATE tenants SET key_hash = ? WHERE id = ?", (hash_key(api_key), tenant_id)):
+            raise ValueError("unknown tenant id")       # handing out a key here would leave the old one, possibly leaked, still working
         return api_key
 
     def deactivate(self, tenant_id: str) -> None:
@@ -877,14 +913,26 @@ def who(actor: str) -> str:
 
 
 
-def ist_date(iso: str) -> str:
-    """The Indian calendar date (YYYY-MM-DD) of a stored timestamp. Timestamps are kept in UTC, whose date is a day behind India from 18:30 to midnight UTC, and a written agreement
-    counts from the day it was accepted in India."""
+def _ist(iso: str):
+    """A stored (UTC) timestamp as a moment in India."""
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
     t = _dt.fromisoformat(iso)
     if t.tzinfo is None:
         t = t.replace(tzinfo=_tz.utc)
-    return t.astimezone(_tz(_td(hours=5, minutes=30))).date().isoformat()
+    return t.astimezone(_tz(_td(hours=5, minutes=30)))
+
+
+def ist_date(iso: str) -> str:
+    """The Indian calendar date (YYYY-MM-DD) of a stored timestamp. Timestamps are kept in UTC, whose date is a day behind India from 18:30 to midnight UTC, and a written agreement
+    counts from the day it was accepted in India. Empty stays empty."""
+    return _ist(iso).date().isoformat() if iso else ""
+
+
+def ist_stamp(iso: str) -> str:
+    """"YYYY-MM-DD HH:MM" in India, for showing to people. A plain date has no time to move and is returned as it is."""
+    if not iso or len(iso) == 10:
+        return iso or ""
+    return _ist(iso).strftime("%Y-%m-%d %H:%M")
 
 
 class _Undo(Exception):
@@ -944,6 +992,10 @@ class TenantStore:
                               (self.tid, candidate, gstin or ""))
             if row:
                 break
+        if row is None:
+            erased = self.get_setting(self._erasure_marker(key, gstin))
+            if erased and self.get_buyer(erased):
+                return erased                      # the source system still holds the person's details; they do not come back
         if row:
             if mobile and not row["mobile"]:
                 self.db.execute("UPDATE buyers SET mobile = ? WHERE id = ? AND tenant_id = ?", (self._enc("buyers.mobile", mobile), row["id"], self.tid))
@@ -989,10 +1041,14 @@ class TenantStore:
                 "adjustments": self.db.query("SELECT id, invoice_id, kind, event_date, paise, source, source_ref, approximate, note, created_at FROM adjustments WHERE tenant_id = ? ORDER BY event_date, id", t),
                 "bank_credits": self.db.query("SELECT id, txn_date, amount_paise, utr, narration, payer_name, payer_vpa, source, status, matched_paise, imported_at FROM bank_credits WHERE tenant_id = ? ORDER BY txn_date, id", t),
                 "buyer_events": self.db.query("SELECT invoice_id, kind, payload, at FROM buyer_events WHERE tenant_id = ? ORDER BY at", t),
+                "reminders": self.db.query("SELECT invoice_id, step, channel, status, language, attempts, created_at, sent_at, delivered_at, read_at, error FROM reminder_events WHERE tenant_id = ? ORDER BY created_at, id", t),
+                "matches": self.db.query("SELECT id, credit_id, status, method, allocations, created_at, confirmed_at, confirmed_by FROM matches WHERE tenant_id = ? ORDER BY created_at, id", t),
+                "consent": self.db.query("SELECT buyer_id, purpose, channel, action, source, actor, at FROM consent_ledger WHERE tenant_id = ? ORDER BY at, id", t),
+                "agreements": self.db.query("SELECT id, buyer_id, days, status, text, text_sha256, offered_by, offered_at, accepted_at, accepted_name FROM terms_offers WHERE tenant_id = ? ORDER BY offered_at, id", t),
+                "privacy_requests": self.db.query("SELECT id, buyer_id, kind, note, status, created_at, due_at, handled_by, handled_at, outcome FROM privacy_requests WHERE tenant_id = ? ORDER BY created_at, id", t),
+                "evidence": self.db.query(f"SELECT {self._EV_COLS} FROM evidence WHERE tenant_id = ? ORDER BY uploaded_at, id", t),
+                "supplier": self.db.query("SELECT business_name, gstin, udyam_number, category, activity, udyam_registration_date, upi_vpa, phone, email, updated_at FROM suppliers WHERE tenant_id = ?", t),
                 "audit": self.audit_export()}
-
-    def get_buyer(self, buyer_id: str) -> Optional[Dict[str, Any]]:
-        return self.db.one("SELECT * FROM buyers WHERE id = ? AND tenant_id = ?", (buyer_id, self.tid))
 
     def set_buyer_agreement(self, buyer_id: str, flag: bool, actor: str, days: Optional[int] = None) -> bool:
         n = self.db.execute("UPDATE buyers SET has_written_agreement = ?, agreed_days = ?, agreement_from = NULL WHERE id = ? AND tenant_id = ?",
@@ -1059,12 +1115,13 @@ class TenantStore:
         row = self.db.one("SELECT * FROM terms_otps WHERE tenant_id = ? AND offer_id = ? AND used = 0 ORDER BY sent_at DESC", (self.tid, offer_id))
         if row is None or row["expires_at"] < now.isoformat(timespec="seconds"):
             return None
-        if row["attempts"] >= self.OTP_MAX_TRIES:
+        # counted and spent by the database, so requests arriving together cannot get extra tries or use a code twice
+        if not self.db.execute("UPDATE terms_otps SET attempts = attempts + 1 WHERE id = ? AND tenant_id = ? AND used = 0 AND attempts < ?", (row["id"], self.tid, self.OTP_MAX_TRIES)):
             return None
-        self.db.execute("UPDATE terms_otps SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
         if not hmac.compare_digest(row["code_hash"], self._otp_hash(offer_id, (code or "").strip())):
             return None
-        self.db.execute("UPDATE terms_otps SET used = 1 WHERE id = ?", (row["id"],))
+        if not self.db.execute("UPDATE terms_otps SET used = 1 WHERE id = ? AND tenant_id = ? AND used = 0", (row["id"], self.tid)):
+            return None
         return row["last4"]
 
     def accept_terms(self, offer_id: str, name: str, ip_hash: str, ua_hash: str, at: str, verified_last4: Optional[str] = None) -> bool:
@@ -1120,7 +1177,7 @@ class TenantStore:
                                                                   "invoice_number": rec["invoice_number"], "buyer_id": rec["buyer_id"]}, rec.get("amount_known", True)):
                 self.add_anomaly(existing["id"], kind, detail, _an.ref(kind, f"{existing['id']}|{key}"))
             unexplained = decrease - min(decrease, old_unposted)                      # a drop in Tally that no bank match accounts for
-            if unexplained > 0:
+            if unexplained > 0 and not rec.get("corrects_same_upload"):
                 self.add_adjustment(existing["id"], "payment", ist_date(now_iso()), unexplained, "tally", f"sync:{now_iso()}", True, "balance dropped in Tally; payment date not available")
             self.db.execute(
                 "UPDATE invoices SET invoice_number=?, invoice_date=?, delivery_date=?, buyer_id=?, amount_paise=?, "
@@ -1191,6 +1248,10 @@ class TenantStore:
     def anonymise_buyer(self, buyer_id: str) -> Dict[str, int]:
         import json as _j
         short = buyer_id[:8]
+        old = self.db.one("SELECT name_key, gstin FROM buyers WHERE tenant_id = ? AND id = ?", (self.tid, buyer_id))
+        if old and not old["name_key"].startswith("erased:"):
+            self.set_setting(self._erasure_marker(old["name_key"], old["gstin"]), buyer_id)      # a hash: the next sync is recognised without keeping the name
+            self._scrub_webhooks(old["name_key"], f"Erased buyer {short}", buyer_id)
         self.db.execute("UPDATE buyers SET name = ?, name_key = ?, mobile = NULL, email = NULL, consent_channels = NULL, preferred_channel = NULL, opted_out_at = ?, opt_in_at = NULL WHERE tenant_id = ? AND id = ?",
                         (f"Erased buyer {short}", f"erased:{buyer_id}", now_iso(), self.tid, buyer_id))
         n_notes = 0
@@ -1206,8 +1267,35 @@ class TenantStore:
         for off in self.db.query("SELECT id FROM terms_offers WHERE tenant_id = ? AND buyer_id = ? AND status <> 'accepted'", (self.tid, buyer_id)):     # proposals nobody accepted prove nothing: remove them
             self.db.execute("DELETE FROM terms_otps WHERE tenant_id = ? AND offer_id = ?", (self.tid, off["id"]))
             self.db.execute("DELETE FROM terms_offers WHERE tenant_id = ? AND id = ?", (self.tid, off["id"]))
+        for rq in self.db.query("SELECT id FROM privacy_requests WHERE tenant_id = ? AND buyer_id = ? AND note IS NOT NULL AND note <> ''", (self.tid, buyer_id)):
+            self.db.execute("UPDATE privacy_requests SET note = '' WHERE id = ? AND tenant_id = ?", (rq["id"], self.tid))
+            n_notes += 1
+        self.db.execute("UPDATE buyer_links SET revoked = 1 WHERE tenant_id = ? AND invoice_id IN (SELECT id FROM invoices WHERE tenant_id = ? AND buyer_id = ?)", (self.tid, self.tid, buyer_id))
+        # copies of the name kept elsewhere for display
+        for r in self.db.query("SELECT id, invoice_number FROM invoices WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id)):
+            self.db.execute("UPDATE tally_batch_rows SET buyer = ? WHERE invoice_id = ? AND tenant_id = ?", (f"Erased buyer {short}", r["id"], self.tid))
+            self.db.execute("UPDATE approvals SET summary = ? WHERE tenant_id = ? AND kind = 'firm_step' AND subject_id LIKE ?",
+                            (f"Erased buyer {short} / {r['invoice_number']}: firm reminder", self.tid, r["id"] + ":%"))
         aliases = self.db.execute("DELETE FROM payer_aliases WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id))
         return {"name_mobile_email_consent_cleared": 1, "free_text_notes_removed": n_notes, "payer_aliases_removed": aliases}
+
+    def _erasure_marker(self, name_key: str, gstin: Optional[str]) -> str:
+        return "erased_buyer:" + hashlib.sha256(f"{self.tid}|{name_key}|{gstin or ''}".encode("utf-8")).hexdigest()
+
+    def _scrub_webhooks(self, old_key: str, new_name: str, buyer_id: str) -> None:
+        """Events still in the outbox (waiting, or kept for the retention period) lose the buyer's name and their own words."""
+        import json as _j
+        theirs = {r["id"] for r in self.db.query("SELECT id FROM invoices WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id))}
+        for row in self.db.query("SELECT id, payload FROM webhook_outbox WHERE tenant_id = ?", (self.tid,)):
+            data = _j.loads(row["payload"] or "{}")
+            named = old_key in (buyer_key(str(data.get("buyer", ""))), legacy_key(str(data.get("buyer", ""))))
+            noted = data.get("invoice_id") in theirs and "note" in data
+            if named:
+                data["buyer"] = new_name
+            if noted:
+                data.pop("note")
+            if named or noted:
+                self.db.execute("UPDATE webhook_outbox SET payload = ? WHERE id = ? AND tenant_id = ?", (_j.dumps(data), row["id"], self.tid))
 
     # ---- feature flags (see flags.py): a tenant's own override lives in its settings
     def flag(self, name: str) -> bool:
@@ -1306,6 +1394,11 @@ class TenantStore:
     def due_webhooks(self, now_iso_: str, limit: int = 50) -> List[Dict[str, Any]]:
         return self.db.query("SELECT * FROM webhook_outbox WHERE tenant_id = ? AND status = 'pending' AND next_attempt_at <= ? ORDER BY created_at LIMIT ?", (self.tid, now_iso_, limit))
 
+    def claim_webhook(self, row: Dict[str, Any], until_iso: str) -> bool:
+        """Take a due delivery before sending it: of two passes running at once (scheduler and "deliver now", or two servers) one gets it. If the sender dies, it falls due again at ``until_iso``."""
+        return bool(self.db.execute("UPDATE webhook_outbox SET next_attempt_at = ? WHERE tenant_id = ? AND id = ? AND status = 'pending' AND next_attempt_at = ?",
+                                    (until_iso, self.tid, row["id"], row["next_attempt_at"])))
+
     def webhook_backlog(self, older_than_iso: str) -> int:
         """Webhook deliveries still waiting although they were queued before ``older_than_iso``: a receiver that never answers or a stalled worker."""
         return int(self.db.one("SELECT COUNT(*) AS n FROM webhook_outbox WHERE tenant_id = ? AND status = 'pending' AND created_at < ?", (self.tid, older_than_iso))["n"])
@@ -1402,7 +1495,7 @@ class TenantStore:
 
     def _attach_adjustments(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         by: Dict[str, List[Dict[str, Any]]] = {}
-        for a in self.db.query("SELECT invoice_id, kind, event_date, paise, approximate FROM adjustments WHERE tenant_id = ? ORDER BY event_date", (self.tid,)):
+        for a in self.db.query("SELECT invoice_id, kind, event_date, paise, approximate, source FROM adjustments WHERE tenant_id = ? ORDER BY event_date", (self.tid,)):
             by.setdefault(a["invoice_id"], []).append(a)
         for r in rows:
             r["adjustments"] = by.get(r["id"], [])
@@ -1411,7 +1504,7 @@ class TenantStore:
     def get_invoice(self, invoice_id: str) -> Optional[Dict[str, Any]]:
         row = self._dec_buyer_contact(self._get_invoice(invoice_id))
         if row is not None:
-            row["adjustments"] = [{"kind": a["kind"], "event_date": a["event_date"], "paise": a["paise"], "approximate": a["approximate"]} for a in self.list_adjustments(invoice_id)]
+            row["adjustments"] = [{"kind": a["kind"], "event_date": a["event_date"], "paise": a["paise"], "approximate": a["approximate"], "source": a["source"]} for a in self.list_adjustments(invoice_id)]
         return row
 
     def _get_invoice(self, invoice_id: str) -> Optional[Dict[str, Any]]:
@@ -1510,11 +1603,18 @@ class TenantStore:
             self.consent_record(buyer_id, "payment_reminders", "whatsapp", "granted", source, "seller")
         return bool(n)
 
-    def opt_out(self, buyer_id: str, at: Optional[str] = None) -> bool:
+    def buyers_with_mobile(self, phone: str) -> List[Dict[str, Any]]:
+        """Buyer records holding this number, however it was typed; ``messaged`` says whether we ever tried to reach them."""
+        from .messaging import normalize_mobile
+        rows = self.db.query("SELECT b.id, b.mobile, (SELECT COUNT(*) FROM reminder_events e JOIN invoices i ON i.id = e.invoice_id WHERE i.buyer_id = b.id AND e.tenant_id = b.tenant_id) AS messaged "
+                             "FROM buyers b WHERE b.tenant_id = ? AND b.mobile IS NOT NULL", (self.tid,))
+        return [{"id": r["id"], "messaged": bool(r["messaged"])} for r in rows if normalize_mobile(self._dec("buyers.mobile", r["mobile"])) == phone]
+
+    def opt_out(self, buyer_id: str, at: Optional[str] = None, actor: str = "seller") -> bool:
         n = self.db.execute("UPDATE buyers SET opted_out_at = ? WHERE id = ? AND tenant_id = ?", (at or now_iso(), buyer_id, self.tid))
         if n:
-            self.audit("seller", "buyer.opt_out", buyer_id)
-            self.consent_record(buyer_id, "payment_reminders", "all", "withdrawn", "seller or buyer", "seller")
+            self.audit(actor, "buyer.opt_out", buyer_id)
+            self.consent_record(buyer_id, "payment_reminders", "all", "withdrawn", "buyer's request" if actor == "buyer" else "recorded by the seller", actor)
         return bool(n)
 
     def set_language(self, buyer_id: str, language: str) -> bool:
@@ -1637,8 +1737,15 @@ class TenantStore:
 
     def count_buyer_events_since(self, buyer_id: str, since_iso: str) -> int:
         row = self.db.one("SELECT COUNT(*) AS n FROM reminder_events e JOIN invoices i ON i.id = e.invoice_id "
-                          "WHERE e.tenant_id = ? AND i.buyer_id = ? AND e.created_at >= ? AND e.status <> 'failed'", (self.tid, buyer_id, since_iso))
+                          "WHERE e.tenant_id = ? AND i.buyer_id = ? AND (e.created_at >= ? OR e.sent_at >= ?) AND e.status <> 'failed'",
+                          (self.tid, buyer_id, since_iso, since_iso))
         return int(row["n"])
+
+    def buyer_had_message_since(self, buyer_id: str, since_iso: str) -> bool:
+        """True if a message to this buyer went out, or may have, since ``since_iso``. Retries still waiting do not count."""
+        return self.db.one("SELECT 1 AS x FROM reminder_events e JOIN invoices i ON i.id = e.invoice_id WHERE e.tenant_id = ? AND i.buyer_id = ? "
+                           "AND e.status IN ('sending','sent','delivered','read','unknown') AND COALESCE(e.sent_at, e.created_at) >= ? LIMIT 1",
+                           (self.tid, buyer_id, since_iso)) is not None
 
     def due_retries(self, now_iso_: str) -> List[Dict[str, Any]]:
         return self.db.query("SELECT * FROM reminder_events WHERE tenant_id = ? AND status = 'retry' AND next_attempt_at <= ? ORDER BY created_at", (self.tid, now_iso_))
@@ -1729,6 +1836,13 @@ class TenantStore:
 
     def matches_for_credit(self, credit_id: str) -> List[Dict[str, Any]]:
         return [self._match(r) for r in self.db.query("SELECT * FROM matches WHERE credit_id = ? AND tenant_id = ? ORDER BY score DESC, created_at", (credit_id, self.tid))]
+
+    def lock_for_allocation(self, credit_id: str, invoice_ids: List[str]) -> None:
+        """Inside a transaction, before reading amounts that are about to be spent: a write that changes nothing takes the row locks (PostgreSQL) or the write lock (SQLite),
+        so a second allocation of the same money waits and then sees the first. Invoices are locked in one order, so two callers cannot deadlock."""
+        self.db.execute("UPDATE bank_credits SET matched_paise = matched_paise WHERE id = ? AND tenant_id = ?", (credit_id, self.tid))
+        for iid in sorted(set(invoice_ids)):
+            self.db.execute("UPDATE invoices SET unposted_paise = unposted_paise WHERE id = ? AND tenant_id = ?", (iid, self.tid))
 
     def claim_match(self, match_id: str, from_status: str, **f: Any) -> bool:
         """Move a match out of ``from_status`` in one conditional UPDATE: of any number of simultaneous callers (threads, servers) exactly one gets True."""

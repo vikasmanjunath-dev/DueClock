@@ -213,10 +213,10 @@ def detect_columns(headers: Iterable[str]) -> Dict[str, Any]:
                     cands.append((1, rank, h))
         return min(cands)[2] if cands else None
 
-    for field, words in SYNONYMS.items():
+    for name, words in SYNONYMS.items():
         h = best(words)
         if h:
-            mapping[field] = h
+            mapping[name] = h
             used.add(h)
     paid = best(PAID_SYNONYMS) if "pending_amount" not in mapping else None
     if paid:

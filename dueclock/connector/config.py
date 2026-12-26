@@ -35,6 +35,18 @@ class ConnectorConfig:
     tally_bills_template_path: str = ""                          # optional on-site request file (read-only Export envelope; {company} placeholder)
 
     def validate(self) -> "ConnectorConfig":
+        for name in ("tally_port", "schedule_hour", "schedule_minute", "batch_size", "max_attempts", "mass_settlement_min"):
+            if not isinstance(getattr(self, name), int) or isinstance(getattr(self, name), bool):
+                raise ConfigError(f"{name} must be a whole number, without quotes")
+        for name in ("tally_timeout_s", "cloud_timeout_s", "mass_settlement_ratio"):
+            if not isinstance(getattr(self, name), (int, float)):
+                raise ConfigError(f"{name} must be a number, without quotes")
+        if not isinstance(self.cloud_url, str) or not isinstance(self.api_key, str):
+            raise ConfigError("cloud_url and api_key must be text")
+        if not isinstance(self.companies, list):
+            raise ConfigError('companies must be a list, for example ["My Company"]')
+        if not isinstance(self.tally_profile, dict):
+            raise ConfigError("tally_profile must be an object written by tally-check")
         u = urlparse(self.cloud_url)
         if u.scheme not in ("http", "https") or not u.hostname:
             raise ConfigError("cloud_url must be a full http(s) URL")

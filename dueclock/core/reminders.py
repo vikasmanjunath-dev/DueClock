@@ -23,7 +23,7 @@ from .rates import RateTable
 from .store import TenantStore, to_rupees
 from . import sendtime as ST
 from .language_review import offered_languages
-from .templates import DEFAULT_LANGUAGE, TEMPLATES, build_vars, pick_language, step_key, template_name
+from .templates import TEMPLATES, build_vars, pick_language, step_key, template_name
 from .tokens import TokenSigner
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -89,8 +89,19 @@ class ReminderEngine:
     def _in_quiet_hours(self, local: datetime) -> bool:
         return not (QUIET_START <= local.hour < QUIET_END)
 
+    @staticmethod
+    def _day_start(c: "_Ctx") -> str:
+        """Midnight today in India, as the UTC timestamp that events are stored in."""
+        return datetime.combine(c.local.date(), datetime.min.time()).replace(tzinfo=IST).astimezone(timezone.utc).isoformat(timespec="seconds")
+
+    def _capped(self, c: "_Ctx", row: Dict[str, Any]) -> bool:
+        """One message per buyer per day, for the phases the planner does not decide."""
+        if not c.store.buyer_had_message_since(row["buyer_id"], self._day_start(c)):
+            return False
+        c.out.waiting.append({"invoice": row["invoice_number"], "reason": "DAILY_CAP"})
+        return True
+
     def _cadence(self, c: "_Ctx", supplier: Optional[Dict[str, Any]], seller: str) -> None:
-        day_start = datetime.combine(c.local.date(), datetime.min.time()).replace(tzinfo=IST).astimezone(timezone.utc).isoformat(timespec="seconds")
         for row in c.store.list_invoices(include_paid=False):
             result = evaluate_row(row, supplier, c.local.date(), self.rates)
             events = c.store.events_for_steps(row["id"])
@@ -98,7 +109,7 @@ class ReminderEngine:
                 result, [e["step"] for e in events],
                 opted_in=bool(row.get("opt_in_at")) and not row.get("opted_out_at"), now=c.local, paused=bool(row["paused"]),
                 disputed=row["status"] == "DISPUTED", promised_date=date.fromisoformat(row["promised_date"]) if row.get("promised_date") else None,
-                sent_today_to_buyer=c.store.count_buyer_events_since(row["buyer_id"], day_start),
+                sent_today_to_buyer=c.store.count_buyer_events_since(row["buyer_id"], self._day_start(c)),
             )
             label = {"invoice": row["invoice_number"], "reason": decision.reason}
             if decision.action == "none":
@@ -129,9 +140,12 @@ class ReminderEngine:
             if c.out.status != "ok":
                 return
             row = c.store.get_invoice(ev["invoice_id"])
-            if row is None or row["status"] in ("PAID", "DISPUTED"):
+            if row is None or row["status"] in ("PAID", "DISPUTED") or row["paused"]:
                 continue
-            step = f"S6:{ev['payload'].get('date')}"
+            day = ev["payload"].get("date")
+            if not day or day != row.get("promised_date") or day < c.local.date().isoformat():
+                continue                                            # replaced by a later promise, or already past
+            step = f"S6:{day}"
             if any(e["step"] == step for e in c.store.events_for_steps(row["id"])) or not self._consented(row):
                 continue
             if self._in_quiet_hours(c.local):
@@ -140,7 +154,9 @@ class ReminderEngine:
             if c.dry_run:
                 c.out.decisions.append({"invoice": row["invoice_number"], "step": step, "buyer": row["buyer_name"]})
                 continue
-            if self._deliver(c, row, step, seller, amount=to_rupees(row["outstanding_paise"]), when=date.fromisoformat(ev["payload"]["date"])):
+            if self._capped(c, row):
+                continue
+            if self._deliver(c, row, step, seller, amount=to_rupees(row["outstanding_paise"]), when=date.fromisoformat(day)):
                 c.out.confirmations += 1
 
     def _receipts(self, c: "_Ctx", seller: str) -> None:
@@ -148,13 +164,15 @@ class ReminderEngine:
         for row in c.store.paid_invoices_awaiting_receipt():
             if c.out.status != "ok":
                 return
-            if not self._consented(row):
+            if row["paused"] or not self._consented(row):
                 continue
             if self._in_quiet_hours(c.local):
                 c.out.waiting.append({"invoice": row["invoice_number"], "reason": "QUIET_HOURS"})
                 continue
             if c.dry_run:
                 c.out.decisions.append({"invoice": row["invoice_number"], "step": "S7", "buyer": row["buyer_name"]})
+                continue
+            if self._capped(c, row):
                 continue
             if self._deliver(c, row, "S7", seller, amount=to_rupees(row["amount_paise"]), when=c.local.date()):
                 c.out.receipts += 1
@@ -167,7 +185,10 @@ class ReminderEngine:
             if row is None or row["status"] in ("PAID", "DISPUTED") and step_key(ev["step"]) not in ("S6", "S7"):
                 c.store.update_event(ev["id"], status="failed", error="invoice no longer open")
                 continue
-            if row["paused"] or not c.store.claim_retry(ev["id"]):
+            if step_key(ev["step"]) == "S7" and row["status"] != "PAID" and row["outstanding_paise"] > (row.get("unposted_paise") or 0):
+                c.store.update_event(ev["id"], status="failed", error="invoice open again")
+                continue
+            if row["paused"] or self._promise_pending(c, row, ev["step"]) or self._capped(c, row) or not c.store.claim_retry(ev["id"]):
                 continue
             self._send_existing(c, ev, row, seller)
             if c.out.status != "ok":
@@ -177,11 +198,16 @@ class ReminderEngine:
             if row is None or row["status"] in ("PAID", "DISPUTED"):
                 c.store.update_event(ev["id"], detail=json.dumps({**self._detail(ev), "fallback": "closed"}))
                 continue
-            if row["paused"] or not c.store.claim_fallback(ev["id"], ev["detail"]):
+            if row["paused"] or self._promise_pending(c, row, ev["step"]) or self._capped(c, row) or not c.store.claim_fallback(ev["id"], ev["detail"]):
                 continue
             self._after_failed_delivery(c, ev, row, seller)
             if c.out.status != "ok":
                 return
+
+    @staticmethod
+    def _promise_pending(c: "_Ctx", row: Dict[str, Any], step: str) -> bool:
+        """A buyer who has named a later date is not chased again before it."""
+        return step_key(step) not in ("S6", "S7") and bool(row.get("promised_date")) and row["promised_date"] > c.local.date().isoformat()
 
     # ------------------------------------------------------------------ delivery
     @staticmethod
@@ -304,7 +330,7 @@ class ReminderEngine:
         try:
             res: SendResult = self._send(channel, row, mobile, ev["step"], template, lang, body, button)
         except Exception as e:                                   # unknown outcome: never auto-resend
-            c.store.update_event(ev["id"], status="unknown", attempts=attempts, error=f"{type(e).__name__}")
+            c.store.update_event(ev["id"], status="unknown", attempts=attempts, error=f"{type(e).__name__}", sent_at=c.now.isoformat(timespec="seconds"))
             c.out.failed += 1
             return self._count_failure(c)
         if res.ok:
@@ -328,6 +354,10 @@ class ReminderEngine:
             if not res.retryable and self._channels_for(row, exclude=ev.get("tried") or [channel]):
                 c.store.update_event(ev["id"], attempts=attempts, error=f"{channel}: {res.error}")
                 return self._fallback(c, ev, row, template, lang, body, button)
+            if res.template_fault and attempts < self.max_attempts:       # a day to fix the template, then try this reminder again
+                c.store.update_event(ev["id"], status="retry", attempts=attempts, error=res.error, next_attempt_at=(c.now + timedelta(days=1)).isoformat(timespec="seconds"))
+                c.out.retried += 1
+                return self._count_failure(c)
             c.store.update_event(ev["id"], status="failed", attempts=attempts, error=res.error)
             c.store.emit("reminder.failed", {"invoice_id": row["id"], "step": ev["step"], "channel": channel, "error": res.error})
             c.out.failed += 1

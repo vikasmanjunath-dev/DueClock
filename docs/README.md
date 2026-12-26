@@ -11,10 +11,11 @@
 | [Integration_Guide.md](Integration_Guide.md) | integrators | webhooks, SDKs, sandbox, limits |
 | [Architecture.md](Architecture.md) | developers | parts, data flow, design rules, gaps |
 | [Data_Model.md](Data_Model.md) | developers | generated from the schema |
-| [Design_System.md](Design_System.md) | developers | UI tokens and rules; open UI work in [UI_Tasks.md](UI_Tasks.md) |
+| [Design_System.md](Design_System.md) | developers | UI tokens and rules; open UI work in [UI_Tasks.md](UI_Tasks.md); audit findings in [Audit_Tasks.md](Audit_Tasks.md) |
 | [design-brief.md](design-brief.md) | developers, owner | design intent, decisions, exceptions; audit in [vibe-audit.md](vibe-audit.md), checks in [UI_Report.md](UI_Report.md), dependency licences in [licences.md](licences.md), wording rules in [content-rules.md](content-rules.md), parts in [component-catalogue.md](component-catalogue.md), screens in [wireframes/](wireframes/README.md) |
 | [API_Reference.md](API_Reference.md) | integrators | generated from the running app |
 | [CLI_and_Config.md](CLI_and_Config.md) | operators | generated: commands and environment variables |
+| [Webhook_Events.md](Webhook_Events.md) | integrators | generated: events and their fields |
 | [Operations_Runbook.md](Operations_Runbook.md) | operators | routine tasks, probes, incidents |
 | [Security.md](Security.md) | operators, reviewers | controls and known gaps |
 | [Testing.md](Testing.md) | developers | layers, commands, results, gaps |

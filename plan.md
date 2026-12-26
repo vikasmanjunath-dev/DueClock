@@ -30,5 +30,5 @@ Branch `build/autonomous-loop` → PR to `main` when M3 exits; tag per milestone
 M3 open hours: tracker.md progress table; new scope is >20% over the 20 h / 28 h baseline, so re-baselined via D-014. M4 lead time dominated by owner/reviewer, buffer 4 weeks on P90.
 
 ## Definitions
-DoR: acceptance command written; deps ✅; files named. DoD: acceptance passes AND seen working (command output or browser check logged in LOG.md); suites green (SQLite; 3 PG for DB/route changes) and CI `tests` green on the pushed commit before ✅; docs regenerated (`python3 scripts/make_docs.py`); tracker row + changelog updated; `python3 scripts/check_os_files.py` OK; commit small, on branch.
+DoR: acceptance command written; deps ✅; files named. DoD: acceptance passes AND seen working (command output or browser check logged in LOG.md); suites green (SQLite; 3 PG for DB/route changes) and CI `tests` green on the pushed commit before ✅; a new CI gate is done only after it has been seen to fail on a planted case (B-034); docs regenerated (`python3 scripts/make_docs.py`); tracker row + changelog updated; `python3 scripts/check_os_files.py` OK; commit small, on branch.
 Change control: milestone slip >20% → ADR in blueprint.md + replan here. Goal change → goals.md + ADR.

@@ -80,6 +80,22 @@ def section_links(body: str, after: str, skip: int = 0) -> str:
     return body if pos < 0 else body[:pos + len(after)] + nav + body[pos + len(after):]
 
 
+def name_tables(html: str) -> str:
+    """Every data table gets header scopes and a name (the heading above it), so a screen reader can say which table this is and which column a figure sits in."""
+    def one(m: "re.Match[str]") -> str:
+        attrs, inner = m.group(1), m.group(2)
+        if "<th" not in inner or "presentation" in attrs:
+            return m.group(0)
+        inner = re.sub(r"<th(?![a-z])(?![^>]*\bscope=)", '<th scope="col"', inner)
+        heads = re.findall(r"<h[1-3][^>]*>(.*?)</h[1-3]>", html[:m.start()], re.S)
+        name = re.sub(r"<[^>]+>", "", heads[-1]).strip().replace('"', "&quot;") if heads else ""
+        if name and "aria-label" not in attrs and "<caption" not in inner:
+            attrs += f' aria-label="{name}"'
+        return f"<table{attrs}>{inner}</table>"
+
+    return re.sub(r"<table((?:\s[^>]*)?)>(.*?)</table>", one, html, flags=re.S)
+
+
 def label_cells(table: str) -> str:
     """Copies column headings onto the cells of a ``stack`` table, which narrow screens show as blocks."""
     heads = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<th\b[^>]*>(.*?)</th>", table, re.S)]

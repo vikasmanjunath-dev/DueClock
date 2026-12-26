@@ -23,6 +23,7 @@ def refused(path, v, target):
     assert str(e.value) and not (target.exists() and os.listdir(target))          # one reason, nothing half-written
 
 
+@pytest.mark.skipif(bool(os.environ.get("DUECLOCK_TEST_PG_CONTROL")), reason="file backups cover a SQLite control database; a PostgreSQL one is backed up with pg_dump")
 def test_truncated_or_altered_anywhere_is_refused(made):
     v, data, tmp = made
     cuts = sorted({0, 1, 4, 16, 64, len(data) // 4, len(data) // 2, len(data) - 17, len(data) - 1, *range(0, len(data), max(1, len(data) // 60))})
@@ -35,6 +36,7 @@ def test_truncated_or_altered_anywhere_is_refused(made):
         refused(bad, v, tmp / "r2")
 
 
+@pytest.mark.skipif(bool(os.environ.get("DUECLOCK_TEST_PG_CONTROL")), reason="file backups cover a SQLite control database; a PostgreSQL one is backed up with pg_dump")
 def test_wrong_key_and_used_folder(made):
     v, data, tmp = made
     other = vault.Vault.from_env({"DUECLOCK_MASTER_KEYS": vault.generate_key("k1")})          # same id, different key

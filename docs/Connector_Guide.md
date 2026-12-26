@@ -10,7 +10,7 @@ Runs on the Windows PC that has TallyPrime. Asks Tally for Bills Receivable (HTT
 Use a narrow key for the PC: `create-key <tenant> --scope connector`.
 
 ## Commands
-`setup`, `probe` (is Tally reachable), `diagnose` (Tally, companies, key, queue, last runs), `run-once [--dry-run] [--confirm-vanished]`, `serve` (nightly loop), `import-export bills.csv` (fallback when live sync fails), `tally-check [--save-profile] [--company NAME]`, `tally-fixture <capture> --name <label>` (turn a capture into a permanent test), `install-task`, `remove-task`, `status`, `doctor`, `version`.
+`setup`, `probe` (is Tally reachable), `diagnose` (Tally, companies, key, queue, last runs), `run-once [--dry-run] [--confirm-vanished]`, `requeue`, `serve` (nightly loop), `import-export bills.csv` (fallback when live sync fails), `tally-check [--save-profile] [--company NAME]`, `tally-fixture <capture> --name <label>` (turn a capture into a permanent test), `install-task`, `remove-task`, `status`, `doctor`, `version`.
 
 ## tally-check
 Tries each request variant against the real Tally, reports PASS, PARTIAL (warnings) or FAIL with a redacted capture folder (names, invoice numbers and free text replaced; dates, amounts and structure kept) and saves the working variants in the connector config. Full runbook: `packaging/windows/TALLY_CHECK_RUNBOOK.md`. Smoke test for installer builds: `packaging/windows/SMOKE_TEST.md`.
@@ -30,6 +30,7 @@ Fixtures: `tests/fixtures/tally/real_prime-7.2.xml`, `real_prime-7.2-credit.xml`
 | `ZERO_BILLS` | no open receivables, or the report needs different settings |
 | `BILLS_REQUEST_FAILED` / `PARSER_SHAPE_UNKNOWN` | send the capture folder; a new variant or a custom request file (`tally_bills_template_path`) is needed |
 | 401 from the server | key revoked or expired; uploads stop without losing data |
-| Run `held` | many bills vanished; check Tally, then `--confirm-vanished` |
+| Run `held` | many bills vanished, or a bill could not be read while others were missing; check Tally, then `--confirm-vanished` |
+| Batches `dead` in `status` | the server refused the data or kept failing; fix the cause, then `requeue` |
 
 **Detecting columns:** `python sdk/python/dueclock_connector.py check export.csv` (no mapping file) matches the headers of an export from another accounting tool to the contract (invoice number, date, party, amount, balance or amount received) and prints what it used and what it left. It never guesses beyond the wording rules; a missing required column is named with the headers it saw. The header wording is typical and unverified against each tool.

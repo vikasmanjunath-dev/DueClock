@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import threading
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import List, Tuple

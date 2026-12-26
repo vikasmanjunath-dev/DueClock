@@ -2,7 +2,7 @@
 rules as the buyer page: invoice status, promise a date, raise a dispute, get the pay link, ask for a human, or stop messages. No model: keyword and date
 rules in English and common Hinglish, so every outcome can be explained. Anything it is unsure of goes to a human, never a guess.
 
-Who may use it: only the number the reminder was sent to, replying to that reminder (WhatsApp's reply context identifies the invoice). Replies go out in the buyer's own language (English, Hindi, Kannada)
+Who may use it: only the number the reminder was sent to, replying to that reminder (WhatsApp's reply context identifies the invoice). The one exception is a bare STOP, which works without quoting anything. Replies go out in the buyer's own language (English, Hindi, Kannada)
 when that language is offered (in production only after native-speaker review, see language_review); Hindi and Kannada wording here is an unreviewed draft. Voice notes and images are not handled.
 """
 from __future__ import annotations
@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 from typing import Any, Dict, Optional, Tuple
+
+from .messaging import normalize_mobile
 
 PROMISE_MAX_DAYS = 60
 INTENTS = ("stop", "human", "paid_claim", "dispute", "promise", "pay", "status", "unknown")
@@ -150,6 +152,24 @@ def classify(text: str, today: date) -> Tuple[str, Dict[str, Any]]:
     return "unknown", {}
 
 
+_BARE_STOP = {"stop", "stop all", "unsubscribe", "opt out", "optout", "band karo", "mat bhejo"}
+
+
+def is_bare_stop(text: str) -> bool:
+    """A message that is nothing but a request to stop. Used when it quotes no reminder, so passing remarks never opt anyone out."""
+    t = " ".join((text or "").casefold().split()).strip(" .!।")
+    return t in _BARE_STOP or any(t == p for intent, phrases in _NATIVE if intent == "stop" for p in phrases)
+
+
+def opt_out_number(store: Any, phone: Optional[str], now_iso: str, *, also: Optional[str] = None, only_messaged: bool = False) -> int:
+    """Stop reminders to every buyer record with this number. ``only_messaged``: act only if this business has tried to reach the number."""
+    found = store.buyers_with_mobile(phone) if phone else []
+    if only_messaged and not any(b["messaged"] for b in found):
+        return 0
+    ids = {b["id"] for b in found} | ({also} if also else set())
+    return sum(bool(store.opt_out(i, now_iso, actor="buyer")) for i in sorted(ids))
+
+
 def _fd(d: date, lang: str) -> str:
     from .buyer_page import fmt_date
     return fmt_date(d, lang)
@@ -165,7 +185,7 @@ def handle(store: Any, row: Dict[str, Any], text: str, *, today: date, now_iso: 
     inv = row["invoice_number"]
     link_id = (store.list_links(row["id"]) or [{"id": ""}])[-1]["id"]
     if intent == "stop":
-        store.opt_out(row["buyer_id"], now_iso)
+        opt_out_number(store, normalize_mobile(row.get("buyer_mobile")), now_iso, also=row["buyer_id"])
         return say(lang, "stop", seller=seller)
     if row["status"] == "PAID" or outstanding <= 0:
         return say(lang, "settled", inv=inv, seller=seller)

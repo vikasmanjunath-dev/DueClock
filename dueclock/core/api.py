@@ -4,56 +4,47 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
-import re
-import hmac
 import json
 import os
 import time
 import logging
 import uuid
-from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
-from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
-from pydantic import BaseModel, Field
 
+from .csvsafe import cell as csv_cell
 from . import http_extras, reqid
 from .metrics import REGISTRY
 from .envcfg import number
-from .i18n import norm_lang, t as _tr
-from .language_review import offered_languages
-from .upi import payref
 from .buyer_page import BIG as BUYER_BIG
-from .buyer_page import (DISPUTE_REASONS, MAX_PAGE_BYTES, PROMISE_MAX_DAYS, PageData, StatementData, StatementRow, render_invoice_page, render_notice_page,
-                         render_statement_page, render_privacy_page, render_privacy_verify_page, render_terms_page, security_headers, statement_csv)
-from .clock import financial_year, financial_year_end
+from .buyer_page import render_notice_page, security_headers
+from .clock import financial_year_end
 from .coverage_doctor import diagnose
 from .evaluation import evaluate_row, facts_from_row
 from . import certificate as _cert, evidence as _ev, rulings as _rulings_mod
-from . import reconcile
-from .bank_import import parse_csv, parse_rows
 from .ingest import ingest_sync, MAX_RECORDS
 from .limits import BoundedDate
-from .channels import CHANNELS, channel_senders_from_env, valid_email
+from .channels import channel_senders_from_env
 from .messaging import MessageSender, sender_from_env
 from .rates import RateTable
+from . import clientip, jsonlog
 from .reminders import ReminderEngine
-from .store import ControlPlane, TenantContext, TenantStore, to_paise, to_rupees
+from .store import ControlPlane, TenantStore, to_paise, to_rupees
 from .owner_ui import UiContext, mount_owner_ui
 from .scan_ui import mount_scan
-from .tokens import SessionSigner, TokenSigner, load_secret
+from .tokens import SessionSigner, TokenSigner, load_secret, same
 
 
 MIN_CONNECTOR_VERSION = "0.1.0"
 
 
-from .schemas import (SupplierIn, TallyBatchIn, ContactIn, SettlementIn, WebhookIn, AdjustmentIn, EvidenceIn, ImpactIn, AgreementIn, ContactsImportIn, DisputeResolveIn, ImportIn, AllocationIn, ManualIn, OptInIn, LanguageIn, SyncIn)  # noqa: F401  (re-exported: the models moved to schemas.py)
+from .schemas import SupplierIn, TallyBatchIn, SettlementIn, WebhookIn, AdjustmentIn, EvidenceIn, ImpactIn, AgreementIn, DisputeResolveIn, SyncIn  # noqa: F401  (re-exported: the models moved to schemas.py)
 
 
 def _d(text: Optional[str]) -> Optional[date]:
@@ -81,6 +72,11 @@ def ist_today(now: Optional[datetime] = None) -> date:
 from .buyer_routes import mount_buyer_routes  # noqa: E402  (it imports api lazily inside, so the cycle is harmless)
 from .reminder_routes import mount_reminder_routes  # noqa: E402
 from .bank_routes import mount_bank_routes  # noqa: E402
+
+
+# Responses under these paths can hold names, amounts or keys: browsers and proxies must not keep a copy.
+PRIVATE_PREFIXES = ("/v1/", "/app", "/p/", "/exposure-scan", "/admin")
+PUBLIC_ASSETS = {"/app/manifest.webmanifest", "/app/pwa.js", "/app/sw.js", "/app/offline", "/app/icon-192.png", "/app/icon-512.png"}
 
 
 def _transient_db_error(exc: BaseException) -> bool:
@@ -163,6 +159,8 @@ def create_core_app(
         h.setdefault("X-Content-Type-Options", "nosniff")
         h.setdefault("Referrer-Policy", "no-referrer")
         h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        if request.url.path.startswith(PRIVATE_PREFIXES) and request.url.path not in PUBLIC_ASSETS:
+            h.setdefault("Cache-Control", "no-store")
         if request.url.path.startswith(("/app", "/p/")):
             h.setdefault("X-Robots-Tag", "noindex")             # redirects, CSV and icons too, not only the HTML pages (T-127)
         if public_base_url.startswith("https") or request.url.scheme == "https":
@@ -233,11 +231,11 @@ def create_core_app(
 
     @app.exception_handler(StarletteHTTPException)
     async def not_found_page(request: Request, exc: StarletteHTTPException):
-        if exc.status_code == 404 and request.method == "GET" and request.url.path.startswith(("/app/", "/p/")) and "text/html" in request.headers.get("accept", ""):
+        if exc.status_code in (404, 405) and request.method == "GET" and request.url.path.startswith(("/app/", "/p/")) and "text/html" in request.headers.get("accept", ""):
             from . import owner_pages
             from .buyer_page import security_headers
-            return HTMLResponse(owner_pages.not_found_page(), status_code=404, headers=owner_pages.owner_headers()) if request.url.path.startswith("/app/") else HTMLResponse(
-                render_notice_page("Page not found", "Check the link, or ask your supplier to send it again."), status_code=404, headers=security_headers())
+            return HTMLResponse(owner_pages.not_found_page(), status_code=exc.status_code, headers=owner_pages.owner_headers()) if request.url.path.startswith("/app/") else HTMLResponse(
+                render_notice_page("Page not found", "Check the link, or ask your supplier to send it again."), status_code=exc.status_code, headers=security_headers())
         return await http_exception_handler(request, exc)
 
     def _unpublished(title: str, what: str) -> HTMLResponse:
@@ -254,6 +252,11 @@ def create_core_app(
     @app.get("/terms", include_in_schema=False)
     def terms_placeholder():
         return _unpublished("Terms of service", "Terms of service for this service have not been published yet.")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        from .pwa import icon_png
+        return Response(icon_png(48), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/robots.txt", include_in_schema=False)
     def robots():
@@ -315,6 +318,7 @@ def create_core_app(
             tpl = getattr(route, "path", None) or "unmatched"                 # the template, never the real path: no tokens or ids in labels
             METRICS.inc("dueclock_http_requests_total", {"route": tpl, "status": f"{status // 100}xx"})
             METRICS.observe("dueclock_http_request_seconds", time.monotonic() - t0, {"route": tpl})
+            jsonlog.request_line(request.method, tpl, status, time.monotonic() - t0)
 
     @app.middleware("http")
     async def idempotency(request: Request, call_next):
@@ -393,7 +397,7 @@ def create_core_app(
         secret = os.environ.get("DUECLOCK_METRICS_TOKEN")
         if not secret:
             raise HTTPException(status_code=404, detail="not found")           # off unless a token is configured
-        if not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip(), secret):
+        if not same((authorization or "").removeprefix("Bearer ").strip(), secret):
             raise HTTPException(status_code=401, detail="metrics token missing or wrong")
 
     @app.get("/v1/metrics", include_in_schema=False)
@@ -413,6 +417,7 @@ def create_core_app(
     def root():
         return RedirectResponse(scan_url, status_code=307)      # public front door: the no-login exposure scan
 
+    @app.head("/v1/health", include_in_schema=False)          # uptime monitors often send HEAD
     @app.get("/v1/health")
     def health() -> Dict[str, Any]:
         return {"status": "ok", "rate_table_confirmed": rates.fully_confirmed}
@@ -422,11 +427,12 @@ def create_core_app(
         """Serverless hosts (Vercel) call this on a schedule instead of running the in-process scheduler. Protected by DUECLOCK_CRON_SECRET
         (Vercel sends it as `Authorization: Bearer <CRON_SECRET>`). Safe to call twice: each reminder step is claimed by a UNIQUE row."""
         secret = os.environ.get("DUECLOCK_CRON_SECRET") or os.environ.get("CRON_SECRET")
-        if not secret or not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip(), secret):
+        if not secret or not same((authorization or "").removeprefix("Bearer ").strip(), secret):
             raise HTTPException(status_code=401, detail="cron secret missing or wrong")
         from .scheduler import ReminderScheduler
         return ReminderScheduler(control, engine).run_once()
 
+    @app.head("/v1/ready", include_in_schema=False)
     @app.get("/v1/ready")
     def ready() -> Any:
         """Readiness for load balancers: is the control database reachable? (/v1/health only says the process is up.)"""
@@ -915,7 +921,7 @@ def create_core_app(
 
     @app.get("/v1/audit/export")
     def audit_export(format: str = Query(default="json", pattern="^(json|csv)$"), store: TenantStore = Depends(tenant)):
-        """Every audit entry with its chain hashes (for auditors). Verify the chain with /v1/audit/verify."""
+        """Every audit entry with its chain hashes (for auditors). Verify the chain with /v1/audit/verify. In CSV, text that a spreadsheet would read as a formula gets a leading quote: recompute hashes from the JSON form."""
         rows = store.audit_export()
         if format == "json":
             return {"entries": rows, "chain": store.audit_verify()}
@@ -924,7 +930,7 @@ def create_core_app(
         w = csv.writer(buf)
         w.writerow(["seq", "at", "actor", "action", "detail", "prev_hash", "entry_hash"])
         for r in rows:
-            w.writerow([r["seq"], r["at"], r["actor"], r["action"], r["detail"], r["prev_hash"], r["entry_hash"]])
+            w.writerow([r["seq"], r["at"], csv_cell(r["actor"]), r["action"], csv_cell(r["detail"]), r["prev_hash"], r["entry_hash"]])
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="audit.csv"'})
 
     @app.get("/v1/export/all.zip")
@@ -1313,4 +1319,6 @@ def create_core_app(
     mount_owner_ui(app, UiContext(control, engine, rates, signer, SessionSigner(token_secret or load_secret(data_dir)), now_fn, today_fn, public_base_url,
                                   invoice_view, tuple(approved_languages), link_ttl_days, certify=certify, store_evidence=_store_evidence, bundle=_bundle, analytics=_analytics, worklist=_worklist, report=_report, clock_curve=_clock_curve, predictions=_predictions, onboarding=_onboarding, promise_stats=_promise_stats, filing_pack=_filing_pack, add_adjustment=_add_adjustment, question_items=_question_items, benchmarks=_benchmarks, treds_items=_treds_items))
     http_extras.outermost(app, "request_id", "baseline_headers", "record_metrics")
+    if os.environ.get("DUECLOCK_TRUST_PROXY"):
+        app.add_middleware(clientip.ClientAddress, header=clientip.trusted_header(os.environ))      # added last, so it runs before anything counts by address
     return app

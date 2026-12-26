@@ -33,7 +33,10 @@ N = int(args[0]) if args else 5000
 budget = float(sys.argv[sys.argv.index("--budget") + 1]) if "--budget" in sys.argv else 2.5
 recs = [rec(i, buyer=f"Buyer {i % 200}", date_=f"2026-{1 + i % 11:02d}-{1 + i % 27:02d}", amount=1000 + i) for i in range(1, N + 1)]
 t = time.time()
-e = Env(pathlib.Path(tempfile.mkdtemp()), records=recs)
+e = Env(pathlib.Path(tempfile.mkdtemp()), records=recs[:5000], optin=False)          # one sync takes at most 5,000 records
+for i in range(5000, N, 5000):
+    assert e.sync(recs[i:i + 5000]).status_code == 200
+e.optin_all()
 print(f"setup+sync {time.time() - t:.1f} s for {N} invoices")
 e.c.post("/app/login", content="key=" + e.h["X-API-Key"], headers=FORM)
 worst = 0.0

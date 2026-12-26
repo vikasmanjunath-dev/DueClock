@@ -76,6 +76,11 @@ def load_secret(data_dir: str) -> bytes:
     return key
 
 
+def same(a: str, b: str) -> bool:
+    """Constant-time equality for text a caller sent. ``hmac.compare_digest`` raises on non-ASCII text, which turned a wrong token into a server error."""
+    return hmac.compare_digest(a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass"))
+
+
 class SessionSigner:
     """Signed, expiring owner-session cookies plus a per-session CSRF token. Separate key from the buyer-link key."""
 

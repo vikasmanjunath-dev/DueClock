@@ -135,3 +135,8 @@ Format: date | what | test result | commit
 2026-12-26 | Metrics: eight threads lose no counts and made-up paths add no series; the page is 180 KB with every route hit, so T-218 stays open | committed
 2026-12-26 | Updated the ready-endpoint test for the new scheduler age field; the full run had failed on it | committed
 2026-12-26 | Rate tool: bad input or a dead network gives a message and exit 1 instead of a traceback; the rates file is replaced whole or not at all | committed
+2026-12-26 | Third batch C01-C35: reminders, opt-out, export, erasure, proxy address, phone codes, bot, forms, phone layout (B-087..B-095); browser check of buyer (hi/kn) and owner pages at phone width; SQLite 1432 and PG pass 1 1460 passed; upgrade from the last commit checked | uncommitted
+
+2026-12-26 | Third batch C36-C48: incident drill, JSON logs, Indian time on screens, webhook event page, changelog and env-default checks, coverage floor; found and fixed PostgreSQL schema restore (B-096) and settlement page crash (B-097); fuzz of 99 owner and buyer routes clean; SQLite 1473 passed; store.py and owner_ui.py splits held until a commit | uncommitted
+2026-12-26 | Fourth batch D01-D15: bank allocation limits (B-098, B-099), repeated payment records (B-100), credit balances (B-101), connector queue order (B-102), webhook claim (B-103), repeated lines in one upload (B-104) | uncommitted
+

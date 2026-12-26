@@ -13,7 +13,6 @@ import hashlib
 import hmac
 import json
 import sys
-from dataclasses import asdict
 from datetime import date, datetime, timezone
 from typing import Any, Dict, Optional
 
@@ -21,6 +20,7 @@ from .adjustments import Adjustment
 from .clock import ENGINE_VERSION, InvoiceFacts, SupplierFacts, evaluate
 from .rates import RateTable
 from .rulings import Rulings
+from .tokens import same
 
 SCHEMA = 1
 
@@ -65,8 +65,8 @@ def verify(cert: Dict[str, Any], secret: Optional[bytes] = None) -> Dict[str, An
     hash_ok = hashlib.sha256(_canon(body)).hexdigest() == cert.get("content_hash")
     sig = "absent"
     if cert.get("signature"):
-        sig = "unchecked (no secret given)" if not secret else ("valid" if hmac.compare_digest(
-            hmac.new(secret, str(cert.get("content_hash")).encode(), hashlib.sha256).hexdigest(), cert["signature"]) else "INVALID")
+        sig = "unchecked (no secret given)" if not secret else ("valid" if same(
+            hmac.new(secret, str(cert.get("content_hash")).encode(), hashlib.sha256).hexdigest(), str(cert["signature"])) else "INVALID")
     try:
         i, s = cert["inputs"]["invoice"], cert["inputs"]["supplier"]
         adjs = tuple(Adjustment(a["kind"], _d(a["on"]), a["amount"], a.get("approximate", False)) for a in i.get("adjustments", []))
@@ -107,11 +107,11 @@ def render_html(cert: Dict[str, Any]) -> str:
             ("Reviewer rulings", cert["rulings"].get("ref") or "none recorded (open questions stay flagged)")]
     trace = "".join(f"<li>{e(t)}</li>" for t in r["trace"])
     return ("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Calculation certificate</title><style>body{font:14px/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px}"
-            "td{padding:4px 12px 4px 0;vertical-align:top}code{word-break:break-all;font-size:12px}@media print{body{margin:0}}</style></head><body>"
-            f"<h1>Calculation certificate</h1><table>{''.join(f'<tr><td><b>{e(k)}</b></td><td>{e(str(v))}</td></tr>' for k, v in rows)}</table>"
+            "td,th{padding:4px 12px 4px 0;vertical-align:top;text-align:left}code{word-break:break-all;font-size:12px}@media print{body{margin:0}}</style></head><body><main>"
+            f"<h1>Calculation certificate</h1><table aria-label='Calculation certificate'>{''.join(f'<tr><th scope=row>{e(k)}</th><td>{e(str(v))}</td></tr>' for k, v in rows)}</table>"
             f"<h2>How it was worked out</h2><ol>{trace}</ol><p>Engine {e(cert['engine_version'])}; issued {e(cert['issued_at'])}.</p>"
             f"<p>Integrity hash<br><code>{e(cert['content_hash'])}</code></p>"
-            "<p>To check this certificate on any computer: <code>python -m dueclock.core.certificate verify certificate.json</code> (the JSON copy holds every input, including the bank-rate rows).</p></body></html>")
+            "<p>To check this certificate on any computer: <code>python -m dueclock.core.certificate verify certificate.json</code> (the JSON copy holds every input, including the bank-rate rows).</p></main></body></html>")
 
 
 def main(argv=None) -> int:

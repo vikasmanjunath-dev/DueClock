@@ -7,6 +7,7 @@
 import argparse
 import os
 import sys
+from typing import Optional
 
 from .store import ControlPlane
 
@@ -63,6 +64,22 @@ def serve_limits(env=None) -> dict:
     env = os.environ if env is None else env
     return {"timeout_keep_alive": number("DUECLOCK_KEEPALIVE_SECONDS", env), "limit_concurrency": number("DUECLOCK_MAX_CONNECTIONS", env) or None,
             "h11_max_incomplete_event_size": number("DUECLOCK_MAX_HEADER_BYTES", env)}
+
+
+def _check_tenant_argument(command: str, name: Optional[str], tenants: list) -> None:
+    """A mistyped tenant id must stop the command: during an incident "it printed a new key" has to mean the old one is dead."""
+    needs_one = ("rotate-key", "contain-tenant", "list-keys")
+    optional = ("send-reminders", "breach-report", "migrate-status", "vault-status", "rekey")
+    if command not in needs_one and not (command in optional and name):
+        return
+    if not name:
+        print(f"error: {command} needs a tenant id (see list-tenants)", file=sys.stderr)
+        sys.exit(2)
+    # key commands also work on a deactivated tenant; the others open its data, which needs an active one
+    known = {t["id"] for t in tenants if t["active"] or command in ("rotate-key", "list-keys")}
+    if name not in known:
+        print("error: unknown tenant id", file=sys.stderr)
+        sys.exit(2)
 
 
 def main() -> None:
@@ -170,6 +187,7 @@ def main() -> None:
         return                                   # done: opening the control database here would create a data folder as a side effect
     _need_data_dir(a.data_dir)
     cp = ControlPlane(a.data_dir)
+    _check_tenant_argument(a.command, a.name, cp.list_tenants())
     if a.command == "send-reminders":
         from dataclasses import asdict
         from .messaging import sender_from_env
@@ -271,7 +289,12 @@ def main() -> None:
                 print("error: unknown tenant id", file=sys.stderr)
                 sys.exit(2)
             st = cp.store_for(ctx)
-            print(tid, _j.dumps(st.vault_status() if a.command == "vault-status" else st.rekey()))
+            try:
+                result = st.vault_status() if a.command == "vault-status" else st.rekey()
+            except ValueError as e:                                  # e.g. no master key configured
+                print(f"error: {e}", file=sys.stderr)
+                sys.exit(2)
+            print(tid, _j.dumps(result))
     elif a.command == "create-sandbox":
         from datetime import date as _d
         from .sandbox import seed

@@ -6,8 +6,7 @@ year-end exposure, then scaled by what is blocking progress: a broken promise is
 """
 from __future__ import annotations
 
-from datetime import date
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, Sequence
 
 
 def _step_name(dec: Dict[str, Any]) -> str:

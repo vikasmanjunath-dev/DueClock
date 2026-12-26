@@ -8,7 +8,7 @@ reported as ``legacy``; the chain starts at the first hashed row.
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 GENESIS = "GENESIS"
 

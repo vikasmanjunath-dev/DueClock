@@ -14,7 +14,10 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from .i18n import norm_lang, t as _tr
 from .language_review import offered_languages
+from .store import ist_date
 from .upi import payref
+from .buyer_assistant import opt_out_number
+from .messaging import normalize_mobile
 from .buyer_page import DISPUTE_REASONS, MAX_PAGE_BYTES, PROMISE_MAX_DAYS, PageData, StatementData, StatementRow, render_invoice_page, render_notice_page, render_statement_page, render_privacy_page, render_privacy_verify_page, render_terms_page, security_headers, statement_csv
 from .clock import financial_year, financial_year_end
 from .evaluation import evaluate_row
@@ -71,9 +74,9 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         d_on, d_reason, d_closed = None, "", None
         for ev in store.events_for_invoice(row["id"]):
             if ev["kind"] == "dispute":
-                d_on, d_reason, d_closed = date.fromisoformat(ev["at"][:10]), (ev["payload"] or {}).get("reason", ""), None
+                d_on, d_reason, d_closed = date.fromisoformat(ist_date(ev["at"])), (ev["payload"] or {}).get("reason", ""), None
             elif ev["kind"] == "dispute_resolved" and d_on:
-                d_closed = date.fromisoformat(ev["at"][:10])
+                d_closed = date.fromisoformat(ist_date(ev["at"]))
         due = date.fromisoformat(clock["due_date"])
         fy_end = financial_year_end(due)
         return render_invoice_page(PageData(
@@ -188,7 +191,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         rid = store.add_privacy_request(row["buyer_id"], kind, form.get("note", ""))
         store.add_event(row["id"], link["id"], "recon", {"note": f"privacy request: {kind}"}, at=now_fn().isoformat(timespec="seconds"))
         if kind == "withdraw":
-            store.opt_out(row["buyer_id"], now_fn().isoformat(timespec="seconds"))
+            opt_out_number(store, normalize_mobile(row.get("buyer_mobile")), now_fn().isoformat(timespec="seconds"), also=row["buyer_id"])     # every record with this number
             store.close_privacy_request(rid, "done", "system", "consent withdrawn automatically; no further reminders")
         if kind != "withdraw" and _otp_phone(row):
             _send_privacy_code(store, row, rid)

@@ -36,7 +36,7 @@ Every variable the code reads is listed in `CLI_and_Config.md`. The ones you act
 `GET /v1/health` (process up, says whether the rate table is confirmed), `GET /v1/ready` (databases reachable). Point the uptime monitor at `/v1/ready`.
 
 ## Backups and recovery
-Not automated yet (tracker item F-005). Until then: use the database host's backups (Supabase daily backups or PITR on a paid tier), and keep `DUECLOCK_TOKEN_SECRET` and the rulings, rates and language files in a safe place. Restore drill: restore into a scratch schema, run `db-check`, run `audit-verify` for each tenant, open an invoice and compare its certificate. Evidence files are stored inside the customer database, so they are covered by the same backup.
+SQLite deployments: see "Backups and recovery drill" below (scheduled, encrypted, drilled weekly). PostgreSQL deployments: `pg-backup-create`, `pg-backup-verify`, `pg-backup-restore`, or the database host's own backups (Supabase daily backups or PITR on a paid tier). Keep `DUECLOCK_TOKEN_SECRET`, the master keys and the rulings, rates and language files in a safe place. Restore drill on PostgreSQL: restore into a scratch schema, run `db-check`, run `audit-verify` for each tenant, open an invoice and compare its certificate. Evidence files are stored inside the customer database, so they are covered by the same backup.
 
 ## Incident notes
 - **Reminders not sending:** owner Settings shows whether a WhatsApp sender is configured and a preview of what would send; check `GET /v1/ready`; WhatsApp token expiry shows as `auth_failed` and the run stops (retried hourly).
@@ -83,7 +83,7 @@ No load test has been run. The code is built for many small tenants (one databas
 
 ## Closing a customer: export, back up, deactivate
 Do these in order; nothing is deleted at any step.
-1. **Export their data** for them: the owner opens `/app/export.zip` (or you call `GET /v1/export/all.zip` with their full key). It is a zip of six spreadsheets (invoices, buyers with contacts, adjustments, bank credits, buyer events, audit log). Hand it over securely; it contains buyer phone numbers.
+1. **Export their data** for them: the owner opens `/app/export.zip` (or you call `GET /v1/export/all.zip` with their full key). It is a zip of spreadsheets (one per kind of record; `README.txt` inside lists them) and the evidence files. Hand it over securely; it contains buyer phone numbers.
 2. **Take a backup** of their data: `python3 -m dueclock.core.cli backup-create --data-dir ./data` (or `pg-backup-create` on PostgreSQL), then `backup-verify` on the file. Keep it for the retention period you agreed with them.
 3. **Deactivate**: `python3 -m dueclock.core.cli deactivate-tenant TENANT_ID`. Their API key stops working at once; reminders stop; their data is kept.
 4. **Erasure later** (only on a written request, or after the limitation period): follow the privacy-request flow in the owner guide; export first, because erasure cannot be undone.

@@ -4,8 +4,9 @@ DueClock Server Launcher
 Starts the DueClock statutory engine, API services, and Buyer Portal on port 8000.
 """
 
+import os
+
 import uvicorn
-import sys
 
 def main():
     print("=" * 65)
@@ -14,7 +15,7 @@ def main():
     print(" • Cloud API & Core:        http://127.0.0.1:8000")
     print(" • API Docs (Swagger):      http://127.0.0.1:8000/docs")
     print(" • Buyer No-Login Portal:   http://127.0.0.1:8000/p/inv_critical_overdue")
-    print(" • Executive Master UI:     file:///Users/vkm/Desktop/DueClock/index.html")
+    print(f" • Executive Master UI:     file://{os.path.join(os.path.dirname(os.path.abspath(__file__)), 'index.html')}")
     print("=" * 65)
     
     uvicorn.run("dueclock.app:app", host="127.0.0.1", port=8000, reload=True)

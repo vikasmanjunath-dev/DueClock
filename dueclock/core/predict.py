@@ -12,7 +12,7 @@ Output: median lateness, a 10th to 90th percentile range, and the chance of paym
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 DEFAULT_PRIOR_WEIGHT = 3.0
 NO_HISTORY_LATE = 15          # used only when there is no history at all: a plain, flagged default

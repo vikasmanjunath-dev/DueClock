@@ -5,7 +5,6 @@ import base64
 import hashlib
 import hmac
 import os
-import re
 import unicodedata
 
 N, R, P = 2 ** 14, 8, 1

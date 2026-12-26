@@ -624,6 +624,13 @@
    },
    "ValidationError": {
     "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
      "loc": {
       "items": {
        "anyOf": [
@@ -3716,7 +3723,7 @@
   },
   "/v1/audit/export": {
    "get": {
-    "description": "Every audit entry with its chain hashes (for auditors). Verify the chain with /v1/audit/verify.",
+    "description": "Every audit entry with its chain hashes (for auditors). Verify the chain with /v1/audit/verify. In CSV, text that a spreadsheet would read as a formula gets a leading quote: recompute hashes from the JSON form.",
     "operationId": "audit_export_v1_audit_export_get",
     "parameters": [
      {

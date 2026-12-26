@@ -103,8 +103,13 @@ def parse_csv(text: str, source: str = "csv") -> ImportResult:
         r = ImportResult()
         r.errors.append("no header row with a date and a narration column was found")
         return r
-    reader = csv.DictReader(io.StringIO("\n".join(lines[start:])), delimiter=max(",;\t|", key=lines[start].count))       # the header row tells the separator
-    return parse_rows([dict(r) for r in reader], source)
+    try:
+        rows = [dict(r) for r in csv.DictReader(io.StringIO("\n".join(lines[start:])), delimiter=max(",;\t|", key=lines[start].count))]       # the header row tells the separator
+    except csv.Error as e:
+        r = ImportResult()
+        r.errors.append(f"the file could not be read as CSV ({e}); check for an unclosed quote")
+        return r
+    return parse_rows(rows, source)
 
 
 # ---- PDF statements (text layer only; no OCR). Layout differs per bank, so the reader leans on the one thing every statement has: a running balance.

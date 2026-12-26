@@ -67,7 +67,7 @@ def test_engine_waits_for_the_learned_hour_only_for_the_treatment_group(tmp_path
     bid = next(iter(e.invoices().values()))["buyer_id"]
     # give this buyer a clear preference for 17:00 IST from past messages on other (settled) invoices
     inv = next(iter(e.invoices().values()))["id"]
-    for d in range(1, 12):
+    for d in range(1, 11):                                              # all before today (11 Jan)
         h, read = (17, 5) if d % 2 else (10, None)
         sent = at(h, d)
         e.store.db.execute("INSERT INTO reminder_events (id, tenant_id, invoice_id, step, channel, status, sent_at, read_at) VALUES (?,?,?,?,?,?,?,?)",

@@ -75,7 +75,7 @@ def data_model():
             names = [c.split()[0] for c in cols if c.split()[0].upper() not in ("UNIQUE", "PRIMARY", "FOREIGN", "CONSTRAINT")]
             extras = [c for c in cols if c.split()[0].upper() in ("UNIQUE", "PRIMARY")]
             out.append(f"### `{m.group(1)}`")
-            out.append(", ".join(f"`{n}`" for n in names) + (f"  \nConstraints: " + "; ".join(f"`{e}`" for e in extras) if extras else ""))
+            out.append(", ".join(f"`{n}`" for n in names) + ("  \nConstraints: " + "; ".join(f"`{e}`" for e in extras) if extras else ""))
             out.append("")
         return out
 
@@ -90,7 +90,6 @@ def data_model():
 
 
 def cli_and_config():
-    import argparse
     envs = {}
     for d, dirs, fs in sorted(os.walk(os.path.join(ROOT, "dueclock"))):
         dirs.sort()                                                  # directory listing order differs between file systems (macOS vs Linux): the "defined in" file must not
@@ -109,13 +108,17 @@ def cli_and_config():
            "`python scripts/scan_secrets.py`, `scripts/mutate_clock.py`, `scripts/make_docs.py`, `scripts/make_roadmap_tracker.py`.", "",
            "## Environment variables found in the code", "", "| Variable | First seen in |", "|---|---|"]
     out += [f"| `{k}` | `{v}` |" for k, v in sorted(envs.items())]
+    from dueclock.core.envcfg import NUMERIC
+    out += ["", "## Numeric settings", "", "A value that is not a number, or is below the minimum, is ignored with a warning and the default is used.", "", "| Variable | Default | Minimum |", "|---|---|---|"]
+    out += [f"| `{k}` | {default} | {minimum} |" for k, (_, minimum, default) in sorted(NUMERIC.items())]
     open(os.path.join(DOCS, "CLI_and_Config.md"), "w", encoding="utf-8").write("\n".join(out) + "\n")
     return len(envs), len(cmds)
 
 
 if __name__ == "__main__":
     os.makedirs(DOCS, exist_ok=True)
-    from dueclock.core import metrics as _metrics, rule_index
+    from dueclock.core import metrics as _metrics, rule_index, webhooks
+    open(os.path.join(DOCS, "Webhook_Events.md"), "w", encoding="utf-8").write(webhooks.catalogue_markdown())
     open(os.path.join(os.path.dirname(DOCS), "deploy", "alerts.yml"), "w", encoding="utf-8").write(_metrics.alert_rules_yaml())
     open(os.path.join(DOCS, "Rules_Index.md"), "w", encoding="utf-8").write(rule_index.markdown())
     print("API paths:", api_reference(), "| schema statements:", data_model(), "| env vars, commands:", cli_and_config())
