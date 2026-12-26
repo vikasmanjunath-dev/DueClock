@@ -96,7 +96,7 @@ class ReminderEngine:
 
     def _capped(self, c: "_Ctx", row: Dict[str, Any]) -> bool:
         """One message per buyer per day, for the phases the planner does not decide."""
-        if not c.store.buyer_had_message_since(row["buyer_id"], self._day_start(c)):
+        if not c.store.buyer_had_message_since(row["buyer_id"], self._day_start(c), c.same_number(row["buyer_id"])):
             return False
         c.out.waiting.append({"invoice": row["invoice_number"], "reason": "DAILY_CAP"})
         return True
@@ -109,7 +109,7 @@ class ReminderEngine:
                 result, [e["step"] for e in events],
                 opted_in=bool(row.get("opt_in_at")) and not row.get("opted_out_at"), now=c.local, paused=bool(row["paused"]),
                 disputed=row["status"] == "DISPUTED", promised_date=date.fromisoformat(row["promised_date"]) if row.get("promised_date") else None,
-                sent_today_to_buyer=c.store.count_buyer_events_since(row["buyer_id"], self._day_start(c)),
+                sent_today_to_buyer=c.store.count_buyer_events_since(row["buyer_id"], self._day_start(c), c.same_number(row["buyer_id"])),
             )
             label = {"invoice": row["invoice_number"], "reason": decision.reason}
             if decision.action == "none":
@@ -388,3 +388,10 @@ class _Ctx:
     out: RunSummary
     dry_run: bool
     counters: Dict[str, int]
+    peers: Optional[Dict[str, List[str]]] = None
+
+    def same_number(self, buyer_id: str) -> List[str]:
+        """Other records holding this buyer's number, worked out once a run."""
+        if self.peers is None:
+            self.peers = self.store.number_peers()
+        return self.peers.get(buyer_id, [])

@@ -162,13 +162,13 @@ def is_bare_stop(text: str) -> bool:
     return t in _BARE_STOP or any(t == p for intent, phrases in _NATIVE if intent == "stop" for p in phrases)
 
 
-def opt_out_number(store: Any, phone: Optional[str], now_iso: str, *, also: Optional[str] = None, only_messaged: bool = False) -> int:
+def opt_out_number(store: Any, phone: Optional[str], now_iso: str, *, also: Optional[str] = None, only_messaged: bool = False, actor: str = "buyer") -> int:
     """Stop reminders to every buyer record with this number. ``only_messaged``: act only if this business has tried to reach the number."""
     found = store.buyers_with_mobile(phone) if phone else []
     if only_messaged and not any(b["messaged"] for b in found):
         return 0
     ids = {b["id"] for b in found} | ({also} if also else set())
-    return sum(bool(store.opt_out(i, now_iso, actor="buyer")) for i in sorted(ids))
+    return sum(bool(store.opt_out(i, now_iso, actor=actor)) for i in sorted(ids))
 
 
 def _fd(d: date, lang: str) -> str:

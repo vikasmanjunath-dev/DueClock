@@ -17,6 +17,8 @@ from urllib.parse import parse_qs
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from .messaging import normalize_mobile
+from .buyer_assistant import opt_out_number
 from . import reconcile
 from .bank_import import parse_csv
 from .cadence_plan import STEPS
@@ -1247,7 +1249,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     async def act_optin(invoice_id: str, request: Request):
         def fn(s, r, f):
             if f.get("opt") == "no":
-                s.opt_out(r["buyer_id"], u.now_fn().isoformat(timespec="seconds")); return "optout"
+                opt_out_number(s, normalize_mobile(r.get("buyer_mobile")), u.now_fn().isoformat(timespec="seconds"), also=r["buyer_id"], actor="seller"); return "optout"
             if f.get("confirm") != "on":
                 return ("", "consent")
             from .channels import valid_email

@@ -11,6 +11,8 @@ from typing import Any, Callable, Dict, List
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 
+from .messaging import normalize_mobile
+from .buyer_assistant import opt_out_number
 from .buyer_page import fmt_date
 from .money import rupees_sign
 from .polish import label_cells
@@ -99,7 +101,7 @@ def mount_buyers_screen(app: FastAPI, *, auth: Callable, guarded: Callable, html
         now = now_fn().isoformat(timespec="seconds")
         here = f"/app/buyers/{store.get_buyer(buyer_id)['id']}" if f.get("back") == "record" else "/app/buyers"       # back to the page the button was on
         if f.get("opt") == "no":
-            store.opt_out(buyer_id, now)
+            opt_out_number(store, normalize_mobile((store.get_buyer(buyer_id) or {}).get("mobile")), now, also=buyer_id, actor="seller")
             return RedirectResponse(here + "?msg=optout", status_code=303)
         if f.get("confirm") != "on":
             return RedirectResponse(here + "?err=consent", status_code=303)

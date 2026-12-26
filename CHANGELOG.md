@@ -8,6 +8,8 @@
 - A payment date is estimated only once there are five paid invoices to base it on.
 - From a buyer's page: print or download a statement of what they owe, and tap to call them.
 - Clearer certificate and notices; long reason lists and invoice numbers no longer break badly.
+- Fixed: bank statements from HDFC and ICICI are now read, and withdrawals are never imported as money received. If you imported a statement with a single Amount column before this change, check Payments for entries that were really withdrawals.
+- Fixed: two ledgers sharing a phone number get one reminder a day between them, and a stop covers both.
 - A page per buyer: balances, open bills, contact and consent, history, and a place to write down calls and the date a buyer named. Changing a number asks for consent again.
 - Fixed: messages after a bank-matched payment quoted the full amount.
 - New Buyers screen: what each buyer owes, whether they agreed to reminders, and recording or withdrawing that agreement.

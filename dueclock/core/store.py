@@ -29,7 +29,7 @@ from .names import buyer_key, legacy_key
 from .envcfg import number
 from . import auditchain
 from .vault import Vault
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 TENANT_SCHEMA = [
     """CREATE TABLE IF NOT EXISTS suppliers (
@@ -1807,17 +1807,29 @@ class TenantStore:
     def events_for_steps(self, invoice_id: str) -> List[Dict[str, Any]]:
         return self.db.query("SELECT * FROM reminder_events WHERE invoice_id = ? AND tenant_id = ?", (invoice_id, self.tid))
 
-    def count_buyer_events_since(self, buyer_id: str, since_iso: str) -> int:
+    def number_peers(self) -> Dict[str, List[str]]:
+        """Buyer records that share a mobile number (two ledgers for one firm, say): one person reads all their messages. Only shared numbers are listed."""
+        from .messaging import normalize_mobile
+        by: Dict[str, List[str]] = {}
+        for r in self.db.query("SELECT id, mobile FROM buyers WHERE tenant_id = ? AND mobile IS NOT NULL", (self.tid,)):
+            n = normalize_mobile(self._dec("buyers.mobile", r["mobile"]))
+            if n:
+                by.setdefault(n, []).append(r["id"])
+        return {i: ids for ids in by.values() if len(ids) > 1 for i in ids}
+
+    def count_buyer_events_since(self, buyer_id: str, since_iso: str, also: Sequence[str] = ()) -> int:
+        ids = tuple(dict.fromkeys((buyer_id, *also)))
         row = self.db.one("SELECT COUNT(*) AS n FROM reminder_events e JOIN invoices i ON i.id = e.invoice_id "
-                          "WHERE e.tenant_id = ? AND i.buyer_id = ? AND (e.created_at >= ? OR e.sent_at >= ?) AND e.status <> 'failed'",
-                          (self.tid, buyer_id, since_iso, since_iso))
+                          f"WHERE e.tenant_id = ? AND i.buyer_id IN ({','.join('?' * len(ids))}) AND (e.created_at >= ? OR e.sent_at >= ?) AND e.status <> 'failed'",
+                          (self.tid, *ids, since_iso, since_iso))
         return int(row["n"])
 
-    def buyer_had_message_since(self, buyer_id: str, since_iso: str) -> bool:
+    def buyer_had_message_since(self, buyer_id: str, since_iso: str, also: Sequence[str] = ()) -> bool:
         """True if a message to this buyer went out, or may have, since ``since_iso``. Retries still waiting do not count."""
-        return self.db.one("SELECT 1 AS x FROM reminder_events e JOIN invoices i ON i.id = e.invoice_id WHERE e.tenant_id = ? AND i.buyer_id = ? "
+        ids = tuple(dict.fromkeys((buyer_id, *also)))
+        return self.db.one(f"SELECT 1 AS x FROM reminder_events e JOIN invoices i ON i.id = e.invoice_id WHERE e.tenant_id = ? AND i.buyer_id IN ({','.join('?' * len(ids))}) "
                            "AND e.status IN ('sending','sent','delivered','read','unknown') AND COALESCE(e.sent_at, e.created_at) >= ? LIMIT 1",
-                           (self.tid, buyer_id, since_iso)) is not None
+                           (self.tid, *ids, since_iso)) is not None
 
     def due_retries(self, now_iso_: str) -> List[Dict[str, Any]]:
         return self.db.query("SELECT * FROM reminder_events WHERE tenant_id = ? AND status = 'retry' AND next_attempt_at <= ? ORDER BY created_at", (self.tid, now_iso_))

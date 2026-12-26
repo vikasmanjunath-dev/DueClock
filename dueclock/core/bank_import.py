@@ -16,12 +16,16 @@ from .matching import parse_narration
 from .store import to_paise
 from .tally_parse import parse_amount, parse_tally_date
 
-DATE_COLS = ("date", "txn date", "transaction date", "value date", "tran date", "posting date")
-NARR_COLS = ("narration", "description", "particulars", "remarks", "transaction remarks", "details")
-CREDIT_COLS = ("credit", "credit amount", "deposit", "deposits", "deposit amt", "deposit amount", "cr", "cr amount", "amount credited")
-DEBIT_COLS = ("debit", "debit amount", "withdrawal", "withdrawals", "withdrawal amt", "dr", "dr amount")
-REF_COLS = ("utr", "reference", "ref no", "ref", "chq/ref no", "cheque/ref no", "reference no", "chq./ref.no.")
-AMOUNT_COLS = ("amount",)
+# Column names as ``_head`` writes them: letters only, currency words and bracketed units dropped. "Deposit Amt.", "Deposit Amount (INR )" and "deposit amount" are one column.
+DATE_COLS = ("date", "txndate", "transactiondate", "valuedate", "trandate", "postingdate", "valuedt", "txndt")
+NARR_COLS = ("narration", "description", "particulars", "remarks", "transactionremarks", "details")
+CREDIT_COLS = ("credit", "creditamount", "creditamt", "deposit", "deposits", "depositamt", "depositamount", "cr", "cramount", "amountcredited")
+DEBIT_COLS = ("debit", "debitamount", "debitamt", "withdrawal", "withdrawals", "withdrawalamt", "withdrawalamount", "dr", "dramount", "amountdebited")
+REF_COLS = ("utr", "reference", "refno", "ref", "chqrefno", "chequerefno", "referenceno", "chqrefnumber")
+AMOUNT_COLS = ("amount", "transactionamount", "txnamount")
+DIRECTION_COLS = ("drcr", "crdr", "debitcredit", "creditdebit", "dc", "cd")          # these say which way the money went
+TYPE_COLS = ("type", "txntype", "transactiontype")                                    # these may say so, or may say "NEFT"
+_HEADER_DATE_HINTS, _HEADER_NARR_HINTS = ("date", "txn dt", "value dt"), ("narration", "description", "particulars", "remarks", "details")
 EXTRA_DATE_FORMATS = ("%d/%m/%y", "%d-%m-%y", "%d %b %Y", "%d %b %y", "%d.%m.%Y")
 
 
@@ -53,6 +57,23 @@ def dedupe_key(d: date, amount_paise: int, narration: str, utr: Optional[str], n
     return hashlib.sha1(base.encode()).hexdigest()[:32] + f"#{nth}"
 
 
+def _head(name: str) -> str:
+    plain = re.sub(r"\(.*?\)", " ", _norm(name))
+    return re.sub(r"[^a-z]", "", re.sub(r"\b(inr|rs|in rupees)\b", " ", plain))
+
+
+def _way(text: Optional[str]) -> Optional[str]:
+    """"D" or "C" from a Dr/Cr cell, or from how an amount is written: a minus sign, brackets, or a Dr/Cr suffix. None when nothing says."""
+    t = _norm(text or "").strip(". ")
+    if not t:
+        return None
+    if t in ("d", "dr", "debit", "withdrawal") or t.startswith(("-", "(")) or t.endswith("-") or re.search(r"\d\s*dr$", t):
+        return "D"
+    if t in ("c", "cr", "credit", "deposit") or t.startswith("+") or re.search(r"\d\s*cr$", t):
+        return "C"
+    return None
+
+
 def _pick(row: Dict[str, str], names) -> Optional[str]:
     for n in names:
         if n in row and str(row[n]).strip() != "":
@@ -64,13 +85,24 @@ def parse_rows(rows: List[Dict[str, Any]], source: str = "import") -> ImportResu
     out = ImportResult()
     seen: Dict[str, int] = {}
     for i, raw in enumerate(rows, start=1):
-        row = {_norm(str(k)): v for k, v in raw.items()}
+        row = {_head(str(k)): v for k, v in raw.items() if k is not None}
         d = _date(_pick(row, DATE_COLS))
         narration = _pick(row, NARR_COLS) or ""
-        credit = parse_amount(_pick(row, CREDIT_COLS)) if _pick(row, CREDIT_COLS) else None
-        debit = parse_amount(_pick(row, DEBIT_COLS)) if _pick(row, DEBIT_COLS) else None
-        if credit is None and _pick(row, AMOUNT_COLS) and not debit:
-            credit = parse_amount(_pick(row, AMOUNT_COLS))
+        credit_cell, debit_cell, amount_cell = _pick(row, CREDIT_COLS), _pick(row, DEBIT_COLS), _pick(row, AMOUNT_COLS)
+        credit = parse_amount(credit_cell) if credit_cell else None
+        debit = parse_amount(debit_cell) if debit_cell else None
+        if credit and _way(credit_cell) == "D":                                     # a reversal in the deposits column takes money out
+            credit, debit = None, debit or credit
+        if not credit and not debit and amount_cell:
+            said, typed = _pick(row, DIRECTION_COLS), _way(_pick(row, TYPE_COLS))
+            way = _way(said) if said else (typed or _way(amount_cell))
+            if said and way is None:
+                out.errors.append(f"row {i}: could not tell money in from money out ({said[:10]}): not imported")
+                continue
+            if way == "D":
+                debit = parse_amount(amount_cell)
+            else:
+                credit = parse_amount(amount_cell)
         if d is None:
             if any(str(v).strip() for v in row.values()):
                 out.errors.append(f"row {i}: date not understood")
@@ -98,7 +130,7 @@ def parse_rows(rows: List[Dict[str, Any]], source: str = "import") -> ImportResu
 def parse_csv(text: str, source: str = "csv") -> ImportResult:
     """Finds the header row (banks add preamble lines) and reads the rows below it."""
     lines = [ln for ln in text.lstrip("\ufeff").splitlines()]          # Excel saves UTF-8 CSV with a byte-order mark
-    start = next((i for i, ln in enumerate(lines) if any(c in _norm(ln) for c in ("date",)) and any(c in _norm(ln) for c in NARR_COLS)), None)
+    start = next((i for i, ln in enumerate(lines) if any(c in _norm(ln) for c in _HEADER_DATE_HINTS) and any(c in _norm(ln) for c in _HEADER_NARR_HINTS)), None)
     if start is None:
         r = ImportResult()
         r.errors.append("no header row with a date and a narration column was found")
