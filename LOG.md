@@ -142,3 +142,4 @@ Format: date | what | test result | commit
 2026-12-26 | Fifth batch E01-E09, E13, E22-E24: walked the screens and fixed what was found (B-105 to B-108); Buyers screen; money format; phone tables.
 2026-12-26 | E16-E19: search by amount, confirm before declining a data request, browser-side limits on passwords and payment dates, plain counts and consent guidance.
 2026-12-26 | E11, E12, E20: long screens cut to 100 rows; fixed duplicate match suggestion (B-109) and pre-chosen invoice on Payments (B-110); plain answers on Ask.
+2026-12-26 | E10: buyer page actions walked; a refused entry now links back to the invoice in the buyer's language.

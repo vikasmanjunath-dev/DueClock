@@ -128,8 +128,9 @@ def _shell(title: str, body: str, lang: str = "en", desc: str = "") -> str:
             f'<meta name="robots" content="noindex,nofollow">{_describe(title, desc)}<link rel="icon" href="/app/icon-192.png"><title>{e(title)}</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a><main id="main">{name_tables(body)}</main></body></html>')
 
 
-def render_notice_page(title: str, message: str, lang: str = "en") -> str:
-    return _shell(title, f'<h1>{e(title)}</h1><div class="c">{e(message)}</div>', lang)
+def render_notice_page(title: str, message: str, lang: str = "en", back: str = "") -> str:
+    link = f'<p><a href="/p/{e(back)}?lang={e(lang)}">{e(t(lang, "back_inv"))}</a></p>' if back else ""          # a refusal is not a dead end
+    return _shell(title, f'<h1>{e(title)}</h1><div class="c">{e(message)}</div>{link}', lang)
 
 
 def lang_bar(token: str, current: str, languages=LANGS) -> str:
