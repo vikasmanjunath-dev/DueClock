@@ -414,7 +414,7 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
         ms = ""
         for m in cr["matches"]:
             allocs = "; ".join(f'{e(a["invoice_number"] or "")} {e(inr(a["amount"]))}' for a in m["allocations"])
-            reasons = ", ".join(e(r.replace("_", " ").lower()) for r in m["reasons"])
+            reasons = ", ".join(e(r.replace("_", " ").lower().replace("tds", "TDS")) for r in m["reasons"])
             if m["status"] == "suggested":
                 act = (f'<form method="post" action="/app/matches/{e(m["id"])}/confirm" class="row inl">{_csrf(csrf)}<button type="submit">Confirm match</button></form> '
                        f'<form method="post" action="/app/matches/{e(m["id"])}/reject" class="inl">{_csrf(csrf)}<button class="alt" type="submit">Reject match</button></form>')
@@ -426,8 +426,12 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
             ms += f'<p>{allocs} <span class="muted">(confidence {round(m["score"] * 100)}%: {reasons})</span><br>{act}</p>'
         manual = ""
         if cr["status"] in ("unmatched", "suggested", "partial") and d["open_invoices"]:
-            opts = "".join(f'<option value="{e(i["id"])}">{e(i["invoice_number"])} · {e(i["buyer_name"])} · {e(inr(i["effective_paise"] / 100))}</option>' for i in d["open_invoices"])
-            manual = (f'<form method="post" action="/app/credits/{e(cr["id"])}/manual" class="row">{_csrf(csrf)}<div><label for="as-{e(cr["id"])}">Assign to invoice</label><select id="as-{e(cr["id"])}" name="invoice_id">{opts}</select></div>'
+            # nothing is pre-chosen (one press must not credit a bill nobody picked); bills this credit was matched against, and their buyers, come first
+            hinted = {a["invoice_number"] for mm in cr["matches"] for a in mm["allocations"]}
+            near = {i["buyer_name"] for i in d["open_invoices"] if i["invoice_number"] in hinted}
+            opts = '<option value="">Choose an invoice</option>' + "".join(f'<option value="{e(i["id"])}">{e(i["invoice_number"])} · {e(i["buyer_name"])} · {e(inr(i["effective_paise"] / 100))}</option>'
+                                                                         for i in sorted(d["open_invoices"], key=lambda i: i["buyer_name"] not in near))
+            manual = (f'<form method="post" action="/app/credits/{e(cr["id"])}/manual" class="row">{_csrf(csrf)}<div><label for="as-{e(cr["id"])}">Assign to invoice</label><select id="as-{e(cr["id"])}" name="invoice_id" required>{opts}</select></div>'
                       f'<div><label for="am-{e(cr["id"])}">Amount (Rs)</label><input id="am-{e(cr["id"])}" inputmode="decimal" name="amount" value="{cr["amount"] - cr["matched"]:.2f}" size="10" pattern="[0-9][0-9,]*([.][0-9]{{1,2}})?" title="A number, for example 25000 or 25000.50"></div><button class="alt" type="submit">Assign payment</button></form>'
                       f'<form method="post" action="/app/credits/{e(cr["id"])}/ignore" class="mt6">{_csrf(csrf)}<button class="alt" type="submit">Ignore this credit</button></form>')
         cards.append(f'<div class="c">{head}{ms}{manual}</div>')
@@ -437,7 +441,7 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
            f'<input id="pf" name="file" type="file" accept=".pdf,application/pdf" required><p class="muted">Credits are read from the running balance; anything it cannot classify is skipped, never guessed. Check each suggested match as usual.</p>'
            f'<p><button type="submit" class="alt">Import the PDF</button></p></form></div>')
     cr_s = s["credits"]
-    sumtxt = ", ".join(f'{k}: {v["count"]}' for k, v in sorted(cr_s.items())) or "no credits yet"
+    sumtxt = ", ".join(f'{v["count"]} {CREDIT_STATES.get(k, k)}' for k, v in sorted(cr_s.items())) or "no credits yet"
     mn = s["matched_not_yet_in_tally"]
     q = d.get("q", "")
     search = (f'<form method="get" action="/app/payments" class="row" role="search"><div><label for="q">Find a credit (narration, amount or date)</label>'
@@ -445,7 +449,7 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     if q and not cards:
         cards = [f'<div class="c">No credit matches "{e(q)}". <a href="/app/payments">Clear the search</a>.</div>']
     body = (f'<h1>Payments</h1><p class="muted">Credits: {e(sumtxt)}. Matched but not yet posted in Tally: {counted(mn["invoices"], "invoice")}, {e(inr(mn["amount"]))}.</p>'
-            f'{imp}{search + "".join(cards) or "<p class=muted>No bank credits imported yet.</p>"}')
+            f'{(search + "".join(cards) + imp) if cards else (imp + search + "<p class=muted>No bank credits imported yet.</p>")}')          # what needs a decision comes before the import box
     return layout("Payments", body, active="pay", csrf=csrf, seller=seller, flash=flash, err=err)
 
 
@@ -567,20 +571,20 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     ag = "".join(f'<tr><td>{e(b["label"])}</td><td>{b["invoices"]}</td><td>{inr_(b["outstanding"])}</td><td>{b["share_pct"]}%</td><td>{inr_(b["interest"])}</td></tr>' for b in d["ageing"])
     con = d["concentration"]
     top = "".join(f'<tr><td>{e(t["buyer"])}</td><td>{inr_(t["outstanding"])}</td><td>{t["share_pct"]}%</td></tr>' for t in con["top"])
-    lg = "".join(f'<tr><td>{e(r["buyer"])}</td><td>{r["invoices"]}</td><td>{inr_(r["outstanding"])}</td><td>{inr_(r["overdue"])}</td><td>{r["max_overdue_days"]}</td><td>{r["avg_overdue_days"]}</td></tr>' for r in d["league"])
+    lg = "".join(f'<tr><td>{e(r["buyer"])}</td><td>{r["invoices"]}</td><td>{inr_(r["outstanding"])}</td><td>{inr_(r["overdue"])}</td><td>{r["max_overdue_days"]}</td><td>{r["avg_overdue_days"]}</td></tr>' for r in d["league"][:SHOWN_ROWS])
     ye = d["year_end"]
-    risk = "".join(f'<tr><td>{e(b["buyer"])}</td><td>{b["invoices"]}</td><td>{inr_(b["at_risk"])}</td><td>{_day(b["earliest_due"])}</td></tr>' for b in ye["buyers_at_risk"])
+    risk = "".join(f'<tr><td>{e(b["buyer"])}</td><td>{b["invoices"]}</td><td>{inr_(b["at_risk"])}</td><td>{_day(b["earliest_due"])}</td></tr>' for b in ye["buyers_at_risk"][:SHOWN_ROWS])
     t = ye["totals"]
     dso = f'{d["dso_90_days"]} days' if d["dso_90_days"] is not None else "not enough sales in the last 90 days"
     body = (f'<h1>Insights</h1><p class="muted">As of {_day(d["as_of"])}. Days sales outstanding (90 days): <b>{e(dso)}</b>.</p>'
             f'<div class="c"><h2>Ageing</h2><table><tr><th>Bucket</th><th>Invoices</th><th>Outstanding</th><th>Share</th><th>Interest</th></tr>{ag}</table></div>'
             f'<div class="c"><h2>Who owes the most</h2><p class="muted">{con["buyers"]} buyer{"" if con["buyers"] == 1 else "s"}; concentration index {con["hhi"]} (above 2,500 means a few buyers dominate).</p><table><tr><th>Buyer</th><th>Outstanding</th><th>Share</th></tr>{top}</table></div>'
             f'<div class="c"><h2>Buyer league</h2><table><tr><th>Buyer</th><th>Invoices</th><th>Outstanding</th><th>Overdue</th><th>Worst days late</th><th>Average days late</th></tr>{lg or "<tr><td class=muted>Nothing outstanding.</td></tr>"}</table>'
-            f'<p><a href="/app/insights.csv">Download as CSV</a></p></div>'
+            f'{_cut(len(d["league"]), "buyers", "The download has all of them.")}<p><a href="/app/insights.csv">Download as CSV</a></p></div>'
             f'<div class="c"><h2>Year-end position ({_day(ye["year_end"])}, {ye["days_to_year_end"]} days away)</h2>'
             f'<p>Past the limit now: <b>{inr_(t["PAST_LIMIT"])}</b>. Will pass it by year-end: <b>{inr_(t["CROSSES_BY_YEAR_END"])}</b>. Within the limit: {inr_(t["WITHIN_LIMIT"])}. Not covered: {inr_(t["NOT_COVERED"])}.</p>'
             f'<table><tr><th>Buyer</th><th>Invoices</th><th>At risk</th><th>Earliest due date</th></tr>{risk or "<tr><td class=muted>No buyer is past or heading past the limit.</td></tr>"}</table>'
-            f'<p class="muted">{e(ye["note"])}</p></div>')
+            f'{_cut(len(ye["buyers_at_risk"]), "buyers at risk", "The buyer league download has every buyer.")}<p class="muted">{e(ye["note"])}</p></div>')
     fc = d.get("forecast")
     if fc:
         frows = "".join(f'<tr><td>{w["week"]}</td><td>{_day(w["from"])}</td><td>{inr_(w["expected"])}</td><td>{inr_(w["low"])} to {inr_(w["high"])}</td><td>{inr_(w["cumulative_expected"])}</td></tr>' for w in fc["weeks"])
@@ -612,6 +616,14 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
                  + f'<form method="post" action="/app/settings/benchmarks" class="row">{_csrf(csrf)}<input type="hidden" name="on" value="{"no" if b["sharing"] else "yes"}"><span>Sharing your numbers is <b>{"on" if b["sharing"] else "off"}</b>.</span>'
                  f'<button class="alt" type="submit">{"Stop sharing" if b["sharing"] else "Share anonymously"}</button></form></div>')
     return layout("Insights", section_links(body, "</p>"), active="ins", csrf=csrf, seller=seller, flash=flash, err=err)
+
+
+CREDIT_STATES = {"suggested": "with a suggested match", "unmatched": "not matched", "partial": "partly matched", "matched": "matched", "ignored": "ignored"}
+SHOWN_ROWS = 100                       # a page a phone can open; the full lists are in the downloads
+
+
+def _cut(total: int, what: str, rest: str) -> str:
+    return f'<p class="muted">The first {SHOWN_ROWS} of {total} {what} are shown. {rest}</p>' if total > SHOWN_ROWS else ""
 
 
 def _task_link(x: Dict[str, Any]) -> str:
@@ -806,8 +818,8 @@ def treds_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: 
     """Which open invoices look ready for a TReDS platform, and why the others are not."""
     ready = [r for r in d["rows"] if r["eligible"]]
     rows = "".join(f'<tr><td><a href="/app/invoices/{e(r["id"])}">{e(r["invoice_number"])}</a></td><td>{e(r["buyer"])}</td><td class="n">{e(rupees_sign(r['outstanding']))}</td>'
-                   f'<td>{"<b>Ready</b>" if r["eligible"] else "<ul>" + "".join(f"<li>{e(x)}</li>" for x in r["reasons"]) + "</ul>"}</td></tr>' for r in d["rows"])
+                   f'<td>{"<b>Ready</b>" if r["eligible"] else "<ul>" + "".join(f"<li>{e(x)}</li>" for x in r["reasons"]) + "</ul>"}</td></tr>' for r in sorted(d["rows"], key=lambda r: not r["eligible"])[:SHOWN_ROWS])          # the ones that can be offered come first
     body = (f'<h1>TReDS preparation</h1><div class="c"><p>{len(ready)} of {len(d["rows"])} open invoices look ready to offer on a TReDS financing platform. '
             f'<a href="/app/treds.zip">Download the package (zip)</a></p><p class="muted">Not verified against any platform: each one has its own format and onboarding. DueClock cannot know whether your buyer is registered or will accept the invoice. '
-            f'This is not financial advice.</p></div><div class="c"><table><thead><tr><th>Invoice</th><th>Buyer</th><th class="n">Outstanding</th><th>Ready?</th></tr></thead><tbody>{rows or "<tr><td colspan=4 class=muted>No open invoices.</td></tr>"}</tbody></table></div>')
+            f'This is not financial advice.</p></div><div class="c"><table><thead><tr><th>Invoice</th><th>Buyer</th><th class="n">Outstanding</th><th>Ready?</th></tr></thead><tbody>{rows or "<tr><td colspan=4 class=muted>No open invoices.</td></tr>"}</tbody></table>{_cut(len(d["rows"]), "invoices", "The package download covers all of them.")}</div>')
     return layout("TReDS", body, active="treds", csrf=csrf, seller=seller, flash=flash, err=err)

@@ -2,7 +2,7 @@
 parameterised intents, computed over the owner's own invoices, and every answer lists the invoices it rests on. A question it does not recognise is
 refused with examples, never guessed. Only the signed-in business's data is ever in reach."""
 from __future__ import annotations
-from .money import rupees_sign
+from .money import counted, rupees_sign
 
 import re
 from typing import Any, Dict, List, Optional
@@ -112,36 +112,39 @@ def _answer(question: str, items: List[Dict[str, Any]]) -> Dict[str, Any]:
         return out("largest_invoice", f"{m['buyer']} invoice {m['number']}: {_inr(m['outstanding'])}" + (f", {m['overdue_days']} days overdue." if m["overdue_days"] > 0 else "."), [_cite(m)])
     if re.search(r"\bdisput", q):
         rows = [i for i in open_ if i["status"] == "DISPUTED"]
-        return out("disputed", f"{len(rows)} invoice(s) disputed, {_inr(sum(i['outstanding'] for i in rows))}.", [_cite(i) for i in rows])
+        return out("disputed", f"{counted(len(rows), 'invoice is', 'invoices are')} disputed, {_inr(sum(i['outstanding'] for i in rows))}." if rows else "No open invoice is disputed.", [_cite(i) for i in rows])
     if re.search(r"\bpromis", q):
         rows = [i for i in open_ if i.get("promised")]
-        return out("promised", f"{len(rows)} buyer promise(s) on open invoices.", [{**_cite(i), "promised_date": i["promised"]} for i in rows])
+        return out("promised", f"{counted(len(rows), 'promise')} to pay on open invoices." if rows else "No buyer has an open promise to pay.", [{**_cite(i), "promised_date": i["promised"]} for i in rows])
     if re.search(r"\binterest\b", q):
         rows = [i for i in od if i["covered"] and i["interest"] > 0]
-        return out("interest", f"Interest accrued on overdue invoices: {_inr(sum(i['interest'] for i in rows))} across {len(rows)} invoice(s) (statutory rate, calculated by DueClock).", [_cite(i) for i in rows])
+        return out("interest", f"Interest accrued on overdue invoices: {_inr(sum(i['interest'] for i in rows))} across {counted(len(rows), 'invoice')} (statutory rate, calculated by DueClock).", [_cite(i) for i in rows])
     if re.search(r"\b(due|falling due|coming due)\b.*\b(next|within|in)\b|\bdue (this|next) week\b|\bdue soon\b", q) and "overdue" not in q.replace("not overdue", ""):
         n = 7 if "week" in q or "soon" in q else _num(q, 7)
         rows = [i for i in open_ if i["overdue_days"] <= 0 and 0 <= i["days_remaining"] <= n]
-        return out("due_soon", f"{len(rows)} invoice(s) fall due in the next {n} days, {_inr(sum(i['outstanding'] for i in rows))}.", [_cite(i) for i in rows], days=n)
+        return out("due_soon", f"{counted(len(rows), 'invoice falls', 'invoices fall')} due in the next {n} days, {_inr(sum(i['outstanding'] for i in rows))}." if rows else f"Nothing falls due in the next {n} days.", [_cite(i) for i in rows], days=n)
     if re.search(r"\bhow many\b.*\boverdue\b|\bnumber of\b.*\boverdue\b", q):
-        return out("count_overdue", f"{len(od)} invoice(s) are overdue.", [_cite(i) for i in od])
+        return out("count_overdue", f"{counted(len(od), 'invoice is', 'invoices are')} overdue." if od else "No invoice is overdue.", [_cite(i) for i in od])
     m = re.search(r"\b(over|more than|above|beyond|older than|longer than|past)\s+(\d+)\s*days?\b|\b(\d+)\s*\+?\s*days?\s+(overdue|late|old)\b|\boverdue\s+(by\s+)?(more than|over|above)?\s*(\d+)\s*days?\b", q)
     if m and re.search(r"\b(owe|owes|who|which|list|show|invoices?|buyers?)\b", q):
         n = int(next(g for g in m.groups() if g and g.isdigit()))
         rows = [i for i in od if i["overdue_days"] > n]
         who = sorted({i["buyer"] for i in rows})
-        return out("overdue_over", f"{len(who)} buyer(s) owe {_inr(sum(i['outstanding'] for i in rows))} on {len(rows)} invoice(s) overdue by more than {n} days: " + (", ".join(who) or "none") + ".", [_cite(i) for i in sorted(rows, key=lambda i: -i["overdue_days"])], days=n)
+        return out("overdue_over", (f"{counted(len(who), 'buyer owes', 'buyers owe')} {_inr(sum(i['outstanding'] for i in rows))} on {counted(len(rows), 'invoice')} overdue by more than {n} days: " + ", ".join(who) + ".") if rows else f"No invoice is overdue by more than {n} days.", [_cite(i) for i in sorted(rows, key=lambda i: -i["overdue_days"])], days=n)
     if re.search(r"\b(owe|owes|owed|outstanding from|receivable from)\b", q) and not re.search(r"\bwho\b", q):
         b = _buyer(q, items)
         if b == "?":
             return out("buyer_ambiguous", "More than one buyer matches; use the full name.", [])
         if b:
             rows = [i for i in open_ if i["buyer"] == b]
-            return out("buyer_outstanding", f"{b} owes {_inr(sum(i['outstanding'] for i in rows))} on {len(rows)} invoice(s); {_inr(sum(i['outstanding'] for i in rows if i['overdue_days'] > 0))} is overdue.", [_cite(i) for i in rows], buyer=b)
+            return out("buyer_outstanding", f"{b} owes {_inr(sum(i['outstanding'] for i in rows))} on {counted(len(rows), 'invoice')}; {_inr(sum(i['outstanding'] for i in rows if i['overdue_days'] > 0))} is overdue.", [_cite(i) for i in rows], buyer=b)
     if re.search(r"\boverdue\b|\bpast due\b|\blate\b", q) and re.search(r"\bhow much\b|\btotal\b|\bsum\b", q):
-        return out("total_overdue", f"{_inr(sum(i['outstanding'] for i in od))} is overdue on {len(od)} invoice(s).", [_cite(i) for i in od])
+        return out("total_overdue", f"{_inr(sum(i['outstanding'] for i in od))} is overdue on {counted(len(od), 'invoice')}.", [_cite(i) for i in od])
     if re.search(r"\boutstanding\b|\breceivables?\b|\bowed to me\b|\bhow much (do|does|is)\b", q) and re.search(r"\bhow much\b|\btotal\b", q):
-        return out("total_outstanding", f"{_inr(sum(i['outstanding'] for i in open_))} is outstanding on {len(open_)} invoice(s).", [_cite(i) for i in open_])
+        return out("total_outstanding", f"{_inr(sum(i['outstanding'] for i in open_))} is outstanding on {counted(len(open_), 'invoice')}.", [_cite(i) for i in open_])
     if re.search(r"\bwho\b.*\bowe", q):
-        return out("who_owes", f"{len({i['buyer'] for i in open_})} buyer(s) owe {_inr(sum(i['outstanding'] for i in open_))}.", [_cite(i) for i in open_])
+        return out("who_owes", f"{counted(len({i['buyer'] for i in open_}), 'buyer owes', 'buyers owe')} {_inr(sum(i['outstanding'] for i in open_))}.", [_cite(i) for i in open_])
+    if re.search(r"\bwho\b.*\b(late|overdue|not paid|unpaid)\b|\boverdue (buyers|invoices)\b", q):
+        who = sorted({i["buyer"] for i in od})
+        return out("who_overdue", (f"{counted(len(who), 'buyer is', 'buyers are')} late: " + ", ".join(who) + ".") if od else "No invoice is overdue.", [_cite(i) for i in sorted(od, key=lambda i: -i["overdue_days"])])
     return out("unknown", "I could not match that to a question I can answer reliably. Try: " + "; ".join(EXAMPLES[:5]), [])

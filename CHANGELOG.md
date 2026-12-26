@@ -2,6 +2,7 @@
 
 ## Unreleased: audit fixes
 
+- Payments: what needs a decision comes first; no invoice is pre-chosen; a credit is no longer offered the same bill twice. Ask answers in plain sentences and understands "who is late". Collections search finds amounts.
 - New Buyers screen: what each buyer owes, whether they agreed to reminders, and recording or withdrawing that agreement.
 - One money format everywhere (₹ with Indian grouping). The next-reminder column says why nothing is going out. Today lists one consent task per buyer.
 - Wide tables stack on phones on every screen. New people and advisers start as viewers. The buyer's tax note no longer speaks of a passed 31 March as if it were ahead.

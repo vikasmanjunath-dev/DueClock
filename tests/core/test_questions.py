@@ -49,7 +49,8 @@ def test_fifty_questions_match_an_independent_query_of_the_tables(env):
         for phrase in (f"Who owes me over {days} days?", f"which invoices are overdue more than {days} days"):
             a = ask(env, phrase)
             assert a["intent"] == "overdue_over" and nums(a) == inv(lambda r: r["over"] > days), phrase
-            assert f"{rupees_sign(tot(lambda r: r['over'] > days))}" in a["answer"]
+            expected = rupees_sign(tot(lambda r: r["over"] > days)) if inv(lambda r: r["over"] > days) else "No invoice is overdue"
+            assert expected in a["answer"], phrase
             n_checked += 1
     for buyer, first in (("Zenith Tooling", "Zenith"), ("Orbit Parts", "Orbit"), ("Crest Metals", "crest metals"), ("Echo Tools", "echo"), ("Fresh Foods", "Fresh Foods"), ("Delta Works", "Delta")):
         for phrase in (f"How much does {first} owe?", f"what does {first} owe me"):
@@ -75,7 +76,7 @@ def test_fifty_questions_match_an_independent_query_of_the_tables(env):
     assert nums(ask(env, "Which invoices are disputed?")) == inv(lambda r: r["s"] == "DISPUTED") == ["INV/6"]
     assert nums(ask(env, "Who promised to pay?")) == inv(lambda r: r["pr"]) == ["INV/7"] and ask(env, "Who promised to pay?")["rows"][0]["promised_date"] == "2027-01-20"
     c = ask(env, "How many invoices are overdue?")
-    assert c["intent"] == "count_overdue" and f"{len(inv(lambda r: r['over'] > 0))} invoice(s)" in c["answer"]
+    assert c["intent"] == "count_overdue" and f"{len(inv(lambda r: r['over'] > 0))} invoice" in c["answer"]
     big = ask(env, "Largest overdue invoice")
     assert nums(big) == ["INV/6"] and ask(env, "biggest invoice")["intent"] == "largest_invoice"
     n_checked += 9
@@ -90,7 +91,7 @@ def test_interest_answer_matches_the_engine_and_unknown_questions_are_refused(en
         r = ask(env, q) if q.strip() else env.c.get("/v1/ask", params={"q": q}, headers=env.h).json()
         assert r["intent"] in ("unknown", "none") and r["rows"] == [] and "Try" in r["answer"] or r["intent"] == "none"
     assert env.c.get("/v1/ask", params={"q": "x" * 301}, headers=env.h).status_code == 422 and env.c.get("/v1/ask", params={"q": "hi"}).status_code == 401
-    assert Q.answer("who owes me over 5 days", [])["answer"].startswith("0 buyer(s)")
+    assert Q.answer("who owes me over 5 days", [])["answer"] == "No invoice is overdue by more than 5 days."
 
 
 def test_only_this_businesses_invoices_are_in_reach_and_owner_page_works(env):
@@ -134,3 +135,16 @@ def test_hindi_and_hinglish_phrasings_reach_the_same_intents(env):
         assert ask(env, text)["intent"] == intent, (text, ask(env, text)["intent"])
     assert nums(ask(env, "45 din se zyada late")) == nums(ask(env, "Who owes me over 45 days?"))                   # same rows as the English question
     assert ask(env, "kuch bhi random")["intent"] == "unknown"                                                       # no guessing
+
+
+@pytest.mark.parametrize("question", ["who is late", "Who has not paid?", "overdue buyers"])
+def test_who_is_late_is_understood(question):
+    items = [{"id": "1", "number": "A/1", "buyer": "Zed", "outstanding": 10.0, "overdue_days": 3, "days_remaining": -3, "interest": 0.0, "covered": True, "status": "OPEN", "promised": None}]
+    r = Q.answer(question, items)
+    assert r["intent"] == "who_overdue" and r["answer"] == "1 buyer is late: Zed."
+
+
+@pytest.mark.parametrize("question,text", [("which invoices are disputed", "No open invoice is disputed."), ("who promised to pay", "No buyer has an open promise to pay."),
+                                           ("how many invoices are overdue", "No invoice is overdue.")])
+def test_nothing_to_report_is_said_plainly(question, text):
+    assert Q.answer(question, [])["answer"] == text
