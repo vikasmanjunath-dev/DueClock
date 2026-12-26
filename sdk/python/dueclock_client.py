@@ -22,6 +22,14 @@ class ApiError(Exception):
         self.status, self.detail = status, detail
 
 
+def _retry_after(value: Optional[str]) -> int:
+    """Retry-After may be seconds or an HTTP date; anything unreadable waits one second."""
+    try:
+        return max(0, min(int(value or 1), 30))
+    except ValueError:
+        return 1
+
+
 class DueClock:
     def __init__(self, base_url: str, api_key: str, http: Optional[httpx.Client] = None, retries_on_429: int = 1):
         self.base = base_url.rstrip("/")
@@ -37,7 +45,7 @@ class DueClock:
         for attempt in range(self.retries + 1):
             r = self.http.request(method, self.base + path, headers=sent, **kw)
             if r.status_code == 429 and attempt < self.retries:
-                time.sleep(min(int(r.headers.get("Retry-After", "1")), 30))
+                time.sleep(_retry_after(r.headers.get("Retry-After")))
                 continue
             break
         if r.status_code >= 400:
@@ -111,4 +119,4 @@ def verify_webhook(secret: str, body: bytes, signature_header: str, tolerance_s:
     if abs((int(time.time()) if now is None else now) - ts) > tolerance_s:
         return False
     want = "t=%d,v1=%s" % (ts, hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest())
-    return hmac.compare_digest(want, signature_header)
+    return hmac.compare_digest(want.encode(), signature_header.encode("utf-8", "surrogatepass"))       # comparing str raises on non-ASCII

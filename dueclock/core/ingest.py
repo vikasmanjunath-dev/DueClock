@@ -7,7 +7,6 @@ overwritten by Tally data.
 from __future__ import annotations
 
 import hashlib
-from datetime import date
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, ValidationError
@@ -50,6 +49,7 @@ def ingest_sync(store: TenantStore, payload: Dict[str, Any], today=None) -> Dict
         raise ValueError(f"too many records in one sync (max {MAX_RECORDS})")
     counts = {"inserted": 0, "updated": 0, "unchanged": 0}
     errors: List[Dict[str, Any]] = []
+    seen: set = set()
     with store.db.transaction():
         for idx, raw in enumerate(raw_records):
             try:
@@ -59,12 +59,15 @@ def ingest_sync(store: TenantStore, payload: Dict[str, Any], today=None) -> Dict
                     REGISTRY.inc("dueclock_refused_amounts_total", {"source": "sync"})
                 errors.append({"index": idx, "invoice_number": (raw or {}).get("invoice_number"), "error": e.errors()[0]["msg"]})
                 continue
+            key = invoice_key(rec)
+            repeat = key in seen                        # the last line wins; a lower figure in it corrects the earlier line, it is not a payment
+            seen.add(key)
             buyer_id = store.upsert_buyer(rec.buyer_name, rec.buyer_gstin, rec.buyer_mobile, rec.buyer_email)
             outcome, _ = store.upsert_invoice({
-                "tally_guid": invoice_key(rec), "invoice_number": rec.invoice_number.strip(), "invoice_date": rec.invoice_date.isoformat(),
+                "tally_guid": key, "invoice_number": rec.invoice_number.strip(), "invoice_date": rec.invoice_date.isoformat(),
                 "delivery_date": rec.delivery_date.isoformat() if rec.delivery_date else None, "buyer_id": buyer_id,
                 "amount": rec.amount, "pending_amount": rec.pending_amount, "agreed_credit_days": rec.agreed_credit_days,
-                "amount_known": rec.amount_known, "buyer_gstin": rec.buyer_gstin,
+                "amount_known": rec.amount_known, "buyer_gstin": rec.buyer_gstin, "corrects_same_upload": repeat,
             })
             counts[outcome] += 1
             if outcome in ("inserted", "updated"):

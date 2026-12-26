@@ -6,7 +6,7 @@ the interest figures carry.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, Sequence
 
 from .clock import ENGINE_VERSION
 from .rates import RateTable

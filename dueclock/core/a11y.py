@@ -6,9 +6,8 @@ from __future__ import annotations
 
 import re
 from html.parser import HTMLParser
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-_VOID = {"meta", "link", "br", "hr", "img", "input", "source", "col", "area", "base", "wbr"}
 
 
 class _Page(HTMLParser):

@@ -5,7 +5,7 @@ these rules do not see: they reduce risk, they do not replace reading the messag
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Iterable, List
+from typing import Dict, Iterable, List
 
 ALLOWED_SECTIONS = {"15", "16", "18", "43B(h)"}
 _THREAT = re.compile(r"\b(fraud\w*|cheat\w*|crimin\w*|police|jail|arrest\w*|prosecut\w*|blacklist\w*|defam\w*|expos(e|ing)\b|ruin\w*|destroy\w*|harass\w*|goons?|dire consequences|or else|make you pay|stupid|idiot\w*|liar\w*|thief|thieves|shame)\b", re.I)

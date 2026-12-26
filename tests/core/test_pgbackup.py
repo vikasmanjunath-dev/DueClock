@@ -125,3 +125,31 @@ def test_settings_from_newer_client_tools_are_ignored_but_real_errors_are_not():
     assert len(PB.real_errors(mixed)) == 1 and PB.real_errors(mixed)[0].startswith("pg_restore: error: could not execute query: ERROR:  relation")
     assert PB.real_errors("") == [] and not PB.benign_only("")
     assert len(PB.real_errors('pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter "x"\nCommand was: CREATE TABLE y();\n')) == 1      # only SET lines are excused
+
+
+@needs_pg
+@pytest.mark.parametrize("suffix,schema_made_already", [("", False), ("?schema=dueclock", False), ("?schema=dueclock", True)])
+def test_every_table_of_a_real_customer_database_comes_back_with_its_rows(tmp_path, two_databases, suffix, schema_made_already):
+    from dueclock.core.store import ControlPlane, Database, TenantStore
+    src, dst = two_databases
+    cp = ControlPlane(str(tmp_path / "data"))
+    tid, _ = cp.create_tenant("Acme", src + suffix)
+    store = TenantStore(Database(src + suffix), tid)
+    store.upsert_buyer("Beta Traders", "", "9845012345", "")
+    store.audit("owner", "test", "row")
+
+    def contents(url):
+        db = Database(url)
+        where = "'dueclock'" if suffix else "current_schema()"
+        names = [r["table_name"] for r in db.query(f"SELECT table_name FROM information_schema.tables WHERE table_schema = {where} ORDER BY table_name")]
+        return {n: db.one(f"SELECT COUNT(*) AS n FROM {n}")["n"] for n in names}
+
+    before = contents(src + suffix)
+    assert len(before) > 25 and before["buyers"] == 1
+    out = str(tmp_path / "t.dcpg")
+    PB.create(src + suffix, out, vault())
+    if schema_made_already:
+        Database(dst + suffix)                      # an empty target schema, as some hosts provide
+    PB.restore(out, dst + suffix, vault())
+    assert contents(dst + suffix) == before
+

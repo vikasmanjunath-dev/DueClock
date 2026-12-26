@@ -82,10 +82,12 @@ class EmailSender:
             return SendResult(False, error="smtp auth failed", fatal=True)
         except smtplib.SMTPRecipientsRefused:
             return SendResult(False, error="recipient refused")
-        except (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, TimeoutError, OSError) as e:
+        except (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError) as e:
             return SendResult(False, error=f"smtp unavailable: {type(e).__name__}", retryable=True)
-        except smtplib.SMTPResponseException as e:
+        except smtplib.SMTPResponseException as e:                       # before OSError: every smtplib error is also an OSError
             return SendResult(False, error=f"smtp {e.smtp_code}", retryable=400 <= e.smtp_code < 500)
+        except OSError as e:                                             # includes timeouts and refused connections
+            return SendResult(False, error=f"smtp unavailable: {type(e).__name__}", retryable=True)
 
 
 class SmsSender:

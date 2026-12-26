@@ -11,7 +11,6 @@ import json
 import logging
 import signal
 import threading
-import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
@@ -46,6 +45,8 @@ class RunResult:
 
 def record_hash(rec: Dict[str, Any]) -> str:
     keep = {k: rec.get(k) for k in ("invoice_number", "invoice_date", "buyer_name", "amount", "pending_amount", "agreed_credit_days", "buyer_gstin", "buyer_mobile")}
+    # added only when present, so bills sent before these were tracked are not all sent again
+    keep.update({k: rec[k] for k in ("delivery_date", "buyer_email", "amount_known") if rec.get(k) is not None})
     return hashlib.sha1(json.dumps(keep, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -111,14 +112,16 @@ class ConnectorService:
                 res.notes.append(f"{label}: {e}")
                 continue
             res.parse_errors += len(parsed.errors)
+            if parsed.credits:
+                res.notes.append(f"{label}: {parsed.credits} credit balance(s) (advances or overpayments) left out; nothing is owed to you on them")
             if not parsed.records and parsed.errors:
                 res.status = "parse_failed" if res.status == "ok" else res.status
                 res.notes.append(f"{label}: nothing parsed ({parsed.errors[0]})")
                 continue
             res.fetched += len(parsed.records)
-            self._diff_and_queue(label, parsed.records, res, dry_run, confirm_vanished, now)
+            self._diff_and_queue(label, parsed.records, res, dry_run, confirm_vanished, now, unreadable=len(parsed.errors))
 
-    def _diff_and_queue(self, label: str, records: List[Dict[str, Any]], res: RunResult, dry_run: bool, confirm_vanished: bool, now: datetime) -> None:
+    def _diff_and_queue(self, label: str, records: List[Dict[str, Any]], res: RunResult, dry_run: bool, confirm_vanished: bool, now: datetime, unreadable: int = 0) -> None:
         snap = self.store.snapshot(label)
         current: Dict[str, Dict[str, Any]] = {}
         for rec in records:
@@ -132,7 +135,12 @@ class ConnectorService:
         settle: Dict[str, Dict[str, Any]] = {}
         if vanished:
             suspicious = len(vanished) >= self.cfg.mass_settlement_min and len(vanished) / max(1, len(prev_open)) > self.cfg.mass_settlement_ratio
-            if suspicious and not confirm_vanished:
+            if unreadable and not confirm_vanished:                # a bill that could not be read looks exactly like a settled one
+                res.held_vanished += len(vanished)
+                if res.status == "ok":
+                    res.status = "held"
+                res.notes.append(f"{label}: {unreadable} bill(s) could not be read, so {len(vanished)} missing bill(s) are not reported as paid; fix them in Tally, or run with --confirm-vanished if they are settled")
+            elif suspicious and not confirm_vanished:
                 res.held_vanished += len(vanished)
                 if res.status == "ok":
                     res.status = "held"

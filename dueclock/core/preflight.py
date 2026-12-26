@@ -5,8 +5,7 @@ Set DUECLOCK_ENV=production on the server: the app then refuses to start while a
 """
 from __future__ import annotations
 
-import re
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Dict, List, Mapping
 from urllib.parse import urlparse
 
 from .store import split_schema_param

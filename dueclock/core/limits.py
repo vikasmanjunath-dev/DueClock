@@ -3,7 +3,7 @@ manufacturer is anywhere near 10,000 crore rupees; a larger number is a typo or 
 MAX_RUPEES = 1e11
 
 from datetime import date
-from typing import Annotated, Optional
+from typing import Annotated
 
 from pydantic import Field
 

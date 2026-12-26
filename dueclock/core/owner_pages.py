@@ -8,21 +8,22 @@ from urllib.parse import urlencode
 import re
 import base64
 import hashlib
-from datetime import date
+from datetime import date, datetime, timezone
 from html import escape as e
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Sequence, Tuple
 
 from .buyer_page import fmt_date, inr
 from .packs import GENERAL_NOTES
+from .store import ist_date, ist_stamp
 from .theme import BASE_CSS, ROOT_CSS
 from .envcfg import number
 from .site_info import operator_footer
-from .polish import confirm_destructive, label_cells, only_allowed, readable_dates, section_links
+from .polish import confirm_destructive, label_cells, name_tables, only_allowed, readable_dates, section_links
 
 CSS = ROOT_CSS + BASE_CSS + (
     "@media print{header,form,.noprint,button{display:none!important}body{background:#fff;color:#000}.c{border:0;border-bottom:1px solid var(--line)}a{color:#000;text-decoration:none}}"
     ".w100{width:100%}.inl{display:inline}.mt6{margin-top:6px}.nowrap{white-space:nowrap}"
-    "body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}"
+    "body{font:94%/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:anywhere}"      # long invoice numbers and names must not push the page sideways
     "header{background:var(--brand);color:var(--on-brand);padding:var(--s2) var(--s4);display:flex;gap:var(--s1) var(--s4);align-items:center;flex-wrap:wrap}"
     "header b{font-size:var(--t3);margin-right:var(--s2)}header a{color:var(--brand-link);text-decoration:none;display:inline-flex;align-items:center;min-height:var(--tap);white-space:nowrap;border-bottom:2px solid transparent}"
     "@media (hover:hover){header a:hover{color:var(--on-brand)}}header a[aria-current]{color:var(--on-brand);border-bottom-color:var(--on-brand)}header :focus-visible{outline-color:var(--on-brand)}"
@@ -32,7 +33,7 @@ CSS = ROOT_CSS + BASE_CSS + (
     "main{max-width:1000px;margin:0 auto;padding:var(--s4) var(--s3)}h1{font-size:var(--t4);margin:var(--s2) 0 var(--s3);letter-spacing:-.01em}h2{font-size:var(--t3);margin:0 0 var(--s2)}"
     ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3);margin:var(--s3) 0;overflow-x:auto}"
     ".tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s2)}.t{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s3)}"
-    ".t b{display:block;font-size:var(--t4);font-variant-numeric:tabular-nums}.t span{color:var(--muted);font-size:var(--t2)}.t.bad{border-color:var(--danger-line);background:var(--danger-bg)}.t.warn{border-color:var(--warn-line);background:var(--warn-bg)}"
+    ".t b{display:block;font-size:min(var(--t4),4.6vw);font-variant-numeric:tabular-nums;overflow-wrap:normal;white-space:nowrap}.t span{color:var(--muted);font-size:var(--t2)}.t.bad{border-color:var(--danger-line);background:var(--danger-bg)}.t.warn{border-color:var(--warn-line);background:var(--warn-bg)}"
     "table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:var(--s2);border-bottom:1px solid var(--soft);vertical-align:top}th{font-size:var(--t2);color:var(--muted)}@media (hover:hover){tbody tr:hover{background:var(--soft)}}"
     "td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.badge{display:inline-block;font-size:var(--t1);padding:1px var(--s2);border-radius:var(--r1);background:var(--soft);margin:1px 2px 1px 0}"
     ".badge.bad{background:var(--danger-badge)}.badge.warn{background:var(--warn-badge)}.badge.ok{background:var(--ok-badge)}"
@@ -68,7 +69,7 @@ FLASH = {
     "resumed": "Reminders resumed.", "link": "Buyer link created.", "revoked": "Buyer links revoked.", "resolved": "Dispute marked resolved.",
     "adjustment": "Recorded. Interest now follows it.", "adjustment_removed": "Removed.", "evidence": "File added.", "doc_applied": "Credit days recorded as a written agreement.", "doc_dismissed": "Dismissed. Nothing was changed.", "evidence_removed": "File removed.", "adviser_granted": "Adviser can now act for your business.", "adviser_revoked": "Adviser access removed.", "privacy_done": "Request closed.", "user_created": "User added.", "user_updated": "User updated.", "approval_done": "Decision recorded.", "dismissed": "Finding dismissed.", "optin": "Consent recorded.", "optout": "Consent withdrawn. No more reminders to this buyer.", "agreement": "Payment terms updated.", "terms_offered": "Terms proposed. The buyer sees them on their invoice link.", "terms_withdrawn": "Offer withdrawn.", "bot_code": "Pairing code made. It is shown below once.", "bot_unpaired": "Phone removed.", "pack_saved": "Preset chosen. Check the business profile below.",
 }
-FLASH_ERR = {"grievance_bad": "Enter a valid email address (and an email if you give a name).", "doc_gone": "That reading was already decided, or has nothing to apply.", "bot_invalid": "Enter the WhatsApp number with country code, for example +91 98450 12345.", "pack_unknown": "Choose one of the listed presets.", "digest_no_email": "Add your business email under Business profile first: the digest goes there.", "adviser_unknown": "No adviser with that email. They need an adviser account from the DueClock operator first, and the role must be manager, accountant or viewer.", "privacy_reason": "Say why when you decline a request (for example, a record the law requires you to keep).", "user_password": "That password is too weak or too short (10+ characters, letters and a digit or symbol).", "user_invalid": "Check the email, name and role.", "user_last_owner": "There must always be one active owner.", "self_approval": "You cannot approve a request you made yourself: ask someone else.", "nopack": "No overdue invoices for this buyer, so there is nothing to put in a filing pack yet.", "badfile": "That file was not accepted: use a pdf, image, txt, csv, json, eml, xlsx or docx up to 5 MB, and pick a kind.", "toomany": "This invoice already has the maximum number of files.", "conflict": "That action could not be done: it conflicts with the current state.", "invalid": "Not saved: a value is not valid. Check that amounts are numbers, dates are filled in and day counts are in range, then submit again.", "consent": "Please tick the consent confirmation.", "fields": "Please fix the highlighted fields."}
+FLASH_ERR = {"grievance_bad": "Enter a valid email address (and an email if you give a name).", "doc_gone": "That reading was already decided, or has nothing to apply.", "bot_invalid": "Enter the WhatsApp number with country code, for example +91 98450 12345.", "pack_unknown": "Choose one of the listed presets.", "digest_no_email": "Add your business email under Business profile first: the digest goes there.", "adviser_unknown": "No adviser with that email. They need an adviser account from the DueClock operator first, and the role must be manager, accountant or viewer.", "privacy_reason": "Say why when you decline a request (for example, a record the law requires you to keep).", "user_password": "That password is too weak or too short (10+ characters, letters and a digit or symbol).", "user_invalid": "Check the email, name and role.", "user_last_owner": "There must always be one active owner.", "self_approval": "You cannot approve a request you made yourself: ask someone else.", "nopack": "No overdue invoices for this buyer, so there is nothing to put in a filing pack yet.", "badfile": "That file was not accepted: use a pdf, image, txt, csv, json, eml, xlsx or docx up to 5 MB, and pick a kind.", "toomany": "This invoice already has the maximum number of files.", "conflict": "That action could not be done: it conflicts with the current state.", "invalid": "Not saved: a value is not valid. Check that amounts are numbers, dates are filled in and day counts are in range, then submit again.", "consent": "Please tick the consent confirmation.", "invalid_days": "Not saved: the number of days must be from 1 to 45.", "invalid_date": "Not saved: enter a date that is not in the future.", "invalid_amount": "Not saved: enter an amount above zero, for example 25000 or 25000.50.", "invalid_email": "Not saved: enter a valid email address (needed if you choose Email).", "fields": "Please fix the highlighted fields."}
 STEP_NAMES = {"S1": "Heads-up", "S2": "Due-day reminder", "S3": "3 days late", "S4": "10 days late", "S5": "30 days late", "P1": "Promise-date follow-up", "S6": "Promise thanks", "S7": "Payment received"}
 
 NAV = (("/app", "Collections", "dash"), ("/app/worklist", "Today", "wl"), ("/app/insights", "Insights", "ins"), ("/app/ask", "Ask", "ask"), ("/app/treds", "TReDS", "treds"), ("/app/report", "Report", "rep"), ("/app/approvals", "Approvals", "apr"), ("/app/privacy", "Privacy", "prv"), ("/app/users", "Team", "usr"), ("/app/payments", "Payments", "pay"), ("/app/settings", "Settings", "set"))
@@ -112,13 +113,18 @@ def _plain_tables(html: str) -> str:
 
 
 # error code -> id of the one field it is about; the business form marks its own fields
-ERR_FIELD = {"grievance_bad": "ge", "bot_invalid": "bm", "pack_unknown": "pk", "adviser_unknown": "ge"}
+ERR_FIELD = {"consent": "cf", "invalid_days": "td", "invalid_date": "ad", "invalid_amount": "aa", "invalid_email": "em", "grievance_bad": "ge", "bot_invalid": "bm", "pack_unknown": "pk", "adviser_unknown": "ge"}
 
 
 def _mark_field(body: str, field: str, why: str) -> str:
     """Marks the field, gives it focus, and repeats the reason beside it, where the person now is."""
     tag = re.compile(r'<input\b[^>]*\bid="%s"[^>]*>|<select\b[^>]*\bid="%s"[^>]*>.*?</select>' % (field, field), re.S)
     mark = f'id="{field}" aria-invalid="true" aria-describedby="err_field" autofocus'
+    found = tag.search(body)
+    if found:                                            # a marked field must not stay folded away
+        start = body.rfind("<details", 0, found.start())
+        if start > body.rfind("</details>", 0, found.start()):
+            body = body[:start] + "<details open" + body[start + len("<details"):]
     return tag.sub(lambda m: m.group(0).replace(f'id="{field}"', mark, 1) + f'<div class="fe" id="err_field">{e(why)}</div>', body, count=1)
 
 
@@ -147,7 +153,7 @@ def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: s
             body = _mark_field(body, ERR_FIELD[err], FLASH_ERR[err])
     idle = f'<meta name="dc-idle" content="{number("DUECLOCK_SESSION_IDLE_MINUTES")}">' if csrf else ""
     page = (f'<!doctype html><html lang="en"{' class="big"' if TEXT_LARGE.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b3a6f" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b2647" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/app/icon-192.png"><script src="/app/pwa.js" defer></script>'
-            f'<meta name="robots" content="noindex">{idle}<title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{_plain_tables(msgs + body)}</main></body></html>')
+            f'<meta name="robots" content="noindex">{idle}<title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{name_tables(_plain_tables(msgs + body))}</main></body></html>')
     return confirm_destructive(readable_dates(only_allowed(page, ROLE.get() if csrf else None)))
 
 
@@ -159,11 +165,11 @@ def login_page(error: bool = False, limited: bool = False, sso: str = "", sso_er
         msg = '<div class="flash err" role="alert">That access key was not recognised.</div>'
     if sso_error:
         msg = f'<div class="flash err" role="alert">{e(sso_error)}</div>'
-    body = (f'<h1>Sign in</h1>{msg}' + (f'<div class="c"><a class="btn" href="/app/oidc/start">Sign in with {e(sso)}</a></div>' if sso else '') + f'<div class="c"><form method="post" action="/app/login"><label for="k">Access key</label>'
-            f'<input id="k" name="key" type="password" autocomplete="current-password" required class="w100"><p class="muted">'
-            f'The key we gave you for your company. It is never shown again after setup.</p><button type="submit">Sign in</button></form></div>'
-            f'<div class="c"><form method="post" action="/app/login"><h2>Or sign in with your email</h2><label for="em">Email</label><input id="em" name="email" type="email" autocomplete="username" required class="w100">'
-            f'<label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required class="w100"><button type="submit">Sign in</button></form></div>'
+    body = (f'<h1>Sign in</h1>{msg}' + (f'<div class="c"><a class="btn" href="/app/oidc/start">Sign in with {e(sso)}</a></div>' if sso else '') + '<div class="c"><form method="post" action="/app/login"><label for="k">Access key</label>'
+            '<input id="k" name="key" type="password" autocomplete="current-password" required class="w100"><p class="muted">'
+            'The key we gave you for your company. It is never shown again after setup.</p><button type="submit">Sign in</button></form></div>'
+            '<div class="c"><form method="post" action="/app/login"><h2>Or sign in with your email</h2><label for="em">Email</label><input id="em" name="email" type="email" autocomplete="username" required class="w100">'
+            '<label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required class="w100"><button type="submit">Sign in</button></form></div>'
             '<p class="muted">Lost your password? Ask the owner of your business account to set a new one. Lost the access key? Ask whoever set up your DueClock account for a new one.</p>')
     return layout("Sign in", body + operator_footer())
 
@@ -198,7 +204,7 @@ def dashboard_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", e
     if ls is None:
         notes += '<div class="flash err">No Tally sync has arrived yet. Check that the connector is installed and running.</div>'
     elif d["stale"]:
-        notes += f'<div class="flash err">The last Tally sync was {e(ls["finished_at"][:16])}. The figures below may be out of date.</div>'
+        notes += f'<div class="flash err">The last Tally sync was {e(ist_stamp(ls["finished_at"]))}. The figures below may be out of date.</div>'
     if d["credits_waiting"]:
         notes += f'<div class="flash">{d["credits_waiting"]} bank credit(s) are waiting to be matched. <a href="/app/payments">Review payments</a>.</div>'
     if d.get("anomaly_count"):
@@ -261,7 +267,7 @@ def _terms_block(d: Dict[str, Any], iid: str, csrf: str) -> str:
     rows = ""
     for t in d.get("terms", []):
         ev = f' · <a href="/app/invoices/{iid}/terms/{e(t["id"])}/evidence">evidence (JSON)</a>' if t["status"] == "accepted" else ""
-        who = f' by {e(t["accepted_name"])} on {e(t["accepted_at"][:10])}' if t["status"] == "accepted" else ""
+        who = f' by {e(t["accepted_name"])} on {e(ist_date(t["accepted_at"]))}' if t["status"] == "accepted" else ""
         rows += f'<li>{e(str(t["days"]))} days: <b>{e(t["status"])}</b>{who}{ev}</li>'
     open_offer = any(t["status"] == "offered" for t in d.get("terms", []))
     since = f'<p class="muted">An accepted agreement counts for invoices dated {e(d["agreement_from"])} or later; earlier ones stay on the 15-day rule.</p>' if d.get("agreement_from") else ""
@@ -318,21 +324,23 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
     if d["opted_in"]:
         consent = _yn_form(f"/app/invoices/{iid}/optin", csrf, "opt", "Record consent", "Withdraw consent", True, "Buyer has agreed to WhatsApp reminders")
     else:
-        consent = (f'<form method="post" action="/app/invoices/{iid}/optin">{_csrf(csrf)}<label><input type="checkbox" name="confirm" value="on"> '
+        consent = (f'<form method="post" action="/app/invoices/{iid}/optin">{_csrf(csrf)}<label><input id="cf" type="checkbox" name="confirm" value="on"> '
                    f'I confirm this buyer has agreed to receive payment reminders on WhatsApp.</label><input type="hidden" name="opt" value="yes">'
                    f'<details><summary class="muted">Also by SMS or email (only if the buyer agreed to those too)</summary>'
                    f'<p><label><input type="checkbox" name="ch_sms" value="on"> SMS</label> <label><input type="checkbox" name="ch_email" value="on"> Email</label></p>'
-                   f'<div class="row"><div><label for="em">Email address</label><input id="em" name="email" type="email" maxlength="200"></div>'
+                   f'<div class="row"><div><label for="em">Email address</label><input id="em" name="email" type="email" maxlength="200" autocomplete="email"></div>'
                    f'<div><label for="pf">Preferred channel</label><select id="pf" name="preferred"><option value="">WhatsApp</option><option value="sms">SMS</option><option value="email">Email</option></select></div></div></details>'
                    f'<p><button type="submit">Record consent</button></p></form>')
+    if not d["opted_in"] and d.get("opted_out_at"):
+        consent = (f'<p><b>Consent was withdrawn on {e(ist_date(d["opted_out_at"]))}.</b> Record it again only if the buyer has agreed since then.</p>') + consent
     link = ""
     if d["link_url"]:
-        link = f'<p>Buyer link (expires {e(d["link_expires"][:10])}; opened {d["link_views"]} time{"s" if d["link_views"] != 1 else ""}):<br><code>{e(d["link_url"])}</code></p>'
+        link = f'<p>Buyer link (expires {e(ist_date(d["link_expires"]))}; opened {d["link_views"]} time{"s" if d["link_views"] != 1 else ""}):<br><code>{e(d["link_url"])}</code></p>'
     ev_rows = "".join(
-        f'<tr><td>{e(x["kind"].replace("_", " ").title())}</td><td><a href="/app/evidence/{e(x["id"])}/download">{e(x["filename"])}</a> <span class="muted">{x["size"]:,} bytes, {e(x["uploaded_at"][:10])}'
+        f'<tr><td>{e(x["kind"].replace("_", " ").title())}</td><td><a href="/app/evidence/{e(x["id"])}/download">{e(x["filename"])}</a> <span class="muted">{x["size"]:,} bytes, {e(ist_date(x["uploaded_at"]))}'
         + (f' · {e(x["note"])}' if x.get("note") else "") + f'</span></td><td><form method="post" action="/app/evidence/{e(x["id"])}/delete" class="row">{_csrf(csrf)}<button class="alt red" type="submit">Remove file</button></form></td></tr>'
         for x in d.get("evidence", []))
-    evidence = (f'<div class="c"><h2>Evidence</h2>'
+    evidence = ('<div class="c"><h2>Evidence</h2>'
                 + (f'<table>{ev_rows}</table><p><a href="/app/invoices/{iid}/evidence/bundle">Download evidence bundle (zip)</a> · <a href="/app/invoices/{iid}/filing-pack">Filing pack for this buyer (zip, for a practitioner)</a> <span class="muted">files, hashes and the calculation certificate</span></p>' if ev_rows else f'<p><a href="/app/invoices/{iid}/filing-pack">Filing pack for this buyer (zip, for a practitioner)</a></p><p class="muted">No files yet. Attach proof of delivery, the e-way bill, the purchase order or the agreement: it supports a claim if the buyer disputes.</p>' + (f'<p class="muted">For {e(d["pack"]["name"])}, usually: {e(", ".join(d["pack"]["evidence"]))}.</p>' if d.get("pack") else ""))
                 + f'<form method="post" action="/app/invoices/{iid}/evidence" enctype="multipart/form-data">{_csrf(csrf)}'
                 '<div class="row"><div><label for="ek">Kind</label><select id="ek" name="kind"><option value="POD">Proof of delivery</option><option value="EWAY_BILL">E-way bill</option><option value="PO">Purchase order</option>'
@@ -355,14 +363,14 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
         f'<tr><td>{e(a["kind"].replace("_", " ").title())}</td><td>{e(a["event_date"])}{" <span class=muted>(date is a guess)</span>" if a["approximate"] else ""}</td><td>{e(inr(a["paise"] / 100))}</td>'
         f'<td class="muted">{e(a["source"])}{(" · " + e(a["note"])) if a.get("note") else ""}</td><td><form method="post" action="/app/invoices/{iid}/adjustments/{e(a["id"])}/delete" class="row">{_csrf(csrf)}'
         f'<button class="alt red" type="submit">Remove entry</button></form></td></tr>' for a in d.get("adjustments", []))
-    adjustments = (f'<div class="c"><h2>Payments and adjustments</h2><p class="muted">Interest follows the balance on the date of each one. Part payments seen in Tally appear with a guessed date: replace them with the real date.</p>'
+    adjustments = ('<div class="c"><h2>Payments and adjustments</h2><p class="muted">Interest follows the balance on the date of each one. Part payments seen in Tally appear with a guessed date: replace them with the real date.</p>'
                    + (f'<table>{adj_rows}</table>' if adj_rows else '<p class="muted">None recorded.</p>')
                    + f'<form method="post" action="/app/invoices/{iid}/adjustments"><div class="row">{_csrf(csrf)}<div><label for="ak">Kind</label><select id="ak" name="kind"><option value="payment">Payment</option>'
                    '<option value="credit_note">Credit note</option><option value="tds">TDS deducted by buyer</option><option value="advance">Advance</option></select></div>'
                    '<div><label for="ad">Date</label><input id="ad" type="date" name="date" required></div><div><label for="aa">Amount (Rs)</label><input id="aa" name="amount" inputmode="decimal" required pattern="[0-9][0-9,]*([.][0-9]{1,2})?" title="A number, for example 25000 or 25000.50"></div>'
                    '<div><label for="an2">Note</label><input id="an2" name="note" maxlength="200"></div><button class="alt" type="submit">Add entry</button></div></form></div>')
     controls = (
-        f'<div class="c"><h2>Written agreement</h2>'
+        '<div class="c"><h2>Written agreement</h2>'
         + (_yn_form(f"/app/invoices/{iid}/agreement", csrf, "value", "", "Mark as not agreed", True, "Written agreement with this buyer")
            if d["agreement"] else
            (f'<p class="muted">Tally shows {d["tally_days"]}-day payment terms for this bill. Tally terms alone are not a written agreement: record it only if you hold one.</p>' if d.get("tally_days") else "")
@@ -378,7 +386,7 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
                                                                  + '<label for="do">How did it end?</label><select id="do" name="outcome"><option value="">Not recorded</option>' + "".join(f'<option value="{e(k)}">{e(txt.split(":")[0])}</option>' for k, txt in __import__("dueclock.core.disputes", fromlist=["OUTCOMES"]).OUTCOMES.items())
                                                                  + '</select><label for="dn">Note</label><input id="dn" name="note" maxlength="300"><button type="submit">Mark dispute resolved</button></form>' if v["status"] == "DISPUTED" else "")
         + '</div>')
-    tl = "".join(f'<tr><td class="muted nowrap">{e(t["at"][:16])}</td><td>{e(t["text"])}</td></tr>' for t in d["timeline"])
+    tl = "".join(f'<tr><td class="muted nowrap">{e(ist_stamp(t["at"]))}</td><td>{e(t["text"])}</td></tr>' for t in d["timeline"])
     timeline = f'<div class="c"><h2>History</h2><table><tbody>{tl or "<tr><td class=muted>No activity yet. Reminders and payments appear here.</td></tr>"}</tbody></table></div>'
     body = f'<p><a href="/app">&larr; Collections</a></p><h1>{e(v["buyer_name"])}</h1><p class="lead{" late" if c["overdue_days"] > 0 else ""}"><b>{e(inr(v["outstanding"]))}</b> <span>{e(status)}</span></p><p><a class="btn" href="/app/invoices/{iid}/notice">Draft a notice</a></p>{summary}{controls}{adjustments}{evidence}{papers}{timeline}'
     return layout(f"Invoice {v['invoice_number']}", section_links(body, "</a></p>", skip=1), active="dash", csrf=csrf, seller=seller, flash=flash, err=err)
@@ -436,7 +444,7 @@ def _field(name: str, label: str, value: Any, errors: Dict[str, str], *, kind: s
         opts = '<option value="">Choose...</option>' + "".join(f'<option value="{e(k)}"{" selected" if k == v.upper() else ""}>{e(t)}</option>' for k, t in options)
         ctl = f'<select id="f_{name}" name="{name}">{opts}</select>'
     else:
-        ctl = f'<input id="f_{name}" name="{name}" type="{kind}" value="{e(v, quote=True)}" maxlength="{maxlength}"' + (f' aria-invalid="true" aria-describedby="f_{name}_err"' if name in errors else "") + ">"
+        ctl = f'<input id="f_{name}" name="{name}" type="{kind}" value="{e(v, quote=True)}" maxlength="{maxlength}"' + ({"tel": ' autocomplete="tel"', "email": ' autocomplete="email"'}.get(kind, "")) + (f' aria-invalid="true" aria-describedby="f_{name}_err"' if name in errors else "") + ">"
     return f'<label for="f_{name}">{e(label)}</label>{ctl}{msg}' + (f'<p class="muted">{e(hint)}</p>' if hint and name not in errors else "")
 
 
@@ -457,7 +465,7 @@ def business_card(d: Dict[str, Any], csrf: str) -> str:
             + _field("upi_vpa", "Your UPI ID (for the Pay button)", sv.get("upi_vpa"), er, hint="Buyers pay this account directly; DueClock never holds money.")
             + _field("phone", "Phone (optional)", sv.get("phone"), er, kind="tel", maxlength=20)
             + _field("email", "Email (optional)", sv.get("email"), er, kind="email")
-            + f'<button type="submit">Save business details</button></form>'
+            + '<button type="submit">Save business details</button></form>'
             + (f'<h3>What this means</h3><ul>{prev}</ul>' if prev else "") + '</div>')
 
 
@@ -471,7 +479,7 @@ def settings_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
         prev = "<ul>" + "".join(f'<li>{e(x["buyer"])} · {e(x["invoice"])} · {e(STEP_NAMES.get(x["step"].split(":")[0], x["step"]))}</li>' for x in d["preview"]["decisions"][:20]) + "</ul>"
     else:
         prev = '<p class="muted">Nothing is due to send right now (it depends on the time of day, consent and each invoice\'s schedule).</p>'
-    sy = "".join(f'<tr><td>{e((s_["finished_at"] or "")[:16])}</td><td>{e(s_["status"])}</td><td class="n">{s_["records_received"]}</td><td class="n">{s_["errors"]}</td><td>{e(s_["connector_version"] or "")}</td><td>{e(s_["tally_version"] or "")}</td></tr>' for s_ in d["syncs"])
+    sy = "".join(f'<tr><td>{e(ist_stamp(s_["finished_at"]))}</td><td>{e(s_["status"])}</td><td class="n">{s_["records_received"]}</td><td class="n">{s_["errors"]}</td><td>{e(s_["connector_version"] or "")}</td><td>{e(s_["tally_version"] or "")}</td></tr>' for s_ in d["syncs"])
     dg = ('<div class="c"><h2>Buyer contacts</h2><p class="muted">Many Tally companies have no buyer mobile numbers. <a href="/app/contacts">Paste a CSV of names, mobiles and emails</a> to fill them in (preview first).</p></div>'
           f'<div class="c"><h2>Daily digest</h2><p class="muted">One email a day, after 8 in the morning, to the business email in your profile: what is overdue and who to chase first. '
           f'<a href="/app/receivables.csv">Download receivables as a spreadsheet (CSV)</a>.</p><form method="post" action="/app/settings/digest" class="row">{_csrf(csrf)}'
@@ -481,13 +489,13 @@ def settings_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     gv = d.get("grievance") or {}
     dg += (f'<div class="c"><h2>Who buyers write to about their data</h2><p class="muted">Shown at the bottom of every page your buyers open, for questions, corrections and deletion requests. Leave the email empty to use DueClock\'s default address.</p>'
            f'<form method="post" action="/app/settings/grievance">{_csrf(csrf)}<label for="gn">Name or role (optional)</label><input id="gn" name="name" maxlength="80" value="{e(gv.get("name", ""), quote=True)}">'
-           f'<label for="ge">Email</label><input id="ge" name="email" type="email" maxlength="120" value="{e(gv.get("email", ""), quote=True)}"><button class="alt" type="submit">Save contact</button></form></div>')
+           f'<label for="ge">Email</label><input id="ge" name="email" type="email" autocomplete="email" maxlength="120" value="{e(gv.get("email", ""), quote=True)}"><button class="alt" type="submit">Save contact</button></form></div>')
     bt = d.get("bot") or {}
     bot_card = ('<div class="c"><h2>WhatsApp owner bot</h2><p class="muted">Control DueClock from your own phone: ask who owes you, see who to chase, pause reminders, record a payment (it asks you to confirm). '
                 'Only the phone you pair can use it.</p>'
                 + (f'<p>Paired phone: <b>{e(bt["phone"])}</b></p><form method="post" action="/app/settings/bot/unpair" class="row">{_csrf(csrf)}<button class="alt red" type="submit">Remove this phone</button></form>' if bt.get("phone") else "")
                 + (f'<div class="flash" role="status">From the phone ending {e(bt["pair"]["phone_tail"])}, send this WhatsApp message to the DueClock number within 15 minutes: <b>PAIR {e(bt["pair"]["code"])}</b></div>' if bt.get("pair") else "")
-                + f'<form method="post" action="/app/settings/bot/pair" class="row">{_csrf(csrf)}<div><label for="bm">Your WhatsApp number</label><input id="bm" name="mobile" type="tel" required></div>'
+                + f'<form method="post" action="/app/settings/bot/pair" class="row">{_csrf(csrf)}<div><label for="bm">Your WhatsApp number</label><input id="bm" name="mobile" type="tel" autocomplete="tel" required></div>'
                 f'<button class="alt" type="submit">{"Pair a different phone" if bt.get("phone") else "Create pairing code"}</button></form></div>')
     pk = d.get("pack")
     pack_card = ('<div class="c"><h2>Industry preset</h2><p class="muted">A starting point, not advice: it pre-fills what you do and the payment terms you offer, and suggests which proofs to keep. '
@@ -644,7 +652,7 @@ def start_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: 
 def users_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
     roles = "".join(f'<option value="{r}">{r}</option>' for r in d["roles"])
     rows = "".join(
-        f'<tr><td>{e(x["name"])}<br><span class="muted">{e(x["email"])}</span></td><td>{e(x["role"])}</td><td>{"active" if x["active"] else "disabled"}</td><td class="muted">{e((x["last_login"] or "never")[:16])}</td>'
+        f'<tr><td>{e(x["name"])}<br><span class="muted">{e(x["email"])}</span></td><td>{e(x["role"])}</td><td>{"active" if x["active"] else "disabled"}</td><td class="muted">{e(ist_stamp(x["last_login"]) or "never")}</td>'
         f'<td><form method="post" action="/app/users/{e(x["id"])}/update" class="row">{_csrf(csrf)}<select name="role" aria-label="role"><option value="">role</option>{roles}</select>'
         f'<select name="active" aria-label="status"><option value="">status</option><option value="yes">activate</option><option value="no">disable</option></select>'
         f'<label for="np-{e(x["id"])}">New password</label><input id="np-{e(x["id"])}" name="password" type="password" autocomplete="new-password"><button class="alt" type="submit">Update password</button></form>'
@@ -654,11 +662,11 @@ def users_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: 
     body = (f'<h1>Team</h1><p class="muted">Owner: everything. Manager: everything except people and the business profile; approves held reminders. Accountant: payments, bank matches, adjustments and evidence. Viewer: read only. '
             f'Signing in with the company key still works and counts as owner.</p><div class="c"><table><tr><th>Person</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Change</th></tr>{rows or "<tr><td class=muted>No users yet: everyone signs in with the company key.</td></tr>"}</table></div>'
             f'<div class="c"><h2>Add a person</h2><form method="post" action="/app/users">{_csrf(csrf)}<div class="row"><div><label for="un">Name</label><input id="un" name="name" required></div>'
-            f'<div><label for="ue">Email</label><input id="ue" name="email" type="email" required></div><div><label for="ur">Role</label><select id="ur" name="role">{roles}</select></div>'
+            f'<div><label for="ue">Email</label><input id="ue" name="email" type="email" autocomplete="off" required></div><div><label for="ur">Role</label><select id="ur" name="role">{roles}</select></div>'
             f'<div><label for="up">Password (10+ characters)</label><input id="up" name="password" type="password" autocomplete="new-password" required></div><button type="submit">Add person</button></div></form></div>'
             f'<div class="c"><h2>Advisers (accountants who act for several businesses)</h2><p class="muted">An adviser signs in once and sees every business that gave them access. They get the role you choose here, never owner, and you can remove them at any moment.</p>'
             f'<table>{"".join(f"<tr><td>{e(g[chr(110)+chr(97)+chr(109)+chr(101)])}<br><span class=muted>{e(g[chr(101)+chr(109)+chr(97)+chr(105)+chr(108)])}</span></td><td>{e(g[chr(114)+chr(111)+chr(108)+chr(101)])}</td><td><form method=post action=/app/advisers/{e(g[chr(97)+chr(100)+chr(118)+chr(105)+chr(115)+chr(101)+chr(114)+chr(95)+chr(105)+chr(100)])}/revoke class=row>{_csrf(csrf)}{remove_access}</form></td></tr>" for g in d.get("grants", [])) or "<tr><td class=muted>No advisers have access.</td></tr>"}</table>'
-            f'<form method="post" action="/app/advisers/grant"><div class="row">{_csrf(csrf)}<div><label for="ge">Adviser email</label><input id="ge" name="email" type="email" required></div>'
+            f'<form method="post" action="/app/advisers/grant"><div class="row">{_csrf(csrf)}<div><label for="ge">Adviser email</label><input id="ge" name="email" type="email" autocomplete="off" required></div>'
             f'<div><label for="gr">Role</label><select id="gr" name="role">{"".join(f"<option>{r}</option>" for r in d.get("grant_roles", ()))}</select></div><button class="alt" type="submit">Give access</button></div></form></div>'
             f'<p class="muted"><a href="/app/audit.csv">Download the audit log (CSV)</a></p>')
     return layout("Team", body, active="usr", csrf=csrf, seller=seller, flash=flash, err=err)
@@ -687,7 +695,7 @@ def contacts_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
 
 def approvals_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
     pend = "".join(
-        f'<tr><td>{e(x["summary"])}<br><span class="muted">asked {e(x["requested_at"][:16])} by {e(x["requested_by"])}</span></td><td>'
+        f'<tr><td>{e(x["summary"])}<br><span class="muted">asked {e(ist_stamp(x["requested_at"]))} by {e(x["requested_by"])}</span></td><td>'
         f'<form method="post" action="/app/approvals/{e(x["id"])}/decide" class="row">{_csrf(csrf)}<button name="decision" value="approve" type="submit">Approve reminder</button> '
         f'<button class="alt" name="decision" value="reject" type="submit">Reject reminder</button></form></td></tr>' for x in d["pending"])
     recent = "".join(f'<tr><td>{e(x["summary"])}</td><td>{e(x["status"])} by {e(x["decided_by"] or "")}</td></tr>' for x in d["recent"])
@@ -700,11 +708,10 @@ def approvals_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", e
 
 
 def privacy_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
-    from datetime import date as _d
     rows = ""
     for r in d["open"]:
-        late = r["due_at"][:10] < _d.today().isoformat()
-        rows += (f'<tr><td><b>{e(r["kind"])}</b> from {e(r["buyer_name"] or "")}<br><span class="muted">{e(r["created_at"][:10])}; answer by {e(r["due_at"][:10])}{" (OVERDUE)" if late else ""}{(" · " + e(r["note"])) if r.get("note") else ""}</span><br><span class="muted">{("Confirmed by a code sent to the buyer's phone ending " + e(r["verified_last4"])) if r.get("verified_last4") else "Not confirmed by phone code: check who is asking before releasing or erasing data."}</span></td><td>'
+        late = ist_date(r["due_at"]) < ist_date(datetime.now(timezone.utc).isoformat())
+        rows += (f'<tr><td><b>{e(r["kind"])}</b> from {e(r["buyer_name"] or "")}<br><span class="muted">{e(ist_date(r["created_at"]))}; answer by {e(ist_date(r["due_at"]))}{" (OVERDUE)" if late else ""}{(" · " + e(r["note"])) if r.get("note") else ""}</span><br><span class="muted">{("Confirmed by a code sent to the buyer's phone ending " + e(r["verified_last4"])) if r.get("verified_last4") else "Not confirmed by phone code: check who is asking before releasing or erasing data."}</span></td><td>'
                  f'<a href="/app/privacy/{e(r["id"])}/export">Download their data</a>'
                  + (f'<form method="post" action="/app/privacy/{e(r["id"])}/erase" class="row">{_csrf(csrf)}<label for="er-{e(r["id"])}">Type ERASE to confirm</label><input id="er-{e(r["id"])}" required pattern="ERASE" autocomplete="off"><button class="alt red" type="submit">Erase personal details</button></form>' if r["kind"] == "erasure" else "")
                  + f'<form method="post" action="/app/privacy/{e(r["id"])}/close" class="row">{_csrf(csrf)}<div><label for="oc-{e(r["id"])}">What you did, or why you cannot</label><input id="oc-{e(r["id"])}" name="outcome"></div> '

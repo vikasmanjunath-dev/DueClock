@@ -66,6 +66,8 @@ def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: 
     total = sum(a["paise"] for a in allocations)
     if total <= 0 or any(a["paise"] <= 0 for a in allocations):
         raise ReconError("allocations must be positive", 422)
+    if len({a["invoice_id"] for a in allocations}) != len(allocations):
+        raise ReconError("list each invoice once", 422)
     if already + total > credit["amount_paise"]:
         raise ReconError("allocations exceed the credit amount")
     for a in allocations:
@@ -97,6 +99,7 @@ def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = N
         # claim the match first, in one conditional update: of two simultaneous confirmations (two people, two servers) only one goes on to record the payment
         if not store.claim_match(match_id, "suggested", status="confirmed", confirmed_by=who(actor), confirmed_at=at or now_iso()):
             raise ReconError(f"match is already {(store.get_match(match_id) or m)['status']}")
+        store.lock_for_allocation(m["credit_id"], [a["invoice_id"] for a in m["allocations"]])
         credit = store.get_credit(m["credit_id"])                      # read after the claim, under the lock
         _check_allocations(store, credit, m["allocations"], credit["matched_paise"])        # a ReconError here rolls the claim back with the transaction
         _apply(store, m["allocations"], +1)
@@ -115,7 +118,9 @@ def _learn_alias(store: TenantStore, credit: Dict[str, Any], allocations: List[D
     key = alias_key(credit.get("payer_name"))
     buyers = {store.get_invoice(a["invoice_id"])["buyer_id"] for a in allocations}
     if key and len(buyers) == 1:
-        store.put_alias(key, next(iter(buyers)))
+        buyer_id = next(iter(buyers))
+        if not store.get_buyer(buyer_id)["name_key"].startswith("erased:"):      # the payer's name was removed on request: do not learn it again
+            store.put_alias(key, buyer_id)
 
 
 def reject(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
@@ -148,12 +153,13 @@ def unconfirm(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
 
 
 def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[str, Any]], actor: str, at: Optional[str] = None) -> Dict[str, Any]:
-    credit = store.get_credit(credit_id)
-    if credit is None:
+    if store.get_credit(credit_id) is None:
         raise ReconError("credit not found", 404)
-    if credit["status"] == "ignored":
-        raise ReconError("credit is ignored")
     with store.db.transaction():
+        store.lock_for_allocation(credit_id, [a["invoice_id"] for a in allocations])
+        credit = store.get_credit(credit_id)                            # read under the lock: another assignment may just have used it
+        if credit["status"] == "ignored":
+            raise ReconError("credit is ignored")
         _check_allocations(store, credit, allocations, credit["matched_paise"])
         _apply(store, allocations, +1)
         mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=who(actor), at=at)
@@ -165,11 +171,12 @@ def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[s
 
 
 def ignore_credit(store: TenantStore, credit_id: str, actor: str) -> None:
-    credit = store.get_credit(credit_id)
-    if credit is None:
+    if store.get_credit(credit_id) is None:
         raise ReconError("credit not found", 404)
-    if credit["matched_paise"] > 0:
-        raise ReconError("undo the confirmed matches first")
-    store.delete_suggested_matches(credit_id)
-    store.update_credit(credit_id, status="ignored")
-    store.audit(actor, "credit.ignore", credit_id)
+    with store.db.transaction():
+        store.lock_for_allocation(credit_id, [])
+        if store.get_credit(credit_id)["matched_paise"] > 0:
+            raise ReconError("undo the confirmed matches first")
+        store.delete_suggested_matches(credit_id)
+        store.update_credit(credit_id, status="ignored")
+        store.audit(actor, "credit.ignore", credit_id)

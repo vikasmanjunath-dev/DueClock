@@ -93,7 +93,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `GET` | `/app/invoices/{invoice_id}/evidence/bundle` | Evidence Bundle Download | - | - |
 | `GET` | `/app/invoices/{invoice_id}/settlement` | Settlement View | - | - |
 | `GET` | `/app/invoices/{invoice_id}/terms/{offer_id}/evidence` | Terms Evidence View | - | - |
-| `GET` | `/v1/audit/export` | Every audit entry with its chain hashes (for auditors). Verify the chain with /v1/audit/verify. | - | `format` |
+| `GET` | `/v1/audit/export` | Every audit entry with its chain hashes (for auditors). Verify the chain with /v1/audit/verify. In CSV, text that a spreadsheet would read as a formula gets a leading quote: recompute hashes from the JSON form. | - | `format` |
 | `GET` | `/v1/audit/verify` | Checks the tamper-evident audit chain. Save ``head`` (as SEQ:HASH) somewhere else and pass it back as ?anchor= to detect a cut-back log. | - | `anchor` |
 | `DELETE` | `/v1/evidence/{evidence_id}` | Delete Evidence | - | - |
 | `GET` | `/v1/evidence/{evidence_id}/download` | Download Evidence | - | - |

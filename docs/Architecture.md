@@ -141,6 +141,8 @@ One line per module, from its own description; `tests/core/test_architecture_doc
 - `tally_vouchers.py` Tally voucher files for the accountant to import by hand (F-042).
 - `templates.py` WhatsApp template registry.
 - `theme.py` The one source of UI colour, spacing, radius and target-size tokens, shared by the owner and buyer pages.
+- `jsonlog.py` Optional JSON log lines (T-120)
+- `clientip.py` The visitor's address behind a host's proxy (B-091)
 - `tokens.py` Signed, expiring link tokens for the buyer page.
 - `treds.py` TReDS invoice package (F-043)
 - `upi.py` UPI pay link, QR code and payment reference (F-018).

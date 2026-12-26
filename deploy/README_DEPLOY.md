@@ -17,6 +17,8 @@ The server is one container: `Dockerfile` (python 3.12, non-root, `requirements-
 | `PGPASSWORD` | the database password | **yes** |
 | `DUECLOCK_TOKEN_SECRET` | `openssl rand -hex 32`, **the same on every server, never changed** (changing it breaks every buyer link and owner session) | **yes** |
 | `DUECLOCK_TRUST_PROXY` | `1` (only when the app is reachable solely through the host's proxy) | no |
+| `DUECLOCK_LOG_JSON` | `1` for one JSON object per log line (request id, route, status, time taken) | no |
+| `DUECLOCK_CLIENT_IP_HEADER` | only if the proxy puts the visitor's address in its own header (for example `CF-Connecting-IP`). Fly and Vercel are recognised; otherwise the last `X-Forwarded-For` entry is used. With two proxies in a row, set it, or all visitors share the inner proxy's allowance | no |
 | `DUECLOCK_SCHEDULER` / `_MINUTES` | `1` / `60`: reminders run inside the server. Several servers or repeated runs are safe (a UNIQUE database row claims each reminder step) | no |
 | `DUECLOCK_BENCH_RELEASE` | `monthly` (default in production) freezes sector benchmark figures per calendar month; `live` recomputes hourly | no |
 | `DUECLOCK_METRICS_MULTIPROC` | `1` combines web workers and the scheduler worker in `/v1/metrics` | no |

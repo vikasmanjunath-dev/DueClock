@@ -27,6 +27,18 @@ DATE_FORMATS = ("%Y%m%d", "%d-%b-%y", "%d-%b-%Y", "%d/%m/%Y", "%Y-%m-%d", "%d-%m
 class ParseResult:
     records: List[Dict[str, Any]] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
+    credits: int = 0                  # bills where the party is owed money (advance, overpayment): left out, and not an error
+
+
+def is_credit_balance(text: Optional[str], report_uses_signs: bool) -> bool:
+    """Whether a pending amount is money owed TO the party. "Cr" says so. TallyPrime's Bills Receivable writes money owed to you as negative (verified on 7.2), so in a report
+    that does, a positive amount without "Dr" is the other way round. A report with no negative amount at all is read as all receivable."""
+    s = (text or "").strip().lower()
+    if not parse_amount(text):
+        return False
+    if s.endswith("cr"):
+        return True
+    return report_uses_signs and not s.endswith("dr") and not s.startswith(("-", "("))
 
 
 def parse_tally_date(text: Optional[str]) -> Optional[date]:
@@ -88,6 +100,7 @@ def _parse_flat(root: ET.Element) -> ParseResult:
             })
         cur = None
 
+    signed = any((el.text or "").strip().startswith("-") for el in root.iter("BILLCL"))
     for el in root.iter():
         if el.tag == "BILLFIXED":
             close()
@@ -99,6 +112,9 @@ def _parse_flat(root: ET.Element) -> ParseResult:
             cur = {"invoice_date": d, "invoice_number": ref, "buyer_name": party, "pending": None, "due": None}
         elif cur is not None and el.tag == "BILLCL":
             cur["pending"] = parse_amount(el.text)
+            if is_credit_balance(el.text, signed):
+                out.credits += 1
+                cur = None
         elif cur is not None and el.tag == "BILLDUE":
             cur["due"] = parse_tally_date(el.text)
     close()
@@ -136,6 +152,8 @@ def parse_bills_xml(xml_content: str) -> ParseResult:
         d = parse_tally_date(_first(node, DATE_TAGS))
         opening = parse_amount(_first(node, OPEN_TAGS))
         closing = parse_amount(_first(node, CLOSE_TAGS)) if _has(node, CLOSE_TAGS) else None
+        if closing and is_credit_balance(_first(node, CLOSE_TAGS), False):
+            closing = 0.0                                           # overpaid: nothing is owed to the seller
         if not ref or not party or d is None or not opening:
             out.errors.append(f"bill {i + 1}: missing reference, party, date or amount")
             continue

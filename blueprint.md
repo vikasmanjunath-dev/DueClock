@@ -78,7 +78,7 @@ Cost ceiling: not planned here (owner).
 | I | PII leak | AES-GCM per-tenant fields, log redaction (B-013), k-anon benchmarks (D-008), erasure sweep (B-020) |
 | D | floods, oversize | body caps, rate limits, budgets, connection limits (keep-alive 5 s, 500 connections, 16 KB headers; T-064), fuzz tests |
 | E | role bypass | `rbac.allowed` on every route (`test_authorization_sweep.py`), adviser bulk guard-rails |
-Secrets: env only; scanner in CI (`secrets.yml`). PII map: `docs/Security.md`.
+Secrets: env only; scanner in CI (`secrets.yml`), which read no files before d237a12 (B-034). Git history checked with the same rules 2026-12-25: only test placeholders [F]. NUL characters are dropped from text parameters at the store (B-035). PII map: `docs/Security.md`.
 
 ## 9 AI components
 None in the decision path (D-001). Template drafting with word-list safety checks (`policy.py`); no model, so no eval harness. If a model is ever added: eval set + human review gate + new ADR.

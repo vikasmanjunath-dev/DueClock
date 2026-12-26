@@ -9,7 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from .channels import valid_email
 from .messaging import normalize_mobile
@@ -37,7 +37,10 @@ def _columns(headers: List[str]) -> Dict[str, int]:
 
 def plan(text: str, buyers: List[Dict[str, Any]], overwrite: bool = False) -> Dict[str, Any]:
     """buyers: id, name, name_key, mobile, email (decrypted). Returns {'rows': [...], 'counts': {...}, 'error': str|None}. Row status: update, same, conflict (differs, kept unless overwrite), invalid, unmatched, ambiguous."""
-    reader = list(csv.reader(io.StringIO((text or "")[:500_000].lstrip("﻿"))))
+    try:
+        reader = list(csv.reader(io.StringIO((text or "")[:500_000].lstrip("﻿"))))
+    except csv.Error as e:
+        return {"rows": [], "counts": {}, "error": f"The file could not be read as CSV ({e}). Check for an unclosed quote."}
     if not reader:
         return {"rows": [], "counts": {}, "error": "The file is empty."}
     cols = _columns(reader[0])

@@ -83,7 +83,7 @@ def write_specs_and_html(screens: list, flows: list) -> None:
         body = "".join(f'<section class="zone" data-zone="{z["id"]} {z["name"]} (rank {z["rank"]})">'
                        + (f'<h1>{e(s["h1"])}</h1>{action}<p>{e(z["content"].split(", ", 2)[-1])}</p>' if z["id"] == "Z2" else f'<p>{e(z["content"])}</p>') + "</section>"
                        for z in s["zones"][1:])
-        head = f'<div class="zone" data-zone="Z1 header">' + (f'<nav aria-label="Main">{nav}</nav>' if nav else f"<p>{e(s['zones'][0]['content'])}</p>") + "</div>"
+        head = '<div class="zone" data-zone="Z1 header">' + (f'<nav aria-label="Main">{nav}</nav>' if nav else f"<p>{e(s['zones'][0]['content'])}</p>") + "</div>"
         with open(f"{root}/html/{sid}.html", "w", encoding="utf-8") as fh:
             fh.write(f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{sid} {e(s["title"])}</title><link rel="stylesheet" href="wf.css"></head>\n'
                      f'<body data-screen="{sid}"><a class="skip" href="#main">Skip to content</a><header class="wrap">{head}</header>\n<main id="main" class="wrap">{body}' + (f"<ul>{links}</ul>" if links else "") + "</main></body></html>\n")

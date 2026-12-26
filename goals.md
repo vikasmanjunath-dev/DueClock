@@ -35,7 +35,7 @@ Input metrics: sync freshness (<24 h), reminder delivery rate, buyer-page open r
 | KR3.3 | Double-sends | 0 known (claim-first tests) → 0 in production | continuous | `reminder_events` uniqueness |
 | O4 | Safe by construction | | | |
 | KR4.1 | Runtime dependencies with known advisories | 3 (starlette, cryptography, pypdf) → 0 [F, reached 2026-11-29 in venv; CI guard = T-003] | 2026-12-13 | `pip-audit` |
-| KR4.2 | Suites green on every push | SQLite 906 passed/25 skipped [F 2026-12-23, local]; CI green at bd63eca [F 2026-12-23] → stays green, no skips added | each push | GitHub `tests` workflow |
+| KR4.2 | Suites green on every push | SQLite 906 passed/25 skipped [F 2026-12-23, local]; CI green at a29d536 [F 2026-12-25] → stays green, no skips added | each push | GitHub `tests` workflow |
 | KR4.3 | Hostile-input/authz sweeps | 0 server errors, 0 role bypasses [F] → stays 0 | each release | `test_fuzz_public.py`, `test_authorization_sweep.py` |
 | O5 | Buyers actually get messages in their language | | | |
 | KR5.1 | Real provider delivery (WhatsApp) | mock only → 1 approved template delivered end-to-end | 2027-03-15 | provider log |

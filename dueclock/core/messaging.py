@@ -24,6 +24,7 @@ class SendResult:
     error: Optional[str] = None
     retryable: bool = False
     fatal: bool = False
+    template_fault: bool = False          # our template is missing or paused: not the recipient's fault, so the reminder is kept
 
 
 class MessageSender(Protocol):
@@ -107,7 +108,7 @@ class CloudApiSender:
             return SendResult(False, error=text, fatal=True)
         if r.status_code == 429 or r.status_code >= 500 or code in RETRYABLE_CODES:
             return SendResult(False, error=text, retryable=True)
-        return SendResult(False, error=text)          # permanent: bad number, template fault, policy
+        return SendResult(False, error=text, template_fault=code in TEMPLATE_FAULT_CODES)          # permanent for this message: bad number, template fault, policy
 
 
 def sender_from_env() -> Optional[MessageSender]:

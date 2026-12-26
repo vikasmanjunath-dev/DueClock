@@ -24,6 +24,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_BACKUP_KEEP` | `dueclock/core/envcfg.py` |
 | `DUECLOCK_BENCH_RELEASE` | `dueclock/core/benchmarks.py` |
 | `DUECLOCK_BUILD_ID` | `dueclock/core/api.py` |
+| `DUECLOCK_CLIENT_IP_HEADER` | `dueclock/core/clientip.py` |
 | `DUECLOCK_CONTROL_DB_URL` | `dueclock/core/cli.py` |
 | `DUECLOCK_CRON_SECRET` | `dueclock/core/api.py` |
 | `DUECLOCK_DATA_DIR` | `dueclock/core/api.py` |
@@ -33,6 +34,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_FLAGS` | `dueclock/core/flags.py` |
 | `DUECLOCK_KEEPALIVE_SECONDS` | `dueclock/core/cli.py` |
 | `DUECLOCK_LANG_REVIEWS_FILE` | `dueclock/core/language_review.py` |
+| `DUECLOCK_LOG_JSON` | `dueclock/core/jsonlog.py` |
 | `DUECLOCK_MASTER_KEYS` | `dueclock/core/backup.py` |
 | `DUECLOCK_MAX_CONNECTIONS` | `dueclock/core/cli.py` |
 | `DUECLOCK_MAX_HEADER_BYTES` | `dueclock/core/cli.py` |
@@ -72,7 +74,7 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_TENANT_DB_URL` | `dueclock/core/cli.py` |
 | `DUECLOCK_TERMS_URL` | `dueclock/core/site_info.py` |
 | `DUECLOCK_TOKEN_SECRET` | `dueclock/core/breach.py` |
-| `DUECLOCK_TRUST_PROXY` | `dueclock/core/cli.py` |
+| `DUECLOCK_TRUST_PROXY` | `dueclock/core/api.py` |
 | `DUECLOCK_WA_API_VERSION` | `dueclock/core/messaging.py` |
 | `DUECLOCK_WA_APP_SECRET` | `dueclock/core/api.py` |
 | `DUECLOCK_WA_BASE_URL` | `dueclock/core/messaging.py` |
@@ -82,3 +84,25 @@ Other modules with a command line: `python -m dueclock.core.review_pack` (build,
 | `DUECLOCK_WA_VERIFY_TOKEN` | `dueclock/core/api.py` |
 | `DUECLOCK_WEBHOOKS_ALLOW_HTTP` | `dueclock/core/webhooks.py` |
 | `PGPASSWORD` | `dueclock/core/cli.py` |
+
+## Numeric settings
+
+A value that is not a number, or is below the minimum, is ignored with a warning and the default is used.
+
+| Variable | Default | Minimum |
+|---|---|---|
+| `DUECLOCK_API_RATE_PER_MIN` | 600 | 0 |
+| `DUECLOCK_BACKUP_DRILL_DAYS` | 7 | 0 |
+| `DUECLOCK_BACKUP_HOURS` | 24 | 0 |
+| `DUECLOCK_BACKUP_KEEP` | 7 | 1 |
+| `DUECLOCK_DB_CONNECTIONS_PER_URL` | 4 | 1 |
+| `DUECLOCK_DB_STATEMENT_TIMEOUT_MS` | 60000 | 0 |
+| `DUECLOCK_KEEPALIVE_SECONDS` | 5 | 1 |
+| `DUECLOCK_MAX_CONNECTIONS` | 500 | 0 |
+| `DUECLOCK_MAX_HEADER_BYTES` | 16384 | 1024 |
+| `DUECLOCK_MAX_OPEN_DBS` | 50 | 1 |
+| `DUECLOCK_SCHEDULER_MINUTES` | 60 | 1 |
+| `DUECLOCK_SCHEDULER_WORKERS` | 4 | 1 |
+| `DUECLOCK_SESSION_IDLE_MINUTES` | 120 | 1 |
+| `DUECLOCK_SMTP_PORT` | 587 | 1 |
+| `DUECLOCK_SQLITE_BUSY_SECONDS` | 30 | 0 |

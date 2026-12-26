@@ -1,7 +1,6 @@
 """Request bodies of the /v1 API (pydantic models), shared by api.py and the route modules split out of it."""
 from __future__ import annotations
 
-from datetime import date
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field

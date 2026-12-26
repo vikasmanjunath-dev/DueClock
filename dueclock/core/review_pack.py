@@ -14,13 +14,13 @@ import argparse
 import hashlib
 import json
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
 from .clock import ENGINE_VERSION, InvoiceFacts, RatePolicy, SupplierFacts, evaluate
 from .rates import BANK_RATE_HISTORY, HISTORY_VERIFIED_THROUGH, RateTable
-from .rulings import BY_QUESTION, SCHEMA, UNDECIDED, Rulings
+from .rulings import BY_QUESTION, SCHEMA, Rulings
 
 PACK_VERSION = "1"
 VERDICTS = ["Agree", "Disagree", "Unsure"]

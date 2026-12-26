@@ -137,21 +137,23 @@ def _blocks(stderr: str) -> list:
     return [stderr[a:b].strip() for a, b in zip(starts, starts[1:] + [len(stderr)])]
 
 
-def real_errors(stderr: str) -> list:
+def real_errors(stderr: str, schema: Optional[str] = None) -> list:
     """Errors from pg_restore that matter. A dump made by NEWER client tools than the server can start with settings the server does not know (e.g. `SET transaction_timeout = 0` from
-    PostgreSQL 17 tools restored into a 16 server); those lines are harmless and ignored, every other error is real."""
-    return [b for b in _blocks(stderr) if not ("unrecognized configuration parameter" in b and "Command was: SET " in b)]
+    PostgreSQL 17 tools restored into a 16 server); those lines are harmless and ignored, as is "already exists" for the deployment's own ``schema`` (a host may hand out an empty database
+    with it made already; restore has checked that it holds no tables). Every other error is real."""
+    return [b for b in _blocks(stderr) if not ("unrecognized configuration parameter" in b and "Command was: SET " in b)
+            and not (schema and f'schema "{schema}" already exists' in b)]
 
 
-def benign_only(stderr: str) -> bool:
-    return bool(_blocks(stderr)) and not real_errors(stderr)
+def benign_only(stderr: str, schema: Optional[str] = None) -> bool:
+    return bool(_blocks(stderr)) and not real_errors(stderr, schema)
 
 
 def restore(path: str, target_url: str, vault: Vault) -> Dict[str, Any]:
     """pg_restore into an empty database (or empty schema). Refuses a target that already holds tables: restoring over live data is a decision for a person."""
     from .store import Database
     dsn, schema = split_schema_param(target_url)
-    probe = Database(target_url)
+    probe = Database(dsn)                       # without ?schema: looking at the target must not create anything in it
     held = probe.one("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = %s" % ("'" + schema + "'" if schema else "current_schema()"))
     if held and int(held["n"]) > 0:
         raise BackupError("the target already holds tables: restore into an empty database")
@@ -161,7 +163,8 @@ def restore(path: str, target_url: str, vault: Vault) -> Dict[str, Any]:
         with open(dump, "wb") as f:
             meta = _check(path, vault, sink=f)
         r = subprocess.run([_tool("pg_restore"), "--no-owner", "--no-privileges", "--dbname", dsn, dump], capture_output=True)
-        bad = real_errors(r.stderr.decode("utf-8", "ignore"))
-        if bad or (r.returncode != 0 and "error" in r.stderr.decode("utf-8", "ignore").lower() and not benign_only(r.stderr.decode("utf-8", "ignore"))):
-            raise BackupError("pg_restore failed (drop the target and retry): " + (bad[0] if bad else r.stderr.decode("utf-8", "ignore"))[:300])
+        err = r.stderr.decode("utf-8", "ignore")
+        bad = real_errors(err, schema)
+        if bad or (r.returncode != 0 and "error" in err.lower() and not benign_only(err, schema)):
+            raise BackupError("pg_restore failed (drop the target and retry): " + (bad[0] if bad else err)[:300])
     return meta

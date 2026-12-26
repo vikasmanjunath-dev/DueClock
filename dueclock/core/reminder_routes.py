@@ -21,6 +21,7 @@ from .language_review import offered_languages
 from .channels import CHANNELS, valid_email
 from .store import TenantStore
 from .schemas import ContactIn, ContactsImportIn, OptInIn, LanguageIn
+from .tokens import same
 
 
 def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_items, _worklist, control, engine, now_fn, public_base_url, rates, signer, sms_webhook_secret, tenant, today_fn, wa_app_secret, wa_verify_token) -> None:
@@ -124,7 +125,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
         secret = sms_webhook_secret or os.environ.get("DUECLOCK_SMS_WEBHOOK_SECRET")
         if not secret:
             raise HTTPException(status_code=403, detail="webhook not configured")
-        if not hmac.compare_digest(hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest(), request.headers.get("X-Signature", "")):
+        if not same(hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest(), request.headers.get("X-Signature", "")):
             raise HTTPException(status_code=403, detail="bad signature")
         try:
             data = json.loads(raw)
@@ -149,7 +150,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
     @app.get("/v1/webhooks/whatsapp")
     def wa_verify(request: Request):
         q = request.query_params
-        if wa_verify_token and q.get("hub.mode") == "subscribe" and hmac.compare_digest(q.get("hub.verify_token", ""), wa_verify_token):
+        if wa_verify_token and q.get("hub.mode") == "subscribe" and same(q.get("hub.verify_token", ""), wa_verify_token):
             return HTMLResponse(q.get("hub.challenge", ""))
         raise HTTPException(status_code=403, detail="verification failed")
 
@@ -159,7 +160,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
         if not wa_app_secret:
             raise HTTPException(status_code=403, detail="webhook not configured")
         want = "sha256=" + hmac.new(wa_app_secret.encode(), raw, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(want, request.headers.get("X-Hub-Signature-256", "")):
+        if not same(want, request.headers.get("X-Hub-Signature-256", "")):
             raise HTTPException(status_code=403, detail="bad signature")
         try:
             data = json.loads(raw)
@@ -231,6 +232,21 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
         st.audit("buyer", "assistant.reply", f"{row['id']} {BA.classify(body, today_fn())[0]}")
         return out
 
+    def _unquoted_stop(phone: str, body: str) -> Optional[str]:
+        """STOP typed on its own, quoting nothing: the number is all we have, so every business that has messaged it stops."""
+        from . import buyer_assistant as BA
+        if not BA.is_bare_stop(body):
+            return None
+        sellers = []
+        for t in control.list_tenants():
+            ctx_t = control.context_by_id(t["id"])
+            if ctx_t is None:
+                continue
+            st = control.store_for(ctx_t)
+            if BA.opt_out_number(st, phone, now_fn().isoformat(timespec="seconds"), only_messaged=True):
+                sellers.append((st.get_supplier() or {}).get("business_name") or "your supplier")
+        return BA.say("en", "stop", seller=", ".join(sellers)) if sellers else None
+
     def _owner_bot_message(m: Dict[str, Any]) -> None:
         """An inbound WhatsApp text: from a paired owner phone it is a command; a PAIR code binds a phone; anyone else is ignored without a reply."""
         from . import owner_bot as OB
@@ -239,12 +255,18 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
         body = (m.get("text") or {}).get("body", "")
         if not phone:
             return
+        from . import buyer_assistant as BA
         nowt = time.monotonic()
         hits = [t for t in _bot_seen.get(phone, []) if nowt - t < 3600]
-        if len(hits) >= 60 or len(_bot_seen) > 5000:
+        if len(hits) >= 60 and not BA.is_bare_stop(body):
             _bot_seen[phone] = hits
-            return                                                       # more than 60 messages an hour from one number: stop answering
-        _bot_seen[phone] = hits + [nowt]
+            return                                                       # more than 60 messages an hour from one number: stop answering (STOP is always heard)
+        if phone not in _bot_seen and len(_bot_seen) >= 5000:
+            for k in [k for k, v in _bot_seen.items() if not v or nowt - v[-1] >= 3600]:
+                del _bot_seen[k]
+            while len(_bot_seen) >= 5000:                                # all recent: forget the longest-known numbers, never stop answering
+                del _bot_seen[next(iter(_bot_seen))]
+        _bot_seen[phone] = hits[-60:] + [nowt]
         reply = None
         pair = re.fullmatch(r"\s*pair\s+([A-Za-z0-9]{8})\s*", body, re.I)
         if pair:
@@ -259,7 +281,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
             tid = control.bot_tenant(phone)
             ctx_t = control.context_by_id(tid) if tid else None
             if ctx_t is None:
-                reply = _buyer_reply(m, phone, body)
+                reply = _buyer_reply(m, phone, body) or _unquoted_stop(phone, body)
                 send = getattr(engine.sender, "send_session_text", None)
                 if reply and send is not None:
                     send(to=phone, text=reply)

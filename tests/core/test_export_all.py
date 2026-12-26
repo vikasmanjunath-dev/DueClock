@@ -1,4 +1,4 @@
-"""Full-data export (T-061): one zip of six spreadsheets, safe to open, contacts for the owner only, every export audited."""
+"""Full-data export (T-061): one zip of spreadsheets, safe to open, contacts for the owner only, every export audited."""
 import csv
 import io
 import zipfile
@@ -21,7 +21,7 @@ def env(tmp_path):
     return e
 
 
-def test_the_zip_lists_six_spreadsheets_with_rupee_amounts_and_formula_safe_text(tmp_path):
+def test_the_zip_lists_the_spreadsheets_with_rupee_amounts_and_formula_safe_text(tmp_path):
     e = env(tmp_path)
     r = e.c.get("/v1/export/all.zip", headers=e.h)
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip" and r.headers["cache-control"] == "no-store"

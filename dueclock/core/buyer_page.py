@@ -16,9 +16,10 @@ from html import escape as e
 
 from .site_info import contact_line
 from .i18n import LANGS, LANG_NAMES, norm_lang, reason_label, t
+from .store import ist_date
 from .theme import BASE_CSS, ROOT_CSS
-from .polish import readable_dates
-from typing import List, Dict, Optional
+from .polish import name_tables, readable_dates
+from typing import Any, Dict, List, Optional
 from urllib.parse import quote, urlencode
 
 BIG: "contextvars.ContextVar" = contextvars.ContextVar("buyer_big", default=False)      # per request: the buyer chose larger text
@@ -30,10 +31,10 @@ _VPA = re.compile(r"^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$")
 CSS = ROOT_CSS + BASE_CSS + (
     ".qr{display:block;width:200px;height:200px;max-width:100%;margin:var(--s2) auto}.qrbox{background:#fff;color:#111;text-align:center}"
     ".sr{position:absolute;left:-9999px}.blk6{display:block;margin:6px 0}.blk10{display:block;margin:10px 0}.wauto{width:auto}"
-    "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}"
+    "body{font:100%/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:anywhere}"      # long invoice numbers and names must not push the page sideways
     "main{max-width:560px;margin:0 auto;padding:var(--s4)}h1{font-size:var(--t4);margin:var(--s2) 0;letter-spacing:-.01em}h2{font-size:var(--t3);margin:0 0 var(--s2)}"
     ".c{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--s4);margin:var(--s3) 0}"
-    ".amt{font-size:var(--t5);font-weight:700;font-variant-numeric:tabular-nums}.st{font-weight:600}.warn{border-color:var(--warn-line);background:var(--warn-bg)}.ok{border-color:var(--ok-line);background:var(--ok-bg)}"
+    ".amt{font-size:var(--t5);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:normal}.st{font-weight:600}.warn{border-color:var(--warn-line);background:var(--warn-bg)}.ok{border-color:var(--ok-line);background:var(--ok-bg)}"
     "table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:var(--s1) 0;vertical-align:top;text-align:left}td:first-child,th[scope=row]{color:var(--muted);width:42%}th[scope=row]{font-weight:400}"
     "a.b,button{display:block;width:100%;min-height:var(--tap);text-align:center;background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--r1);"
     "padding:var(--s3);font:inherit;font-weight:600;text-decoration:none;margin-top:var(--s2)}"
@@ -131,7 +132,7 @@ def _describe(title: str, desc: str) -> str:
 
 def _shell(title: str, body: str, lang: str = "en", desc: str = "") -> str:
     return readable_dates(f'<!doctype html><html lang="{norm_lang(lang)}"{' class="big"' if BIG.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<meta name="robots" content="noindex,nofollow">{_describe(title, desc)}<link rel="icon" href="/app/icon-192.png"><title>{e(title)}</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a><main id="main">{body}</main></body></html>')
+            f'<meta name="robots" content="noindex,nofollow">{_describe(title, desc)}<link rel="icon" href="/app/icon-192.png"><title>{e(title)}</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a><main id="main">{name_tables(body)}</main></body></html>')
 
 
 def render_notice_page(title: str, message: str, lang: str = "en") -> str:
@@ -329,7 +330,7 @@ def render_terms_page(token: str, seller: str, buyer: str, offer: Optional[Dict[
     """The page where a buyer reads and accepts proposed credit terms. English only: legal wording must be reviewed per language before it is translated."""
     back = f'<p class="s"><a href="/p/{e(token)}?lang={e(lang)}">Back to the invoice</a></p>'
     if accepted:
-        body = (f'<h1>Terms accepted</h1><div class="c ok" role="status">Thank you. {e(accepted["accepted_name"])} accepted these terms for {e(buyer)} on {e(accepted["accepted_at"][:10])}. They apply to supplies on or after that date.</div>'
+        body = (f'<h1>Terms accepted</h1><div class="c ok" role="status">Thank you. {e(accepted["accepted_name"])} accepted these terms for {e(buyer)} on {e(ist_date(accepted["accepted_at"]))}. They apply to supplies on or after that date.</div>'
                 f'<div class="c"><p translate="no">{e(accepted["text"])}</p></div>{back}')
     elif offer is None:
         body = f'<h1>Payment terms</h1><div class="c">There are no payment terms waiting for your acceptance.</div>{back}'

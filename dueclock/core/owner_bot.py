@@ -117,6 +117,9 @@ def handle(store: Any, text: str, ctx: BotCtx, actor: str = "owner (WhatsApp)") 
 def _execute(store: Any, pend: Dict[str, Any], ctx: BotCtx, actor: str) -> str:
     k, p = pend["kind"], pend["payload"]
     if k == "payment":
+        owed = next((i["outstanding"] for i in ctx.question_items(store, ctx.today) if i["id"] == p["invoice_id"]), 0)
+        if p["amount"] > owed:                                             # paid or adjusted since the question was asked
+            return f"Not recorded: only {_rs(owed)} is outstanding on that invoice now."
         try:
             ctx.add_adjustment(store, p["invoice_id"], "payment", ctx.today, p["amount"], "recorded by WhatsApp", actor)
         except (ValueError, LookupError):

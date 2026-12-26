@@ -54,3 +54,24 @@ def test_an_accepted_agreement_is_kept_through_erasure_as_documented(tmp_path):
     assert [t["status"] for t in kept] == ["accepted"] and kept[0]["accepted_name"] == "Asha Rao"      # proof of the agreement stays
     assert "accepted payment-terms agreements" in res["kept"]
     assert e.store.get_buyer(b)["name"].startswith("Erased buyer") and e.store.audit_verify()["ok"]
+
+
+def test_erasure_also_clears_the_name_copied_into_approvals_and_tally_exports(tmp_path):
+    e = Env(tmp_path, records=[rec(1, buyer=NAME)])
+    iid = e.invoices()["INV/1"]["id"]
+    b = e.store.get_invoice(iid)["buyer_id"]
+    e.store.request_approval("firm_step", f"{iid}:S4", f"{NAME} / INV/1: firm reminder S4", "system")
+    e.store.db.execute("INSERT INTO tally_batch_rows (batch_id, tenant_id, invoice_id, invoice_number, buyer, remote_id, amount_paise, voucher_date) VALUES ('b1',?,?,'INV/1',?,'r1',100,'2027-01-11')",
+                       (e.tid, iid, NAME))
+    PV.erase_buyer(e.store, b, "owner@acme.example")
+    assert NAME not in dump(e.store)
+    assert "INV/1: firm reminder" in e.store.db.one("SELECT summary FROM approvals WHERE tenant_id = ?", (e.tid,))["summary"]
+
+
+def test_links_stop_working_after_erasure(tmp_path):
+    e = Env(tmp_path, records=[rec(1, buyer=NAME)])
+    iid = e.invoices()["INV/1"]["id"]
+    tok = e.c.post(f"/v1/invoices/{iid}/link", headers=e.h).json()["url"].split("/p/")[1]
+    assert e.c.get(f"/p/{tok}").status_code == 200
+    PV.erase_buyer(e.store, e.store.get_invoice(iid)["buyer_id"], "owner@acme.example")
+    assert e.c.get(f"/p/{tok}").status_code == 404

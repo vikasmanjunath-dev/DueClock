@@ -76,7 +76,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-072 | M3 | U18 keep input + mark the field on form errors; U19 confirm revoke and other destructive actions (`docs/UI_Tasks.md`) | fix | P1 | 6 | ✅ | — | `pytest tests/core -k "owner or accessib"` green with 1 new test per behaviour | KR4.3,M3 |
 | T-073 | M3 | U14..U17: screenshots at 320/390/820/1280 px in both themes, card grouping, stacked table, Insights anchors | feat | P3 | 8 | ✅ | — | `docs/UI_Tasks.md` U14..U17 ticked; 0 horizontal overflow at 320 px | M3 |
 | T-074 | M3 | Link `GET /app/export.zip` from owner Settings (`owner_pages.py`), owner role only | feat | P1 | 1 | ✅ | — | `pytest tests/core/test_export_all.py` asserts the link for owner, none for other roles | KR2.3,A-001 |
-| T-075 | M3 | U33: mark the failing field (`aria-invalid`) on owner form errors (split from T-072) | fix | P2 | 3 | ⬜ | T-072 | `pytest tests/core/test_owner_ui.py` asserts `aria-invalid` on the rejected field | KR4.3,M3 |
+| T-075 | M3 | U33: mark the failing field (`aria-invalid`) on owner form errors (split from T-072) | fix | P2 | 3 | ✅ | T-072 | `pytest tests/core/test_owner_ui.py` asserts `aria-invalid` on the rejected field | KR4.3,M3 |
 | T-037 | M2 | Read-only guard: every Tally request passes `assert_read_only` (test kept in suite) | test | P0 | — | ✅ | — | `tests/connector/` read-only tests pass | G1,R-007 |
 | T-036 | M5 | Uptime monitor and alert routing on `/v1/ready` and `/v1/slo` | chore | P1 | 2 | ⬜ | T-016 | simulated outage raises alert within 5 min | KR3.1,R-003 |
 | T-076 | M3 | Fuzz every `/v1` POST/PUT JSON string field from the OpenAPI schema with NUL, 10k-char and Unicode values | test | P1 | 3 | ✅ | — | `pytest tests/core/test_fuzz_openapi.py`: 0 responses ≥500 on SQLite and the 3 PG passes | KR4.3,R-002 |
@@ -86,7 +86,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-080 | M3 | Clock and forecast with extreme dates (year 1, 9999, leap days, 29 Feb due dates): no OverflowError | test | P1 | 2 | ✅ | — | `pytest tests/core/test_extreme_dates.py` green; property test 500 cases | KR1.2,R-001 |
 | T-081 | M3 | Sync field-length limits: invoice_number/buyer_name up to 10,000 chars refused or stored without index errors on PG | fix | P1 | 3 | ✅ | — | `bash scripts/test_postgres.sh tests/core/test_sync_lengths.py` 3 passes | KR4.3,R-002 |
 | T-082 | M3 | Unicode normalisation of buyer names (NFC/NFKC, zero-width, Devanagari/Kannada joiners) for de-duplication | fix | P2 | 3 | ✅ | — | `tests/core/test_buyer_names.py`: 12 name pairs that look equal map to one buyer | R-002 |
-| T-083 | M3 | Timestamp audit: stored UTC, shown IST; boundary cases at 23:30 UTC and 18:30 UTC on owner and buyer pages | test | P2 | 2 | ⬜ | — | `pytest tests/core/test_time_display.py` green under 3 TZ env values | KR4.3 |
+| T-083 | M3 | Timestamp audit: stored UTC, shown IST; boundary cases at 23:30 UTC and 18:30 UTC on owner and buyer pages | test | P2 | 2 | ✅ | — | `pytest tests/core/test_time_display.py` green under 3 TZ env values | KR4.3 |
 | T-084 | M3 | Refuse JSON bodies nested deeper than 64 levels with 422, not RecursionError | fix | P1 | 2 | ✅ | — | `pytest tests/core/test_json_depth.py`: depth 10,000 body → 422 on 5 routes | KR4.3 |
 | T-085 | M3 | Integer paise audit: every money column write goes through `to_paise`; grep test fails on a raw float insert | test | P2 | 2 | ✅ | — | `pytest tests/core/test_money_writes.py` green | KR1.2 |
 | T-086 | M3 | Cookie flag matrix: every `set_cookie` call is HttpOnly + SameSite and Secure on https (AST test) | test | P1 | 2 | ✅ | — | `pytest tests/core/test_cookie_flags.py` green; fails when a flag is dropped (mutant) | KR4.3,R-005 |
@@ -113,30 +113,30 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-107 | M3 | Read-only or full data directory at start: preflight reports a clear failure, no traceback | fix | P2 | 2 | ✅ | — | `pytest tests/core/test_data_dir_failures.py` green | KR3.1 |
 | T-108 | M3 | SIGTERM during a reminder pass: the pass finishes the current buyer, releases the lease, exit code 0 | test | P1 | 3 | ✅ | — | `pytest tests/core/test_worker_sigterm.py` green (subprocess test) | KR3.3,KR3.1 |
 | T-109 | M3 | Architecture doc refresh: module map after the `api.py` split, `envcfg`, `export_all`, `limits` | docs | P3 | 2 | ✅ | — | `docs/Architecture.md` names every `dueclock/core/*.py` module (checked by test) | R-012 |
-| T-110 | M3 | Key-leak incident drill: runbook steps run against a sandbox tenant (create, contain, new key, audit) | test | P1 | 3 | ⬜ | — | `pytest tests/core/test_incident_drill.py` runs the runbook commands and checks results | R-005,KR4.3 |
+| T-110 | M3 | Key-leak incident drill: runbook steps run against a sandbox tenant (create, contain, new key, audit) | test | P1 | 3 | ✅ | — | `pytest tests/core/test_incident_drill.py` runs the runbook commands and checks results | R-005,KR4.3 |
 | T-111 | M3 | Env-var drift test: every `DUECLOCK_*` name in code appears in `docs/CLI_and_Config.md` and `deploy/README_DEPLOY.md` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_env_docs.py` green | KR4.2 |
 | T-112 | M3 | Preflight sanity ranges: warn on idle minutes >720, connections >5,000, statement timeout <1,000 ms | feat | P3 | 2 | ✅ | — | `pytest tests/core/test_deploy.py -k ranges` green | KR3.1 |
 | T-113 | M3 | Expose the build id (git sha) in `/v1/ready` so `verify_deployment.py` can compare with the pushed commit | feat | P2 | 2 | ✅ | — | `pytest tests/core/test_ready_build.py` green; `scripts/verify_deployment.py` prints the id | KR3.1,R-003 |
 | T-114 | M3 | Container: Dockerfile rules asserted by test (non-root user, HEALTHCHECK on `/v1/health`, pinned base image, production mode) | ci | P2 | 2 | ✅ | — | `pytest tests/core/test_dockerfile.py` parses the Dockerfile and asserts USER and HEALTHCHECK | KR3.1 |
 | T-115 | M3 | Actions pinned by commit SHA in all workflows, asserted by a test | ci | P2 | 2 | ✅ | — | `pytest tests/core/test_workflow_pins.py` green | R-005 |
 | T-116 | M3 | `.github/dependabot.yml` for pip and github-actions weekly | ci | P3 | 1 | ✅ | — | YAML parses; ecosystems listed (test) | R-005,KR4.1 |
-| T-117 | M3 | CHANGELOG check: dates ascend, no empty days, every entry ≤ 300 chars | test | P3 | 1 | ⬜ | — | `pytest tests/core/test_changelog.py` green | KR4.2 |
+| T-117 | M3 | CHANGELOG check: dates ascend, no empty days, every entry ≤ 300 chars | test | P3 | 1 | ✅ | — | `pytest tests/core/test_changelog.py` green | KR4.2 |
 | T-118 | M3 | `check_os_files.py` also validates the LOG.md line format (date, text and result separated by bars) | test | P3 | 2 | ✅ | — | `python3 scripts/check_os_files.py` fails on a malformed LOG.md line (test) | KR4.2 |
 | T-119 | M3 | Request-id header on every response and in every log line of that request | feat | P1 | 3 | ✅ | — | `pytest tests/core/test_request_id.py`: header present, inbound id echoed if valid, appears in log record | KR3.1,KR4.3 |
-| T-120 | M3 | Optional JSON log lines (`DUECLOCK_LOG_JSON=1`) with level, time, request id, route, status, ms | feat | P2 | 3 | ⬜ | — | `pytest tests/core/test_json_logs.py` parses 10 lines as JSON | KR3.1 |
+| T-120 | M3 | Optional JSON log lines (`DUECLOCK_LOG_JSON=1`) with level, time, request id, route, status, ms | feat | P2 | 3 | ✅ | — | `pytest tests/core/test_json_logs.py` parses 10 lines as JSON | KR3.1 |
 | T-121 | M3 | Rate-limit headers (`X-RateLimit-Limit/Remaining/Reset`) on `/v1` responses | feat | P3 | 2 | ✅ | — | `pytest tests/core/test_rate_headers.py` green | KR3.1 |
 | T-122 | M3 | Pagination for `/v1/invoices` and `/v1/credits` (`limit`, `cursor`) with stable order | feat | P1 | 5 | ✅ | — | `pytest tests/core/test_pagination.py`: 5,000 rows read in pages of 200 with no gaps or repeats; docs regenerated | A-007,R-011 |
 | T-123 | M3 | ETag/If-None-Match on `/v1/invoices` and `/v1/invoices/{id}` (304 when unchanged) | feat | P3 | 3 | ✅ | — | `pytest tests/core/test_etag.py` green | R-011 |
 | T-124 | M3 | OpenAPI examples for the 10 most used routes (sync, adjustments, settlement, credits import) | docs | P3 | 3 | ⬜ | — | `docs/openapi.json` has examples on 10 operations (test counts) | KR2.3 |
-| T-125 | M3 | Webhook event catalogue generated into docs (event names, payload fields) with a drift test | docs | P3 | 3 | ⬜ | — | `pytest tests/core/test_event_catalogue.py` green | KR4.2 |
+| T-125 | M3 | Webhook event catalogue generated into docs (event names, payload fields) with a drift test | docs | P3 | 3 | ✅ | — | `pytest tests/core/test_event_catalogue.py` green | KR4.2 |
 | T-126 | M3 | Metrics for exports, session expiries and refused amounts; alert rule for refused-amount spikes | feat | P3 | 3 | ✅ | — | `pytest tests/core/test_metrics_new.py` green; `deploy/alerts.yml` regenerated | KR3.1 |
 | T-127 | M3 | `noindex` and `no-store` on every `/app` page; `/robots.txt` disallows `/app` and `/p` | test | P2 | 2 | ✅ | — | `pytest tests/core/test_noindex.py` green | KR4.3 |
 | T-128 | M3 | i18n completeness: every English key exists in hi and kn tables or is listed as intentionally English | test | P2 | 2 | ✅ | — | `pytest tests/core/test_i18n_complete.py` green | KR5.2,R-008 |
-| T-129 | M3 | Long-word overflow check: Hindi/Kannada buyer page at 320 px with 60-character words, no horizontal scroll | test | P2 | 3 | ⬜ | — | `pytest tests/core/test_long_words.py` asserts `overflow-wrap` rules; browser check logged | KR5.2,KR4.3 |
-| T-130 | M3 | Focus-visible and reduced-motion rules asserted in the shared stylesheet | test | P3 | 1 | ⬜ | — | `pytest tests/core/test_css_a11y_rules.py` green | KR4.3 |
-| T-131 | M3 | Heading order and landmark check on every owner and buyer page (one h1, no skipped levels) | test | P2 | 3 | 🟥 | — | `pytest tests/core/test_headings.py` green on 20 pages | KR4.3 |
-| T-132 | M3 | Form label audit: every input has a label or aria-label on every page | test | P2 | 2 | 🟥 | — | `pytest tests/core/test_labels.py` green | KR4.3 |
-| T-133 | M3 | Field-level server errors: `aria-invalid` and message beside the field on the 6 most used owner forms (T-075 first slice) | feat | P2 | 5 | ⬜ | T-075 | `pytest tests/core/test_owner_ui.py -k invalid` green for 6 forms | KR4.3 |
+| T-129 | M3 | Long-word overflow check: Hindi/Kannada buyer page at 320 px with 60-character words, no horizontal scroll | test | P2 | 3 | ✅ | — | `pytest tests/core/test_long_words.py` asserts `overflow-wrap` rules; browser check logged | KR5.2,KR4.3 |
+| T-130 | M3 | Focus-visible and reduced-motion rules asserted in the shared stylesheet | test | P3 | 1 | ✅ | — | `pytest tests/core/test_css_a11y_rules.py` green | KR4.3 |
+| T-131 | M3 | Heading order and landmark check on every owner and buyer page (one h1, no skipped levels) | test | P2 | 3 | ✅ | — | `pytest tests/core/test_headings.py` green on 20 pages | KR4.3 |
+| T-132 | M3 | Form label audit: every input has a label or aria-label on every page | test | P2 | 2 | ✅ | — | `pytest tests/core/test_labels.py` green | KR4.3 |
+| T-133 | M3 | Field-level server errors: `aria-invalid` and message beside the field on the 6 most used owner forms (T-075 first slice) | feat | P2 | 5 | ✅ | T-075 | `pytest tests/core/test_owner_ui.py -k invalid` green for 6 forms | KR4.3 |
 | T-134 | M3 | Type-hint gate: `mypy --strict` on `clock.py`, `rules.py`, `adjustments.py`, `settlement.py` with 0 errors | ci | P3 | 4 | ✅ | — | `python3 -m mypy --strict dueclock/core/clock.py …` prints 0 errors | KR1.2,R-001 |
 | T-135 | M3 | Complexity report: list functions with cyclomatic complexity >15 in `dueclock/core` and split the worst 3 | refactor | P3 | 5 | ⬜ | — | `scripts/complexity.py` prints ≤0 functions >15 in the 3 files; tests green | R-012 |
 | T-136 | M3 | Split `store.py` (≈2,000 lines) into modules by area behind the same `TenantStore` interface (first slice: privacy and disputes) | refactor | P3 | 8 | ⬜ | — | `pytest tests -q` green; `store.py` ≤1,700 lines | R-012 |
@@ -151,7 +151,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-145 | M3 | Count refused amounts from owner-screen forms (adjustment, settlement) | feat | P3 | 2 | ✅ | — | counter test per form | KR3.1 |
 | T-146 | M3 | Refused-amount and expiry metrics across worker processes (MULTIPROC) | test | P2 | 2 | ✅ | — | aggregate test | KR3.1 |
 | T-147 | M3 | Runbook entry for every alert in `alerts.yml`, checked by test | docs | P2 | 1 | ✅ | — | test: each alert name appears | KR3.1 |
-| T-148 | M3 | Every `/p/` and `/app` response carries security headers (CSP, nosniff, frame denial) | test | P1 | 2 | 🟥 | — | route-walk test | KR4.3 |
+| T-148 | M3 | Every `/p/` and `/app` response carries security headers (CSP, nosniff, frame denial) | test | P1 | 2 | ✅ | — | route-walk test | KR4.3 |
 | T-149 | M3 | Route walk: every GET without credentials is 401/303/public-listed | test | P2 | 2 | ✅ | — | test with explicit public list | KR4.3 |
 | T-150 | M3 | Direct tests for bank_routes, buyer_routes, reminder_routes, scan_ui error paths | test | P1 | 1 | ✅ | — | branch coverage >=90% on each | R-009 |
 | T-151 | M3 | Coverage report for `dueclock/core`; test the 10 least covered branches | test | P1 | 3 | ✅ | — | coverage output in LOG.md | R-009 |
@@ -159,9 +159,9 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-153 | M3 | Review 8 `except Exception` in store.py likewise | refactor | P2 | 2 | ✅ | — | each logs or narrows | KR3.1 |
 | T-154 | M3 | Split owner_ui.py (1,325 lines) by area | refactor | P3 | 5 | ⬜ | — | file <=800; suites green | R-012 |
 | T-155 | M3 | Perf budget in CI: `perf_check.py --records 5000` | test | P2 | 2 | ⬜ | — | workflow step seen failing on a planted budget | R-011 |
-| T-156 | M3 | Re-sync of 5,000 unchanged records within 10 s | test | P2 | 2 | ⬜ | — | perf_check prints PASS | R-011 |
+| T-156 | M3 | Re-sync of 5,000 unchanged records within 10 s | test | P2 | 2 | ✅ | — | perf_check prints PASS | R-011 |
 | T-157 | M3 | Sync budget on PostgreSQL | test | P2 | 2 | ⬜ | — | PASS on PG 16 | R-011 |
-| T-158 | M3 | Page timings at 20,000 invoices; fix the worst | test | P2 | 3 | ⬜ | — | perf_check 20000 worst <=10 s | G5 |
+| T-158 | M3 | Page timings at 20,000 invoices; fix the worst | test | P2 | 3 | ✅ | — | perf_check 20000 worst <=10 s | G5 |
 | T-159 | M3 | Response size cap: /v1/invoices without limit at 20,000 rows | test | P2 | 2 | ⬜ | — | documented default or cap test | R-011 |
 | T-160 | M3 | Property test: paise conservation across adjustment, settlement, matching | test | P2 | 2 | ✅ | — | 200 cases green | KR1.2 |
 | T-161 | M3 | Leap day, year end and IST midnight around due dates | test | P2 | 2 | ✅ | — | boundary tests green | KR1.2 |
@@ -169,10 +169,10 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-163 | M3 | Webhook SSRF: IPv6-mapped, redirects, DNS rebinding | test | P2 | 2 | ✅ | — | hostile URL table refused | R-005 |
 | T-164 | M3 | CSV formula neutralisation on every CSV export | test | P2 | 2 | ⬜ | — | route-walk test | KR4.3 |
 | T-165 | M3 | No personal data in any metric label | test | P3 | 1 | ✅ | — | render after rich flow has none | R-006 |
-| T-166 | M3 | Preflight and docs name every env var default identically | test | P3 | 2 | ⬜ | — | drift test | KR4.2 |
+| T-166 | M3 | Preflight and docs name every env var default identically | test | P3 | 2 | ✅ | — | drift test | KR4.2 |
 | T-167 | M3 | Secrets never in error pages or 422 bodies on owner forms | test | P3 | 2 | ✅ | — | sweep test | KR4.3 |
-| T-168 | M3 | Remove unused imports and dead code (vulture/pyflakes) once peer edits land | chore | P3 | 1 | ⬜ | — | pyflakes clean | R-012 |
-| T-169 | M3 | Add pyflakes gate to CI | ci | P3 | 1 | ⬜ | — | seen failing on planted case | R-009 |
+| T-168 | M3 | Remove unused imports and dead code (vulture/pyflakes) once peer edits land | chore | P3 | 1 | ✅ | — | pyflakes clean | R-012 |
+| T-169 | M3 | Add pyflakes gate to CI | ci | P3 | 1 | ✅ | — | seen failing on planted case | R-009 |
 | T-170 | M3 | Owner forms: every numeric field survives inf, nan, 1e400, 10k digits | test | P1 | 2 | ✅ | — | sweep over all POST forms: no 500 | KR4.3 |
 | T-171 | M3 | Owner and API date fields survive year 0, 9999, 31 Feb, huge strings | test | P1 | 2 | ✅ | — | sweep: no 500 | KR4.3 |
 | T-172 | M3 | API query parameters fuzz (limit, cursor, days, as_of) on every GET | test | P1 | 2 | ✅ | — | no 500 | KR4.3 |
@@ -185,7 +185,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-179 | M3 | Public link rate limit cannot be bypassed with spoofed X-Forwarded-For when proxy untrusted | test | P2 | 2 | ✅ | — | test | R-005 |
 | T-180 | M3 | Revoked and expired links: statement, csv, recon, dispute file routes all refuse | test | P1 | 2 | ✅ | — | matrix test | R-006 |
 | T-181 | M3 | Erasure removes buyer data from webhook outbox and snapshots | test | P2 | 2 | ✅ | — | test | R-006 |
-| T-182 | M3 | Export zip contains no secrets (keys, webhook secrets, password hashes) | test | P2 | 1 | 🟥 | — | test | R-005 |
+| T-182 | M3 | Export zip contains no secrets (keys, webhook secrets, password hashes) | test | P2 | 1 | ✅ | — | test | R-005 |
 | T-183 | M3 | Evidence download content types cannot run script (nosniff, attachment) | test | P2 | 2 | ✅ | — | test | R-005 |
 | T-184 | M3 | PDF and CSV upload bombs are bounded in time and memory | test | P2 | 2 | ✅ | — | test with budget | R-005 |
 | T-185 | M3 | Webhook secret never appears in API reads, logs or export | test | P1 | 2 | ✅ | — | test | R-005 |
@@ -206,7 +206,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-200 | M3 | store.py uncovered statements on SQLite | test | P2 | 3 | ⬜ | — | coverage >=95% | R-009 |
 | T-201 | M3 | owner_ui.py uncovered statements | test | P3 | 2 | ⬜ | — | coverage >=95% | R-009 |
 | T-202 | M3 | api.py uncovered statements | test | P3 | 2 | ⬜ | — | coverage >=98% | R-009 |
-| T-203 | M3 | Coverage floor gate in CI (core >=90%) | ci | P2 | 2 | ⬜ | — | seen failing on planted case | R-009 |
+| T-203 | M3 | Coverage floor gate in CI (core >=90%) | ci | P2 | 2 | ✅ | — | seen failing on planted case | R-009 |
 | T-204 | M3 | Branch coverage reported in CI summary | ci | P2 | 1 | ⬜ | — | workflow step | R-009 |
 | T-205 | M3 | mypy gate covers paging, limits, csvsafe, reqid, tokens | ci | P2 | 1 | ✅ | — | 0 errors | R-012 |
 | T-206 | M3 | mypy --strict on metrics.py and scheduler.py | ci | P3 | 3 | ✅ | — | 0 errors | R-012 |
@@ -222,7 +222,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | T-216 | M3 | Connector guide: ETag reuse with the SDKs | docs | P3 | 1 | ✅ | — | example runs | KR4.2 |
 | T-217 | M3 | Every API example in docs executes against the sandbox | docs | P3 | 2 | ⬜ | — | test | KR4.2 |
 | T-218 | M3 | Metrics render stays under 100 KB with every route exercised | test | P2 | 2 | ⬜ | — | test | R-011 |
-| T-219 | M3 | Memory stays flat over 10,000 requests (idempotency, rate buckets, ETag) | test | P2 | 2 | ⬜ | — | tracemalloc test | R-011 |
+| T-219 | M3 | Memory stays flat over 10,000 requests (idempotency, rate buckets, ETag) | test | P2 | 2 | ✅ | — | tracemalloc test | R-011 |
 | T-220 | M3 | Bound the in-memory rate-limit and public-post maps | fix | P2 | 2 | ✅ | — | size test with many keys | R-011 |
 | T-221 | M3 | Thread safety: 8 threads hammering metrics, marks and ETag routes | test | P2 | 2 | ✅ | — | no error | R-011 |
 | T-222 | M3 | SQLite under 8 concurrent writers: no 500 (503 with Retry-After at worst) | test | P2 | 2 | ✅ | — | test | KR3.1 |
@@ -241,14 +241,14 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 | M0 | history (done, no tracked tasks) | 100% | 0 h open |
 | M1 | history (done, no tracked tasks) | 100% | 0 h open |
 | M2 | 2/2 | 100% | 0 h open |
-| M3 | 165/211 | 78% | 117 h open |
+| M3 | 185/211 | 88% | 72 h open |
 | M4 | 0/7 | 0% | 6 h open |
 | M5 | 0/4 | 0% | 15 h open |
 | M6 | 0/0 | 0% | 0 h open |
 <!-- progress:end -->
 
 ## Blockers
-PR #1 merge is the owner's call; confirm CI on the branch head first.
+PR #1 merge is the owner's call: merge only on a green head (last green a29d536; 2d34a4e failed on PostgreSQL, B-035).
 T-013..T-019: owner/reviewer/partner inputs (see plan.md critical path). Owner's own Python still has the old packages: run `python3 -m pip install -r requirements-dev.txt` (or use a venv) or the docs-drift test fails there (openapi.json differs per FastAPI version).
 
 ## Decisions pending (owner)
@@ -258,6 +258,7 @@ Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot 
 Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20), R-002 (16), R-003 (16).
 
 ## Changelog
+- 2026-12-25: T-074 done (31cbc14); B-034 secret scanner read no files, fixed, history scan clean; B-035 NUL input failed on PostgreSQL only, fixed in a29d536. DoD: new CI gates must be seen failing.
 - 2026-12-24: T-065, T-070 done; T-063, T-068 partial (LOG.md); D-014 recorded.
 - 2026-12-24: T-072, T-073 done in 17e072c (U14..U19); added T-075. Full SQLite suite on the working tree: 938 passed, 25 skipped, so the earlier failing test is fixed.
 - 2026-12-23: D-014 accepted; M3 closed (CI green at bd63eca, T-059 done, dependency audit clean). Open M3 tasks are stretch.
@@ -290,4 +291,4 @@ Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20),
 - 2026-11-28: session audits T-021..T-029 done; SQLite 879, PG 906/891/893 (LOG.md).
 
 ## Next 5 actions
-1. Owner: merge PR #1 and watch the first gated deploy (T-071). 2. T-074 export link. 3. Finish T-063, T-068 browser checks. 4. Owner: T-013 real-Tally check, T-014 reviewer booking. 5. Owner: T-016 hosting account, then T-036.
+1. Owner: merge PR #1 once CI is green; watch the first gated deploy (T-071). 2. T-075 field-level errors. 3. Owner: T-013 real-Tally check. 4. Owner: T-014 reviewer booking. 5. Owner: T-016 hosting account, then T-036.

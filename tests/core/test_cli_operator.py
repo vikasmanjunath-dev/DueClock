@@ -1,4 +1,5 @@
 """More operator commands run in-process (T-151)."""
+import os
 import sys
 
 import pytest
@@ -58,6 +59,7 @@ def test_adviser_password_is_asked_twice(cmd, monkeypatch):
     assert code == 0 and "a@example.com" in out and "correct horse" not in out
 
 
+@pytest.mark.skipif(bool(os.environ.get("DUECLOCK_TEST_PG_CONTROL")), reason="file backups cover a SQLite control database; a PostgreSQL one is backed up with pg_dump")
 def test_backup_commands_stop_when_done(cmd, tmp_path, monkeypatch):
     monkeypatch.setenv("DUECLOCK_MASTER_KEYS", vault.generate_key("k1"))
     make(cmd)

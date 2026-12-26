@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional
 
 BACKOFF_BASE_S = 30
 BACKOFF_CAP_S = 6 * 3600
@@ -47,19 +47,29 @@ class LocalStore:
 
     # ---- queue
     def enqueue(self, payload: Dict[str, Any], now: Optional[datetime] = None) -> str:
-        now = now or utcnow()
-        bid = uuid.uuid4().hex
         with self.lock:
-            self.conn.execute("INSERT INTO batches VALUES (?,?,?,?,0,?,'pending',NULL)",
-                              (bid, iso(now), json.dumps(payload), len(payload.get("records", [])), iso(now)))
+            bid = self._insert(payload, now or utcnow())
             self.conn.commit()
         return bid
 
+    def _insert(self, payload: Dict[str, Any], now: datetime) -> str:
+        bid = uuid.uuid4().hex
+        self.conn.execute("INSERT INTO batches VALUES (?,?,?,?,0,?,'pending',NULL)",
+                          (bid, iso(now), json.dumps(payload), len(payload.get("records", [])), iso(now)))
+        return bid
+
     def due_batches(self, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+        """What may be sent now, oldest first. It stops at the first batch still waiting to be retried: a newer batch sent ahead of an older one would be overwritten by its
+        stale figures, and a paid bill could open again."""
         now = now or utcnow()
         with self.lock:
-            rows = self.conn.execute("SELECT * FROM batches WHERE status='pending' AND next_attempt_at <= ? ORDER BY created_at", (iso(now),)).fetchall()
-        return [dict(r) | {"payload": json.loads(r["payload"])} for r in rows]
+            rows = self.conn.execute("SELECT * FROM batches WHERE status='pending' ORDER BY created_at, rowid").fetchall()
+        out = []
+        for r in rows:
+            if r["next_attempt_at"] > iso(now):
+                break
+            out.append(dict(r) | {"payload": json.loads(r["payload"])})
+        return out
 
     def mark_sent(self, batch_id: str) -> None:
         with self.lock:
@@ -89,12 +99,28 @@ class LocalStore:
             self.conn.commit()
 
     def replace_batch(self, batch_id: str, payloads: List[Dict[str, Any]], now: Optional[datetime] = None) -> None:
-        """Swap one batch for smaller ones (used when the server says the payload is too large)."""
-        with self.lock:
+        """Swap one batch for smaller ones (used when the server says the payload is too large). One transaction: a crash keeps the original."""
+        now = now or utcnow()
+        with self.lock, self.conn:
+            row = self.conn.execute("SELECT created_at FROM batches WHERE id=?", (batch_id,)).fetchone()
             self.conn.execute("DELETE FROM batches WHERE id=?", (batch_id,))
-            self.conn.commit()
-        for p in payloads:
-            self.enqueue(p, now)
+            for p in payloads:
+                bid = self._insert(p, now)
+                if row is not None:                          # the halves keep the original's place in the queue
+                    self.conn.execute("UPDATE batches SET created_at=? WHERE id=?", (row["created_at"], bid))
+
+    def requeue_dead(self, now: Optional[datetime] = None, key_of: Optional[Callable[[Dict[str, Any]], Optional[str]]] = None) -> int:
+        """Put dead batches back in the queue, after the cause (address, key, server fault) has been fixed. With ``key_of``, each bill in them is first replaced by the latest
+        figures read for it, so that weeks-old amounts are not sent over newer ones."""
+        with self.lock, self.conn:
+            if key_of is not None:
+                latest = {r["key"]: json.loads(r["record"]) for r in self.conn.execute("SELECT key, record FROM snapshot").fetchall()}
+                for b in self.conn.execute("SELECT id, payload FROM batches WHERE status='dead'").fetchall():
+                    p = json.loads(b["payload"])
+                    p["records"] = [latest.get(key_of(x), x) for x in p.get("records", [])]
+                    self.conn.execute("UPDATE batches SET payload=? WHERE id=?", (json.dumps(p), b["id"]))
+            return self.conn.execute("UPDATE batches SET status='pending', attempts=0, next_attempt_at=?, last_error=NULL WHERE status='dead'",
+                                     (iso(now or utcnow()),)).rowcount
 
     def queue_stats(self) -> Dict[str, int]:
         with self.lock:

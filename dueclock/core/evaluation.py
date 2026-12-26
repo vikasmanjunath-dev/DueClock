@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Dict, Optional
 
-from .adjustments import Adjustment
+from .adjustments import Adjustment, without_repeats
 from .clock import ClockResult, InvoiceFacts, SupplierFacts, evaluate
 from .rates import RateTable
 from .store import to_rupees
@@ -20,10 +20,12 @@ def facts_from_row(row: Dict[str, Any], supplier: Optional[Dict[str, Any]]):
         category=(supplier or {}).get("category") or "UNKNOWN", activity=(supplier or {}).get("activity") or "UNKNOWN",
         udyam_registration_date=_d((supplier or {}).get("udyam_registration_date")),
     )
-    adjs = tuple(Adjustment(a["kind"], date.fromisoformat(a["event_date"]), to_rupees(a["paise"]), bool(a.get("approximate"))) for a in (row.get("adjustments") or []))
+    owed_paise = max(0, row["outstanding_paise"] - int(row.get("unposted_paise") or 0))
+    records = without_repeats(row["adjustments"], row["amount_paise"] - owed_paise) if row.get("adjustments") else []
+    adjs = tuple(Adjustment(a["kind"], date.fromisoformat(a["event_date"]), to_rupees(a["paise"]), bool(a.get("approximate"))) for a in records)
     facts = InvoiceFacts(
         invoice_date=date.fromisoformat(row["invoice_date"]), delivery_date=_d(row["delivery_date"]), acceptance_date=_d(row.get("acceptance_date")),
-        outstanding=to_rupees(max(0, row["outstanding_paise"] - int(row.get("unposted_paise") or 0))), has_written_agreement=bool(row["buyer_agreement"]), agreed_credit_days=int(row["agreed_credit_days"] or row.get("buyer_agreed_days") or 0),
+        outstanding=to_rupees(owed_paise), has_written_agreement=bool(row["buyer_agreement"]), agreed_credit_days=int(row["agreed_credit_days"] or row.get("buyer_agreed_days") or 0),
         original_amount=to_rupees(row["amount_paise"]) if adjs else None, adjustments=adjs,
     )
     return facts, sup

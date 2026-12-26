@@ -7,7 +7,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import hmac
 import os
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -30,7 +29,7 @@ from .buyer_page import fmt_date
 from .metrics import REGISTRY
 from .http_extras import form_amount
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
-from .tokens import SessionSigner, TokenSigner
+from .tokens import SessionSigner, TokenSigner, same
 
 COOKIE = "dc_session"
 SESSION_HOURS = 12
@@ -182,7 +181,7 @@ def invoice_data(store: TenantStore, u: UiContext, row: Dict[str, Any]) -> Dict[
                 "dispute_resolved": __import__("dueclock.core.disputes", fromlist=["label"]).label(p)}.get(e["kind"], e["kind"])
         tl.append({"at": e["at"], "text": text})
     tl.sort(key=lambda x: x["at"], reverse=True)
-    return {"view": v, "badges": _badges(row, v, today), "opted_in": bool(row.get("opt_in_at") and not row.get("opted_out_at")), "paused": bool(row["paused"]),
+    return {"view": v, "badges": _badges(row, v, today), "opted_in": bool(row.get("opt_in_at") and not row.get("opted_out_at")), "opted_out_at": row.get("opted_out_at"), "paused": bool(row["paused"]),
             "rates_checked": getattr(u.rates, "verified_through", None), "dispute_days": (__import__("dueclock.core.disputes", fromlist=["age_days"]).age_days(store.events_for_invoice(row["id"]), u.now_fn()) if row["status"] == "DISPUTED" else None), "agreement": bool(row["buyer_agreement"]), "tally_days": int(row.get("agreed_credit_days") or 0), "curve": u.clock_curve(store, row, today) if u.clock_curve else None, "prediction": next((p for p in u.predictions(store, today)["predictions"] if p["invoice_id"] == row["id"]), None) if u.predictions else None, "evidence": store.list_evidence(row["id"]), "extractions": store.list_extractions(row["id"]), "adjustments": store.list_adjustments(row["id"]), "promises": (u.promise_stats(store, today).get(row["buyer_id"]) if u.promise_stats else None), "terms": store.list_terms(row["buyer_id"])[:5], "pack": __import__("dueclock.core.packs", fromlist=["current"]).current(store), "agreement_from": row.get("buyer_agreement_from"), "link_url": link_url, "link_expires": link_exp or "", "link_views": views,
             "next_step": _next_step(store, row, v["clock"], today), "timeline": tl[:60]}
 
@@ -213,6 +212,11 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         q = f"?msg={msg}" if msg else (f"?err={err}" if err else "")
         return RedirectResponse(path + q, status_code=303)
 
+    def _session_value(tid: str, uid: str, now_s: int) -> str:
+        """A signed session for one account, bound to the credential it has now."""
+        who_ = f"{tid}:{uid}" if uid else tid
+        return u.sessions.issue(f"{who_}~{u.control.credential_stamp(tid, uid)}", now_s + SESSION_HOURS * 3600, now_s)
+
     def _session(request: Request):
         """(tenant id, user or None, nonce) from the cookie; user is None for a tenant-key sign-in (full owner rights)."""
         tok = u.sessions.verify(request.cookies.get(COOKIE), int(u.now_fn().timestamp()), idle_s=number("DUECLOCK_SESSION_IDLE_MINUTES") * 60)       # idle too long: sign in again
@@ -221,7 +225,10 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                 request.state.expiry_counted = True                                # _session runs more than once per request
                 REGISTRY.inc("dueclock_sessions_expired_total")
             return None
-        tid, _, uid = tok[0].partition(":")
+        principal, _, stamp = tok[0].partition("~")
+        tid, _, uid = principal.partition(":")
+        if not same(stamp, u.control.credential_stamp(tid, uid)):       # key rotated or password changed: sign in again
+            return None
         user = None
         if uid.startswith("adv_"):                           # an adviser: one sign-in, many client businesses; rights come from the client's grant
             ad = u.control.get_adviser(uid[4:])
@@ -262,7 +269,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             if role is not None and not rbac.allowed(role, request.method, path):
                 return html(not_found_page().replace("Not found", "Not allowed for your role").replace("<p><a", f"<p>Your role is {role}. Ask an owner if you need this.</p><p><a", 1), 403)
         response = await call_next(request)
-        if path.startswith("/app") and path not in ("/app/login", "/app/logout") and request.cookies.get(COOKIE):
+        replaced = any(h.startswith(COOKIE + "=") for h in response.headers.getlist("set-cookie"))       # account switch or new password
+        if path.startswith("/app") and path not in ("/app/login", "/app/logout") and request.cookies.get(COOKIE) and not replaced:
             fresh = u.sessions.touch(request.cookies.get(COOKIE), int(u.now_fn().timestamp()))
             if fresh and response.status_code < 500:                                  # activity keeps the session alive (up to its 12 h limit)
                 response.set_cookie(COOKIE, fresh, max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
@@ -277,7 +285,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
         f = await form(request)
-        if not hmac.compare_digest(f.get("csrf", ""), a[2]):
+        if not same(f.get("csrf", ""), a[2]):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         return a + (f,)
 
@@ -323,19 +331,18 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         tok = u.sessions.verify(request.cookies.get("dc_oidc"), int(now))
         parts = tok[0].split("|") if tok else []
         q = request.query_params
-        if len(parts) != 4 or parts[0] != "oidc" or not hmac.compare_digest(parts[1], q.get("state", "")) or q.get("error") or not q.get("code"):
+        if len(parts) != 4 or parts[0] != "oidc" or not same(parts[1], q.get("state", "")) or q.get("error") or not q.get("code"):
             return _sso_fail("Sign-in was cancelled or expired. Please try again.", ip, now, recent)
         try:
             email = oidc.complete(cfg, u.public_base_url + "/app/oidc/callback", q["code"], {"state": parts[1], "nonce": parts[2], "verifier": parts[3]}, now)
         except Exception:                                    # noqa: BLE001 - any provider or token problem is a refused sign-in
             return _sso_fail("The sign-in could not be verified. Please try again or use your password.", ip, now, recent)
-        exp = int(now) + SESSION_HOURS * 3600
         hit, adv = u.control.sso_user(email), None
         if hit is None:
             adv = u.control.sso_adviser(email)
         if hit is None and adv is None:
             return _sso_fail("You signed in, but there is no DueClock account for that email. Ask the business owner to add you.", ip, now, recent)
-        value = u.sessions.issue(hit[0].tenant_id + ":" + hit[1]["id"], exp, int(now)) if hit else u.sessions.issue("-:adv_" + adv["id"], exp, int(now))
+        value = _session_value(hit[0].tenant_id, hit[1]["id"], int(now)) if hit else _session_value("-", "adv_" + adv["id"], int(now))
         # a short page rather than a redirect: the session cookie is SameSite=Strict, and a navigation that began at the provider would not carry it
         r = HTMLResponse('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + ("/app" if hit else "/app/clients") + '"><title>Signing in</title></head><body><p><a href="' + ("/app" if hit else "/app/clients") + '">Continue</a></p></body></html>', headers=owner_headers())
         r.set_cookie(COOKIE, value, max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
@@ -349,7 +356,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if len(recent) >= LOGIN_LIMIT:
             return html(login_page(limited=True), 429)
         f = await form(request)
-        who = ctx_user = adviser = None
+        ctx_user = adviser = None
         sso_cfg = _sso_cfg()
         if f.get("email") and sso_cfg is not None and sso_cfg.enforce:
             attempts[ip] = recent + [now]
@@ -361,7 +368,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                 adviser = u.control.authenticate_adviser(f.get("email", ""), f.get("password", ""))
                 if adviser:
                     r = RedirectResponse("/app/clients", status_code=303)
-                    r.set_cookie(COOKIE, u.sessions.issue("-:adv_" + adviser["id"], int(now) + SESSION_HOURS * 3600, int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+                    r.set_cookie(COOKIE, _session_value("-", "adv_" + adviser["id"], int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
                     return r
         else:
             ctx = u.control.authenticate(f.get("key", "").strip())
@@ -371,7 +378,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             REGISTRY.inc("dueclock_failed_signins_total")
             return html(login_page(error=True), 401)
         r = RedirectResponse("/app", status_code=303)
-        r.set_cookie(COOKIE, u.sessions.issue(ctx.tenant_id + (":" + ctx_user["id"] if ctx_user else ""), int(now) + SESSION_HOURS * 3600, int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+        r.set_cookie(COOKIE, _session_value(ctx.tenant_id, ctx_user["id"] if ctx_user else "", int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
         return r
 
     @app.post("/app/logout")
@@ -422,7 +429,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     def _issue(adviser_id: str, tid: str, request: Request) -> RedirectResponse:
         r = RedirectResponse("/app" if tid != "-" else "/app/clients", status_code=303)
-        r.set_cookie(COOKIE, u.sessions.issue(f"{tid}:adv_{adviser_id}", int(u.now_fn().timestamp()) + SESSION_HOURS * 3600, int(u.now_fn().timestamp())), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+        r.set_cookie(COOKIE, _session_value(tid, "adv_" + adviser_id, int(u.now_fn().timestamp())), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
         return r
 
     def _client_rows(a):
@@ -456,7 +463,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         from urllib.parse import parse_qs as _pq
         f = _pq((await request.body())[:20000].decode("utf-8", "ignore"), keep_blank_values=True)
         one = lambda k: (f.get(k) or [""])[0]
-        if not hmac.compare_digest(one("csrf"), a[1]):
+        if not same(one("csrf"), a[1]):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         action, picked = one("action"), list(dict.fromkeys(f.get("tenant") or []))
         note = None
@@ -533,7 +540,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         a = _adviser(request)
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
-        if not hmac.compare_digest((await form(request)).get("csrf", ""), a[1]) or u.control.get_grant(a[0]["id"], tenant_id) is None:
+        if not same((await form(request)).get("csrf", ""), a[1]) or u.control.get_grant(a[0]["id"], tenant_id) is None:
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         ctx = u.control.context_by_id(tenant_id)
         u.control.store_for(ctx).audit(a[0]["email"], "adviser.open", f"opened as {u.control.get_grant(a[0]['id'], tenant_id)}")
@@ -544,7 +551,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         a = _adviser(request)
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
-        if not hmac.compare_digest((await form(request)).get("csrf", ""), a[1]):
+        if not same((await form(request)).get("csrf", ""), a[1]):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         return _issue(a[0]["id"], "-", request)
 
@@ -614,6 +621,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if isinstance(g, (HTMLResponse, RedirectResponse)):
             return g
         store, ctx, _, f = g
+        me = _session(request)
         try:
             u.control.update_user(ctx.tenant_id, user_id, role=f.get("role") or None, active=(f.get("active") == "yes") if f.get("active") in ("yes", "no") else None, password=f.get("password") or None)
         except LookupError:
@@ -621,7 +629,10 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         except ValueError as e:
             return back("/app/users", err="user_" + ("password" if "password" in str(e) else "last_owner" if "owner" in str(e) else "invalid"))
         store.audit(request.state.actor, "user.update", f"{user_id} role={f.get('role') or '-'} active={f.get('active') or '-'} password={'changed' if f.get('password') else '-'}")
-        return back("/app/users", "user_updated")
+        done = back("/app/users", "user_updated")
+        if f.get("password") and me and me[1] and me[1].get("id") == user_id and not me[1].get("adviser"):       # your own new password keeps you in
+            done.set_cookie(COOKIE, _session_value(ctx.tenant_id, user_id, int(u.now_fn().timestamp())), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+        return done
 
     @app.get("/app/privacy", response_class=HTMLResponse)
     def privacy_view(request: Request):
@@ -797,7 +808,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         w = csv.writer(buf)
         w.writerow(["seq", "at", "actor", "action", "detail", "prev_hash", "entry_hash"])
         for r in a[0].audit_export():
-            w.writerow([r["seq"], r["at"], r["actor"], r["action"], _csv_cell(r["detail"]), r["prev_hash"], r["entry_hash"]])
+            w.writerow([r["seq"], r["at"], _csv_cell(r["actor"]), r["action"], _csv_cell(r["detail"]), r["prev_hash"], r["entry_hash"]])
         return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="audit.csv"'})
 
     @app.get("/app/report", response_class=HTMLResponse)
@@ -963,11 +974,13 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         from . import rulings as _rl
         q = dict(request.query_params)
         v = u.invoice_view(row, a[0].get_supplier(), u.today_fn(), u.rates)
-        num = lambda k: float(q[k].replace(",", "")) if q.get(k, "").strip() else None
+        from .schemas import SettlementIn
+        num = lambda k: q[k].replace(",", "").strip() if q.get(k, "").strip() else None
         try:
             facts, sup = facts_from_row(row, a[0].get_supplier())
-            res = settle(facts, sup, u.today_fn(), u.rates, _rl.current(), pay_on=date.fromisoformat(q["pay_on"]) if q.get("pay_on") else None, pay_amount=num("pay_amount"),
-                         waive_interest_pct=num("waive") or 0.0, early_discount_pct=num("discount") or 0.0)
+            what = SettlementIn(pay_on=q.get("pay_on") or None, pay_amount=num("pay_amount"), waive_interest_pct=num("waive") or 0.0, early_discount_pct=num("discount") or 0.0)     # the same bounds as the API
+            res = settle(facts, sup, u.today_fn(), u.rates, _rl.current(), pay_on=what.pay_on, pay_amount=what.pay_amount,
+                         waive_interest_pct=what.waive_interest_pct, early_discount_pct=what.early_discount_pct)
             return html(settlement_page(v, res, q, a[1].name))
         except (ValueError, KeyError):
             return html(settlement_page(v, {}, q, a[1].name, "Please check the numbers: percentages 0 to 100, a positive part payment, and a valid date."), 400)
@@ -994,7 +1007,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             return RedirectResponse("/app/login", status_code=303)
         store, _, csrf = a
         fm = await request.form()
-        if not hmac.compare_digest(str(fm.get("csrf", "")), csrf):
+        if not same(str(fm.get("csrf", "")), csrf):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         if store.get_invoice(invoice_id) is None or u.store_evidence is None:
             return html(not_found_page(), 404)
@@ -1108,7 +1121,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         problems = None
         if request.method == "POST":
             f = await form(request)
-            if not hmac.compare_digest(f.get("csrf", ""), csrf):
+            if not same(f.get("csrf", ""), csrf):
                 return html(not_found_page().replace("Not found", "Request not allowed"), 403)
             edited = f.get("text", "")[:20000]
             problems = NT.check_text(edited, kind, view, sup, u.today_fn())
@@ -1136,7 +1149,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             except ValueError:
                 days = 0
             if not 1 <= days <= 45:                                   # unlike the clamped agreement form, a number outside the law's range is refused, not silently changed
-                return ("", "invalid")
+                return ("", "invalid_days")
             if s.create_terms_offer(r["buyer_id"], days, f.get("note", ""), request.state.actor, (s.get_supplier() or {}).get("business_name") or "the seller") is None:
                 return ("", "invalid")
             return "terms_offered"
@@ -1175,7 +1188,19 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     async def act_adjustment(invoice_id: str, request: Request):
         def fn(s, r, f):
             try:
-                u.add_adjustment(s, invoice_id, f.get("kind", ""), date.fromisoformat(f.get("date", "")), form_amount(f.get("amount")), (f.get("note") or "")[:200], "owner screen")
+                on = date.fromisoformat(f.get("date", ""))
+            except ValueError:
+                return ("", "invalid_date")
+            if on > u.today_fn():
+                return ("", "invalid_date")
+            try:
+                amount = form_amount(f.get("amount"))
+            except ValueError:
+                return ("", "invalid_amount")
+            if not 0 < amount <= 1e9:
+                return ("", "invalid_amount")
+            try:
+                u.add_adjustment(s, invoice_id, f.get("kind", ""), on, amount, (f.get("note") or "")[:200], "owner screen")
             except (ValueError, LookupError):
                 return ("", "invalid")
             return "adjustment"
@@ -1201,7 +1226,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             extra = [c for c in ("sms", "email") if f.get("ch_" + c) == "on"]
             email = (f.get("email") or "").strip() or None
             if (email and not valid_email(email)) or ("email" in extra and not email):
-                return ("", "invalid")                                   # check before recording anything
+                return ("", "invalid_email")                             # check before recording anything
             s.set_opt_in(r["buyer_id"], "owner screen: seller confirms the buyer agreed", u.now_fn().isoformat(timespec="seconds"))
             if extra or email or f.get("preferred") in ("sms", "email"):
                 s.set_contact(r["buyer_id"], email, f.get("preferred") if f.get("preferred") in ("sms", "email") else None, extra, "owner screen")
@@ -1262,7 +1287,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         store, _ctx, csrf = a
         try:
             async with request.form() as fm:
-                if not hmac.compare_digest(str(fm.get("csrf", "")), csrf):
+                if not same(str(fm.get("csrf", "")), csrf):
                     return html(not_found_page().replace("Not found", "Request not allowed"), 403)
                 up = fm.get("file")
                 data = await up.read(5 * 1024 * 1024 + 1) if up is not None and hasattr(up, "read") else b""

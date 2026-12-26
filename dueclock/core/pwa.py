@@ -7,6 +7,8 @@ voice notes are not built.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import struct
 import zlib
@@ -83,8 +85,14 @@ def icon_png(size: int) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + _chunk(b"IDAT", raw) + _chunk(b"IEND", b"")
 
 
+def _offline_csp() -> str:
+    style = OFFLINE_HTML.split("<style>", 1)[1].split("</style>", 1)[0]
+    digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+    return f"default-src 'none'; style-src 'sha256-{digest}'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+
 def assets() -> Dict[str, tuple]:
     """path -> (bytes or str, content type, extra headers)"""
     return {"/app/manifest.webmanifest": (json.dumps(MANIFEST), "application/manifest+json", {}), "/app/pwa.js": (REGISTER_JS, "application/javascript", {}),
-            "/app/sw.js": (SW_JS, "application/javascript", {"Service-Worker-Allowed": "/app", "Cache-Control": "no-cache"}), "/app/offline": (OFFLINE_HTML, "text/html; charset=utf-8", {}),
+            "/app/sw.js": (SW_JS, "application/javascript", {"Service-Worker-Allowed": "/app", "Cache-Control": "no-cache"}), "/app/offline": (OFFLINE_HTML, "text/html; charset=utf-8", {"Content-Security-Policy": _offline_csp()}),
             "/app/icon-192.png": (icon_png(192), "image/png", {}), "/app/icon-512.png": (icon_png(512), "image/png", {})}
