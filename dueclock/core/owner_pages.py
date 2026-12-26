@@ -54,7 +54,7 @@ CSS = ROOT_CSS + BASE_CSS + (
     "header details.more>div{position:absolute;right:0;z-index:5;background:var(--brand);color:var(--brand-link);border:1px solid var(--brand-link);border-radius:var(--r2);padding:var(--s1) var(--s4);display:grid;min-width:11rem}"
     "@media (max-width:640px){header nav{flex-wrap:wrap;overflow:visible}header details.more>div{left:auto}}"
     "@media (min-width:900px){.c:has(>table.stack){overflow:visible}.stack th{position:sticky;top:0;background:var(--surface)}}"
-    ".plot{fill:var(--surface)}.axis-line{stroke:var(--field)}.grid-line{stroke:var(--line)}.axis{fill:var(--muted)}.curve{stroke:var(--accent)}.today{fill:var(--danger-text)}"
+    ".plot{fill:var(--surface)}.axis-line{stroke:var(--field)}.grid-line{stroke:var(--line)}.axis{fill:var(--muted)}.curve{stroke:var(--accent)}.curve2{stroke:var(--danger-text)}.today{fill:var(--danger-text)}"
 )
 CSS_HASH = "sha256-" + base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
 
@@ -565,6 +565,24 @@ def settlement_page(v: Dict[str, Any], res: Dict[str, Any], q: Dict[str, str], s
     return layout("What if", body, active="dash", seller=seller)
 
 
+def _trend(rows: list) -> str:
+    """What is owed and what is late, one point a day, with the change said in words too."""
+    if len(rows) < 2:
+        return '<div class="c"><h2>Owed and late over time</h2><p class="muted">The chart starts once there are two days of records. One line of totals is kept each day the reminder run happens.</p></div>'
+    from .charts import trend_svg
+    first, last = rows[0], rows[-1]
+    d0, d1 = date.fromisoformat(first["day"]), date.fromisoformat(last["day"])
+    said = []
+    for key, name in (("outstanding_paise", "Owed"), ("overdue_paise", "Late")):
+        a, b = first[key] / 100, last[key] / 100
+        change = "no change" if a == b else f"{'up' if b > a else 'down'} {rupees_sign(abs(b - a), 0)}"
+        said.append(f"{name}: {rupees_sign(a, 0)} then, {rupees_sign(b, 0)} now ({change}).")
+    svg = trend_svg([date.fromisoformat(r["day"]).toordinal() for r in rows], [r["outstanding_paise"] / 100 for r in rows], [r["overdue_paise"] / 100 for r in rows],
+                    _day(d0.isoformat()), _day(d1.isoformat()), "Money owed (solid line) and late (dashed line) over time")
+    return (f'<div class="c"><h2>Owed and late over time</h2><p>Since {_day(d0.isoformat())}. {e(" ".join(said))}</p>{svg}'
+            '<p class="muted">Solid line: everything owed to you. Dashed line: the part past its due date.</p></div>')
+
+
 def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
     """Ageing, DSO, concentration, buyer league and the year-end (Section 43B(h)) position: read-only."""
     inr_ = lambda x: e(inr(x))
@@ -577,6 +595,7 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     t = ye["totals"]
     dso = f'{d["dso_90_days"]} days' if d["dso_90_days"] is not None else "not enough sales in the last 90 days"
     body = (f'<h1>Insights</h1><p class="muted">As of {_day(d["as_of"])}. Days sales outstanding (90 days): <b>{e(dso)}</b>.</p>'
+            f'{_trend(d.get("trend") or [])}'
             f'<div class="c"><h2>Ageing</h2><table><tr><th>Bucket</th><th>Invoices</th><th>Outstanding</th><th>Share</th><th>Interest</th></tr>{ag}</table></div>'
             f'<div class="c"><h2>Who owes the most</h2><p class="muted">{con["buyers"]} buyer{"" if con["buyers"] == 1 else "s"}; concentration index {con["hhi"]} (above 2,500 means a few buyers dominate).</p><table><tr><th>Buyer</th><th>Outstanding</th><th>Share</th></tr>{top}</table></div>'
             f'<div class="c"><h2>Buyer league</h2><table><tr><th>Buyer</th><th>Invoices</th><th>Outstanding</th><th>Overdue</th><th>Worst days late</th><th>Average days late</th></tr>{lg or "<tr><td class=muted>Nothing outstanding.</td></tr>"}</table>'

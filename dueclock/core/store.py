@@ -1728,6 +1728,9 @@ class TenantStore:
     def snapshot_on_or_before(self, day: str) -> Optional[Dict[str, Any]]:
         return self.db.one("SELECT * FROM snapshots WHERE tenant_id = ? AND day <= ? ORDER BY day DESC", (self.tid, day))
 
+    def snapshots(self, since: str) -> List[Dict[str, Any]]:
+        return self.db.query("SELECT * FROM snapshots WHERE tenant_id = ? AND day >= ? ORDER BY day", (self.tid, since))
+
     # ---- Tally voucher files (F-042): what was handed to the accountant, so a re-run proposes only new interest and a batch can be reversed
     def tally_exported_paise(self) -> Dict[str, int]:
         rows = self.db.query("SELECT r.invoice_id AS i, SUM(r.amount_paise) AS p FROM tally_batch_rows r JOIN tally_batches b ON b.id = r.batch_id AND b.tenant_id = r.tenant_id "

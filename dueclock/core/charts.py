@@ -6,6 +6,24 @@ from html import escape as e
 from typing import List, Sequence, Tuple
 
 
+def trend_svg(days: Sequence[int], outstanding: Sequence[float], overdue: Sequence[float], first_label: str, last_label: str, title: str) -> str:
+    """Two lines over time: everything owed (solid) and the part that is late (dashed). ``days`` are day numbers, oldest first."""
+    if len(days) < 2:
+        return ""
+    W, H, L, R, T, B = 560, 210, 84, 16, 16, 26
+    x0, x1, y1 = days[0], days[-1], max(max(outstanding), max(overdue)) or 1.0
+    sx = lambda x: L + (x - x0) / max(1, x1 - x0) * (W - L - R)
+    sy = lambda y: H - B - y / y1 * (H - T - B)
+    path = lambda ys: " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in zip(days, ys))
+    return (f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{e(title)}" xmlns="http://www.w3.org/2000/svg">'
+            f'<title>{e(title)}</title><rect x="0" y="0" width="{W}" height="{H}" class="plot" fill="#fff"/>'
+            f'<line x1="{L}" y1="{H - B}" x2="{W - R}" y2="{H - B}" class="axis-line" stroke="#888"/><line x1="{L}" y1="{T}" x2="{L}" y2="{H - B}" class="axis-line" stroke="#888"/>'
+            f'<text x="{L - 6}" y="{T + 4}" font-size="10" text-anchor="end" class="axis" fill="#555">{e(rupees_sign(y1, 0))}</text><text x="{L - 6}" y="{H - B}" font-size="10" text-anchor="end" class="axis" fill="#555">0</text>'
+            f'<polyline points="{path(outstanding)}" fill="none" class="curve" stroke="#0b5cad" stroke-width="2.5"/>'
+            f'<polyline points="{path(overdue)}" fill="none" class="curve2" stroke="#c62828" stroke-width="2.5" stroke-dasharray="6 4"/>'
+            f'<text x="{L}" y="{H - 8}" font-size="10" class="axis" fill="#555">{e(first_label)}</text><text x="{W - R}" y="{H - 8}" font-size="10" text-anchor="end" class="axis" fill="#555">{e(last_label)}</text></svg>')
+
+
 def interest_clock_svg(points: Sequence[Tuple[int, float]], today_offset: int, rest_offsets: Sequence[int], title: str = "Interest since the due date") -> str:
     """points: (days after the due date, interest in rupees). A line that steps up at each monthly rest, a dot for today, ticks at every rest."""
     if len(points) < 2:
