@@ -280,6 +280,17 @@ def _terms_block(d: Dict[str, Any], iid: str, csrf: str) -> str:
     return f'<h2>Buyer accepts terms online</h2><p class="muted">The buyer reads fixed wording, types their name and ticks to accept. It is recorded with time and fingerprints, and becomes the written agreement from that day.</p>{since}<ul>{rows}</ul>{form}{wd}'
 
 
+ENOUGH_HISTORY = 5          # paid invoices below which a date and a percentage would only look precise
+
+
+def _expected(pr: Dict[str, Any]) -> str:
+    on = lambda iso: e(fmt_date(date.fromisoformat(iso)))
+    lo, hi = pr["range"]
+    spread = f" (between {on(lo)} and {on(hi)})" if lo != hi else ""
+    return (f'<p><b>Expected payment:</b> around {on(pr["expected_pay_date"])}{spread}; chance of payment within 14 days {round(pr["p_pay_within_14_days"] * 100)}%. '
+            f'<span class="muted">{e(_basis(pr))} This is an estimate for planning, not a promise.</span></p>')
+
+
 def _basis(pr: Dict[str, Any]) -> str:
     """What an expected payment date rests on, in a sentence that reads well when there is little history."""
     mine, total = pr["based_on_buyer_invoices"], pr["based_on_all_invoices"]
@@ -315,9 +326,10 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
             f'<li><b>{e(f["title"])}.</b> {e(f["why"])}' + (f' <span class="muted">{e(f["fix"])}</span>' if f["fix"] else "") + "</li>" for f in findings) + "</ul>"
     pr = d.get("prediction")
     expect = ""
-    if pr and pr["method"] != "default":
-        expect = (f'<p><b>Expected payment:</b> around {e(fmt_date(date.fromisoformat(pr["expected_pay_date"])))} (between {e(fmt_date(date.fromisoformat(pr["range"][0])))} and {e(fmt_date(date.fromisoformat(pr["range"][1])))}); chance of payment within 14 days {round(pr["p_pay_within_14_days"] * 100)}%. '
-                  f'<span class="muted">{e(_basis(pr))} This is an estimate for planning, not a promise.</span></p>')
+    if pr and pr["method"] != "default" and pr["based_on_all_invoices"] >= ENOUGH_HISTORY:
+        expect = _expected(pr)
+    elif pr and pr["method"] != "default":
+        expect = f'<p class="muted">Too little payment history to estimate a payment date yet: {counted(pr["based_on_all_invoices"], "paid invoice")} so far.</p>'
     elif pr:
         expect = '<p class="muted">No payment history yet, so no expected payment date.</p>'
     pm = d.get("promises")

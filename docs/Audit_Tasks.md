@@ -248,7 +248,7 @@ Open:
 - [x] E11 Payments with real credits: suggestions, confirm, undo, empty and error states
 - [ ] E12 Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate, evidence
 - [x] E13 Phone width for every screen above
-- [ ] E14 Keyboard only: sign in, find an invoice, record consent, confirm a match
+- [x] E14 Keyboard only: sign in, find an invoice, record consent, confirm a match
 - [x] E15 Light theme contrast on every screen
 
 ### Feature completeness
@@ -298,7 +298,7 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 
 - [x] G01 Deleting a mistaken note also withdraws the promised date it set
 - [x] G02 Repeat guard only on the screens and WhatsApp; the API keeps its Idempotency-Key meaning
-- [ ] G03 Keyboard only: sign in, find an invoice, record consent, confirm a match
+- [x] G03 Keyboard only: sign in, find an invoice, record consent, confirm a match
 - [ ] G04 Walk Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate and evidence
 - [x] G05 Buyer page and follow-ups under each role, and from another business's account
 - [x] G06 Today with thousands of notes stays fast
