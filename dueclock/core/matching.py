@@ -185,7 +185,10 @@ def suggest(credit: Dict[str, Any], invoices: Sequence[Dict[str, Any]], aliases:
             score += 0.05
         score -= 0.05 * (len(subset) - 1)
         key = tuple(sorted(i["id"] for i in subset))
-        s = Suggestion(_fifo(subset, amount), round(max(0.0, min(1.0, score)), 3), reasons, b)
+        allocations = _fifo(subset, amount)
+        if exact is not None and len(allocations) < len(subset):
+            return                          # the money ran out before the last bill: that is a smaller combination, offered on its own terms, not a second match
+        s = Suggestion(allocations, round(max(0.0, min(1.0, score)), 3), reasons, b)
         if key not in cands or cands[key].score < s.score:
             cands[key] = s
 

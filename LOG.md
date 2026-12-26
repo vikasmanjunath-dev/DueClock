@@ -141,3 +141,4 @@ Format: date | what | test result | commit
 2026-12-26 | Fourth batch D01-D15: bank allocation limits (B-098, B-099), repeated payment records (B-100), credit balances (B-101), connector queue order (B-102), webhook claim (B-103), repeated lines in one upload (B-104) | uncommitted
 2026-12-26 | Fifth batch E01-E09, E13, E22-E24: walked the screens and fixed what was found (B-105 to B-108); Buyers screen; money format; phone tables.
 2026-12-26 | E16-E19: search by amount, confirm before declining a data request, browser-side limits on passwords and payment dates, plain counts and consent guidance.
+2026-12-26 | E11, E12, E20: long screens cut to 100 rows; fixed duplicate match suggestion (B-109) and pre-chosen invoice on Payments (B-110); plain answers on Ask.

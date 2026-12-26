@@ -245,18 +245,18 @@ Open:
 
 ### Screens still to walk
 - [ ] E10 Buyer page in three languages, dispute, promise, goods-received, stop
-- [ ] E11 Payments with real credits: suggestions, confirm, undo, empty and error states
+- [x] E11 Payments with real credits: suggestions, confirm, undo, empty and error states
 - [ ] E12 Ask, Approvals, Privacy, Team, TReDS, notices, settlement, certificate, evidence
 - [x] E13 Phone width for every screen above
 - [ ] E14 Keyboard only: sign in, find an invoice, record consent, confirm a match
-- [ ] E15 Light theme contrast on every screen
+- [x] E15 Light theme contrast on every screen
 
 ### Feature completeness
 - [x] E16 Search finds by invoice number, buyer and amount; keeps the chosen filter
 - [x] E17 Every destructive button asks first and says what it will do
 - [x] E18 Every form keeps what was typed when it is refused
 - [x] E19 Every empty list says what to do next
-- [ ] E20 Response times at 5,000 invoices for each owner screen
+- [x] E20 Response times at 5,000 invoices for each owner screen
 
 ### Close
 - [ ] E21 SQLite and three PostgreSQL passes, commit, push
