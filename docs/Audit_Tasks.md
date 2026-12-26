@@ -252,10 +252,10 @@ Open:
 - [ ] E15 Light theme contrast on every screen
 
 ### Feature completeness
-- [ ] E16 Search finds by invoice number, buyer and amount; keeps the chosen filter
-- [ ] E17 Every destructive button asks first and says what it will do
-- [ ] E18 Every form keeps what was typed when it is refused
-- [ ] E19 Every empty list says what to do next
+- [x] E16 Search finds by invoice number, buyer and amount; keeps the chosen filter
+- [x] E17 Every destructive button asks first and says what it will do
+- [x] E18 Every form keeps what was typed when it is refused
+- [x] E19 Every empty list says what to do next
 - [ ] E20 Response times at 5,000 invoices for each owner screen
 
 ### Close

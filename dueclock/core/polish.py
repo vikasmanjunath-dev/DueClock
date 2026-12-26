@@ -18,6 +18,7 @@ CONSEQUENCES = {
     "Remove access": "They can no longer open this business.",
     "Remove entry": "Interest is worked out again without it.",
     "Remove file": "The file is removed from this invoice's evidence.",
+    "Decline request": "The request is closed as declined and your reason is recorded.",
     "Erase personal details": "The buyer's personal details are erased. This cannot be undone.",
 }
 

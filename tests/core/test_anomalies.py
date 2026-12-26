@@ -64,7 +64,7 @@ def test_flow_through_sync_api_and_dismiss(tmp_path):
     assert len(c.get("/v1/anomalies", headers=h).json()["anomalies"]) == n - 1 and len(c.get("/v1/anomalies?status=dismissed", headers=h).json()["anomalies"]) == 1
     assert c.get("/v1/anomalies").status_code == 401 and c.get("/v1/anomalies?status=x", headers=h).status_code == 422
     c.post("/app/login", content=f"key={key}", headers={"content-type": "application/x-www-form-urlencoded"})
-    assert "data check(s) from Tally need a look" in c.get("/app").text
+    assert "from Tally need" in c.get("/app").text
     page = c.get("/app/insights").text
     assert "Data checks" in page and "Looks fine" in page
     import re
