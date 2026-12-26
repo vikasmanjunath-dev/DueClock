@@ -54,3 +54,24 @@ def test_the_same_number_typed_differently_is_not_a_change():
     p = plan("Party's Name,Phone/Mobile No.,Email\nZENITH TOOLING,098450-12345,a@X.example\n", buyers, overwrite=True)
     assert p["error"] is None and [(r["status"], r["changes"]) for r in p["rows"]] == [("same", {})]
     assert plan("Buyer,Mobile\nZenith\u200b Tooling,9845099999\n", buyers)["rows"][0]["status"] == "conflict"
+
+
+def test_a_renamed_ledger_does_not_forget_the_stop(tmp_path):
+    e = two_ledgers(tmp_path)
+    ids = {r["buyer_name"]: r["buyer_id"] for r in e.store.list_invoices(True)}
+    e.c.delete(f"/v1/buyers/{ids['Apex Auto']}/opt-in", headers=e.h)
+    e.sync([rec(3, buyer="Apex Automotive Pvt Ltd", mobile="90000 00001", date_="2026-09-10")])
+    new = next(r for r in e.store.list_invoices(True) if r["buyer_name"] == "Apex Automotive Pvt Ltd")
+    buyer = e.store.get_buyer(new["buyer_id"])
+    assert buyer["id"] != ids["Apex Auto"] and buyer["opted_out_at"]
+    assert "the same number had said stop" in str(e.store.consent_history(buyer["id"]))
+    assert e.c.put(f"/v1/buyers/{buyer['id']}/opt-in", json={"source": "they asked to start again"}, headers=e.h).status_code == 200
+    assert not e.store.get_buyer(buyer["id"])["opted_out_at"]                       # a fresh yes still lifts it
+
+
+def test_moving_a_stopped_number_onto_another_record_stops_it_too(tmp_path):
+    e = two_ledgers(tmp_path)
+    ids = {r["buyer_name"]: r["buyer_id"] for r in e.store.list_invoices(True)}
+    e.c.delete(f"/v1/buyers/{ids['Apex Auto']}/opt-in", headers=e.h)
+    e.store.replace_mobile(ids["Zenith Tooling"], "9000000001", "owner")
+    assert e.store.get_buyer(ids["Zenith Tooling"])["opted_out_at"] and not e.store.get_buyer(ids["Zenith Tooling Unit 2"])["opted_out_at"]

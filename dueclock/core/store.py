@@ -1003,6 +1003,7 @@ class TenantStore:
         if row:
             if mobile and not row["mobile"]:
                 self.db.execute("UPDATE buyers SET mobile = ? WHERE id = ? AND tenant_id = ?", (self._enc("buyers.mobile", mobile), row["id"], self.tid))
+                self._carry_stop(row["id"], mobile)
             if email and not row["email"]:
                 self.db.execute("UPDATE buyers SET email = ? WHERE id = ? AND tenant_id = ?", (self._enc("buyers.email", email), row["id"], self.tid))
             return row["id"]
@@ -1011,6 +1012,7 @@ class TenantStore:
             "INSERT INTO buyers (id, tenant_id, name, name_key, gstin, mobile, email, has_written_agreement, created_at) VALUES (?,?,?,?,?,?,?,0,?)",
             (bid, self.tid, name.strip(), key, gstin, self._enc("buyers.mobile", mobile), self._enc("buyers.email", email), now_iso()),
         )
+        self._carry_stop(bid, mobile)
         return bid
 
     def list_buyer_contacts(self) -> List[Dict[str, Any]]:
@@ -1033,6 +1035,7 @@ class TenantStore:
         n = self.db.execute(f"UPDATE buyers SET {', '.join(sets)} WHERE id = ? AND tenant_id = ?", (*args, buyer_id, self.tid))
         if n and mobile and before and self._digits(before.get("mobile")) != self._digits(mobile):
             self._consent_was_for_the_old_number(buyer_id)
+            self._carry_stop(buyer_id, mobile)
         return bool(n)
 
     @staticmethod
@@ -1053,6 +1056,7 @@ class TenantStore:
         self.db.execute("UPDATE buyers SET mobile = ? WHERE id = ? AND tenant_id = ?", (self._enc("buyers.mobile", mobile) if mobile else None, buyer_id, self.tid))
         self.audit(actor, "buyer.mobile", buyer_id)
         self._consent_was_for_the_old_number(buyer_id)
+        self._carry_stop(buyer_id, mobile)
         return True
 
     # ---- what the owner did about a buyer: calls, visits, messages (F04)
@@ -1671,6 +1675,17 @@ class TenantStore:
             self.audit("seller", "buyer.opt_in", f"{buyer_id} via {source}")
             self.consent_record(buyer_id, "payment_reminders", "whatsapp", "granted", source, "seller")
         return bool(n)
+
+    def _carry_stop(self, buyer_id: str, mobile: Optional[str]) -> None:
+        """A number that said stop stays stopped when it appears on another record (a ledger renamed in Tally, a number moved across). Only a fresh yes lifts it."""
+        from .messaging import normalize_mobile
+        number = normalize_mobile(mobile)
+        if not number or self.db.one("SELECT 1 AS x FROM buyers WHERE tenant_id = ? AND opted_out_at IS NOT NULL LIMIT 1", (self.tid,)) is None:
+            return
+        others = [b["id"] for b in self.buyers_with_mobile(number) if b["id"] != buyer_id]
+        stopped = [r for r in (self.db.one("SELECT opted_out_at FROM buyers WHERE tenant_id = ? AND id = ?", (self.tid, i)) for i in others) if r and r["opted_out_at"]]
+        if stopped and self.db.execute("UPDATE buyers SET opted_out_at = ? WHERE id = ? AND tenant_id = ? AND opted_out_at IS NULL", (stopped[0]["opted_out_at"], buyer_id, self.tid)):
+            self.consent_record(buyer_id, "payment_reminders", "all", "withdrawn", "the same number had said stop", "system")
 
     def buyers_with_mobile(self, phone: str) -> List[Dict[str, Any]]:
         """Buyer records holding this number, however it was typed; ``messaged`` says whether we ever tried to reach them."""

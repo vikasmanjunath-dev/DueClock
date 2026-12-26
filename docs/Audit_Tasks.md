@@ -309,3 +309,4 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] G11 Indian bank statement layouts; money out never read as money in (B-118, B-119)
 - [x] G12 Contacts import matches numbers and names as the sync does (B-120)
 - [x] G13 Amounts and dates as banks and people write them (B-121)
+- [x] G14 A stop follows the number to renamed or edited records (B-122)

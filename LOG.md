@@ -154,3 +154,4 @@ Format: date | what | test result | commit
 2026-12-27 | G03: keyboard walk (skip link, search, open invoice); thin payment history no longer shows a precise date.
 2026-12-27 | G04, G09: walked the remaining screens; buyer statement and call link.
 2026-12-27 | G10, G11, G12: shared phone numbers, bank layouts, contacts matching (B-117 to B-120).
+2026-12-27 | G13, G14: amount and date forms; stop follows the number.
