@@ -1278,7 +1278,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         def fn(s, r, f):
             from . import disputes as DP
             try:
-                payload = DP.resolution_payload(f.get("outcome") or None, f.get("note", ""))
+                payload = DP.resolution_payload(f.get("outcome") or None, f.get("note", ""), f.get("reply", ""))
             except ValueError:
                 return ("", "invalid")
             if s.resolve_dispute(r["id"]):

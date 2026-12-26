@@ -39,15 +39,22 @@ def level(days: Optional[int]) -> str:
     return "" if days is None else "red" if days >= RED_DAYS else "amber" if days >= AMBER_DAYS else "new"
 
 
-def resolution_payload(outcome: Optional[str], note: str) -> Dict[str, Any]:
+REPLY_MAX = 300
+
+
+def resolution_payload(outcome: Optional[str], note: str, reply: str = "") -> Dict[str, Any]:
+    """``note`` stays with the supplier. ``reply`` is written for the buyer and shown on their page."""
     if outcome is not None and outcome not in OUTCOMES:
         raise ValueError("outcome must be one of " + ", ".join(OUTCOMES))
-    return {"outcome": outcome, "note": (note or "")[:300]} if outcome else {}
+    out: Dict[str, Any] = {"outcome": outcome, "note": (note or "")[:300]} if outcome else {}
+    if (reply or "").strip():
+        out["reply"] = reply.strip()[:REPLY_MAX]
+    return out
 
 
 def label(payload: Dict[str, Any]) -> str:
     o = payload.get("outcome")
-    return "Dispute marked resolved" + (f": {OUTCOMES[o].split(':')[0]}" if o in OUTCOMES else "") + (f" ({payload['note']})" if payload.get("note") else "")
+    return "Dispute marked resolved" + (f": {OUTCOMES[o].split(':')[0]}" if o in OUTCOMES else "") + (f" ({payload['note']})" if payload.get("note") else "") + (f'. Told the buyer: {payload["reply"]}' if payload.get("reply") else "")
 
 
 def summary(histories: List[Sequence[Dict[str, Any]]]) -> Dict[str, int]:

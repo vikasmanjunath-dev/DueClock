@@ -281,8 +281,8 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] F07 New data is in the full export, privacy export and erasure
 
 ### C. What the buyer sees
-- [ ] F08 A closed dispute shows its outcome to the buyer, in their language (draft wording)
-- [ ] F09 The supplier's short reply to a dispute appears on the buyer's page
+- [x] F08 A closed dispute shows its outcome to the buyer, in their language (draft wording)
+- [x] F09 The supplier's short reply to a dispute appears on the buyer's page
 
 ### D. Seeing progress
 - [ ] F10 Trend of outstanding and overdue over time, from the daily snapshots

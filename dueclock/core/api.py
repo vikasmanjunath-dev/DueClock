@@ -1298,7 +1298,7 @@ def create_core_app(
             raise HTTPException(status_code=404, detail="invoice not found")
         from . import disputes as DP
         try:
-            payload = DP.resolution_payload(body.outcome, body.note)
+            payload = DP.resolution_payload(body.outcome, body.note, body.reply)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
         ok = body.resolved and store.resolve_dispute(invoice_id)

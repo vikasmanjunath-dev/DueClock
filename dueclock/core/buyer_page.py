@@ -111,6 +111,8 @@ class PageData:
     dispute_on: Optional[date] = None          # when the buyer raised the latest dispute, its reason, and when the supplier closed it
     dispute_reason: str = ""
     dispute_closed: Optional[date] = None
+    dispute_outcome: str = ""                  # how the supplier closed it, and anything they wrote for the buyer
+    dispute_reply: str = ""
     languages: tuple = LANGS          # languages offered in the bar (production: reviewed ones only)
     terms_offer: bool = False         # the seller has proposed credit terms for the buyer to accept
 
@@ -203,7 +205,9 @@ def render_invoice_page(d: PageData) -> str:
                    f'<button class="alt" type="submit">{e(t(L, "dfile_btn"))}</button></form></div>')
     else:
         if d.dispute_on and d.dispute_closed:
-            out.append(f'<div class="c"><p class="s">{e(t(L, "dispute_closed", date=fmt_date(d.dispute_closed, L)))}</p></div>')
+            result = f'<p class="s">{e(t(L, "out_" + d.dispute_outcome))}</p>' if d.dispute_outcome in ("paid", "credit_note", "part_settled", "withdrawn", "not_valid") else ""
+            said = f'<p class="s">{e(t(L, "supplier_says", text=d.dispute_reply))}</p>' if d.dispute_reply else ""
+            out.append(f'<div class="c"><p class="s">{e(t(L, "dispute_closed", date=fmt_date(d.dispute_closed, L)))}</p>{result}{said}</div>')
         pd = f'<p class="s">{e(t(L, "promise_told", date=fmt_date(d.promised_date, L)))}</p>' if d.promised_date else ""
         maxd = date.fromordinal(d.today.toordinal() + PROMISE_MAX_DAYS)
         out.append(f'<div class="c"><h2>{e(t(L, "promise_h"))}</h2>{pd}<form method="post" action="/p/{e(d.token)}/promise{q}">'

@@ -208,6 +208,11 @@
       ],
       "title": "Outcome"
      },
+     "reply": {
+      "default": "",
+      "title": "Reply",
+      "type": "string"
+     },
      "resolved": {
       "default": true,
       "title": "Resolved",
