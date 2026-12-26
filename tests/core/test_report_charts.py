@@ -71,4 +71,4 @@ def test_report_api_and_page(tmp_path):
 def test_the_today_label_stays_inside_the_picture(today, anchor):
     from dueclock.core import charts
     svg = charts.interest_clock_svg([(d, d * 500.0) for d in range(0, 361, 10)], today, [30, 60], "t")
-    assert f'text-anchor="{anchor}" font-size="11" class="today"' in svg
+    assert f'text-anchor="{anchor}" font-size="12" class="today"' in svg

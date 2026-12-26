@@ -291,5 +291,5 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [ ] F11 Upload open bills as a spreadsheet, only while no Tally sync has ever arrived. Held for the owner: a second way in risks the same bill appearing twice once Tally connects, and widens the product past TallyPrime users
 
 ### F. Walk and close
-- [ ] F12 Walk every new screen at desktop and phone width, keyboard only
+- [x] F12 Walk every new screen at desktop and phone width, keyboard only
 - [ ] F13 Full suite, CI with three PostgreSQL passes, push

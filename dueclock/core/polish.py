@@ -102,6 +102,8 @@ def stack_tables(html: str) -> str:
     one having to remember. Tables that already carry a class, and ones with row headings, are left alone."""
     def one(m: "re.Match[str]") -> str:
         attrs, inner = m.group(1) or "", m.group(2)
+        if attrs.strip() == 'class="stack"' and "data-label=" not in inner:      # marked to stack but not yet labelled: a phone would show bare values
+            return label_cells(m.group(0))
         if "class=" in attrs or "presentation" in attrs:
             return m.group(0)
         first = re.match(r"\s*(?:<thead>\s*)?<tr>((?:(?!</tr>).)*)</tr>(?:\s*</thead>)?", inner, re.S)

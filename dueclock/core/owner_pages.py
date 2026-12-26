@@ -54,7 +54,7 @@ CSS = ROOT_CSS + BASE_CSS + (
     "header details.more>div{position:absolute;right:0;z-index:5;background:var(--brand);color:var(--brand-link);border:1px solid var(--brand-link);border-radius:var(--r2);padding:var(--s1) var(--s4);display:grid;min-width:11rem}"
     "@media (max-width:640px){header nav{flex-wrap:wrap;overflow:visible}header details.more>div{left:auto}}"
     "@media (min-width:900px){.c:has(>table.stack){overflow:visible}.stack th{position:sticky;top:0;background:var(--surface)}}"
-    ".plot{fill:var(--surface)}.axis-line{stroke:var(--field)}.grid-line{stroke:var(--line)}.axis{fill:var(--muted)}.curve{stroke:var(--accent)}.curve2{stroke:var(--danger-text)}.today{fill:var(--danger-text)}"
+    ".plot{fill:var(--surface)}.axis-line{stroke:var(--field)}.grid-line{stroke:var(--line)}.axis{fill:var(--muted)}.curve{stroke:var(--accent)}.curve2{stroke:var(--danger-text)}svg.chart{display:block;max-width:32rem;height:auto}.today{fill:var(--danger-text)}"
 )
 CSS_HASH = "sha256-" + base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
 
