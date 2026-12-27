@@ -63,27 +63,47 @@ def import_credits(store: TenantStore, parsed: ImportResult, *, auto_confirm_at:
             "with_suggestions": suggested, "credit_ids": new_ids}
 
 
-def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: List[Dict[str, Any]], already: int) -> None:
+def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: List[Dict[str, Any]], already: int, in_tally: Optional[bool]) -> None:
     total = sum(a["paise"] for a in allocations)
     if total <= 0 or any(a["paise"] <= 0 for a in allocations):
         raise ReconError("allocations must be positive", 422)
     if already + total > credit["amount_paise"]:
         raise ReconError("allocations exceed the credit amount")
+    claimed = 0
     for a in allocations:
         inv = store.get_invoice(a["invoice_id"])
         if inv is None:
             raise ReconError("invoice not found", 404)
-        new_money = a["paise"] - store.already_in_tally(a["invoice_id"], credit, a["paise"])
+        in_books = store.already_in_tally(a["invoice_id"], credit, a["paise"], in_tally)
+        claimed += in_books
+        new_money = a["paise"] - in_books
         if new_money > inv["outstanding_paise"] - int(inv.get("unposted_paise") or 0):
             raise ReconError(f"allocation exceeds what is outstanding on {inv['invoice_number']}")
+    if in_tally and not claimed:
+        raise ReconError("Tally shows no receipt on this bill that is free to be this money")
 
 
-def _book(store: TenantStore, match_id: str, credit: Dict[str, Any], allocations: List[Dict[str, Any]]) -> None:
+def _book(store: TenantStore, match_id: str, credit: Dict[str, Any], allocations: List[Dict[str, Any]], in_tally: Optional[bool]) -> None:
     for a in allocations:
-        store.book_match(a["invoice_id"], match_id, credit, a["paise"])
+        store.book_match(a["invoice_id"], match_id, credit, a["paise"], in_tally)
 
 
-def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = None) -> Dict[str, Any]:
+def tally_question(store: TenantStore, credit: Dict[str, Any], match: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """What to ask before confirming: None when Tally shows nothing this money could be. ``default`` is what confirming without an answer does."""
+    unclaimed, default = 0, False
+    for a in match["allocations"]:
+        free = store.unclaimed_receipts(a["invoice_id"])
+        if not free:
+            continue
+        unclaimed += free
+        inv = store.get_invoice(a["invoice_id"])
+        room = inv["outstanding_paise"] - int(inv.get("unposted_paise") or 0)
+        # a payment larger than what is left cannot be new money
+        default = default or store.already_in_tally(a["invoice_id"], credit, a["paise"]) > 0 or a["paise"] > room
+    return {"unclaimed_paise": unclaimed, "default": default} if unclaimed else None
+
+
+def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = None, in_tally: Optional[bool] = None) -> Dict[str, Any]:
     m = store.get_match(match_id)
     if m is None:
         raise ReconError("match not found", 404)
@@ -91,8 +111,8 @@ def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = N
         raise ReconError(f"match is already {m['status']}")
     credit = store.get_credit(m["credit_id"])
     with store.db.transaction():
-        _check_allocations(store, credit, m["allocations"], credit["matched_paise"])
-        _book(store, match_id, credit, m["allocations"])
+        _check_allocations(store, credit, m["allocations"], credit["matched_paise"], in_tally)
+        _book(store, match_id, credit, m["allocations"], in_tally)
         store.update_match(match_id, status="confirmed", confirmed_by=actor, confirmed_at=at or now_iso())
         for other in store.matches_for_credit(credit["id"]):
             if other["id"] != match_id and other["status"] == "suggested":
@@ -137,16 +157,17 @@ def unconfirm(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
     return store.get_match(match_id)
 
 
-def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[str, Any]], actor: str, at: Optional[str] = None) -> Dict[str, Any]:
+def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[str, Any]], actor: str, at: Optional[str] = None,
+                    in_tally: Optional[bool] = None) -> Dict[str, Any]:
     credit = store.get_credit(credit_id)
     if credit is None:
         raise ReconError("credit not found", 404)
     if credit["status"] == "ignored":
         raise ReconError("credit is ignored")
     with store.db.transaction():
-        _check_allocations(store, credit, allocations, credit["matched_paise"])
+        _check_allocations(store, credit, allocations, credit["matched_paise"], in_tally)
         mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=actor, at=at)
-        _book(store, mid, credit, allocations)
+        _book(store, mid, credit, allocations, in_tally)
         _refresh_credit(store, credit_id)
         _learn_alias(store, credit, allocations)
         store.audit(actor, "match.manual", mid)

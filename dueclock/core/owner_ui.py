@@ -133,8 +133,14 @@ def invoice_data(store: TenantStore, u: UiContext, row: Dict[str, Any]) -> Dict[
             "next_step": _next_step(store, row, v["clock"], today), "timeline": tl[:60]}
 
 
+def _answer(f: Dict[str, str]) -> Optional[bool]:
+    """The owner's answer to "is this money already in Tally?"; None when the form did not ask."""
+    return {"yes": True, "no": False}.get(f.get("in_tally", ""))
+
+
 def credit_view(store: TenantStore, c: Dict[str, Any]) -> Dict[str, Any]:
-    ms = [{"id": m["id"], "status": m["status"], "score": m["score"], "reasons": m["reasons"],
+    ms = [{"tally_question": reconcile.tally_question(store, c, m) if m["status"] == "suggested" else None,
+           "id": m["id"], "status": m["status"], "score": m["score"], "reasons": m["reasons"],
            "allocations": [{"invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"])} for a in m["allocations"]]}
           for m in store.matches_for_credit(c["id"]) if m["status"] not in ("rejected", "reversed")]
     return {"id": c["id"], "date": c["txn_date"], "amount": to_rupees(c["amount_paise"]), "matched": to_rupees(c["matched_paise"]), "status": c["status"],
@@ -231,6 +237,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     @app.get("/app/payments", response_class=HTMLResponse)
     def payments(request: Request):
         return page(request, payments_page, lambda s: {"summary": s.reconciliation_summary(), "open_invoices": s.matching_invoices(),
+                                                       "tally_receipts": s.invoices_with_unclaimed_receipts(),
                                                        "credits": [credit_view(s, c) for c in sorted(s.list_credits(), key=lambda c: (c["status"] == "matched", c["status"] == "ignored", c["txn_date"]))]})
 
     def settings_data(s, values=None, errors=None) -> Dict[str, Any]:
@@ -338,7 +345,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     @app.post("/app/matches/{match_id}/{verb}")
     async def act_match(match_id: str, verb: str, request: Request):
-        fns = {"confirm": (lambda s, f: reconcile.confirm(s, match_id, "owner screen", u.now_fn().isoformat(timespec="seconds")), "confirmed"),
+        fns = {"confirm": (lambda s, f: reconcile.confirm(s, match_id, "owner screen", u.now_fn().isoformat(timespec="seconds"), _answer(f)), "confirmed"),
                "reject": (lambda s, f: reconcile.reject(s, match_id, "owner screen"), "rejected"),
                "unconfirm": (lambda s, f: reconcile.unconfirm(s, match_id, "owner screen"), "undone")}
         if verb not in fns:
@@ -354,7 +361,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             inv = s.get_invoice(f.get("invoice_id", ""))
             if inv is None:
                 raise reconcile.ReconError("invoice not found", 422)
-            reconcile.assign_manually(s, credit_id, [{"invoice_id": inv["id"], "invoice_number": inv["invoice_number"], "paise": to_paise(amount)}], "owner screen", u.now_fn().isoformat(timespec="seconds"))
+            reconcile.assign_manually(s, credit_id, [{"invoice_id": inv["id"], "invoice_number": inv["invoice_number"], "paise": to_paise(amount)}], "owner screen", u.now_fn().isoformat(timespec="seconds"), _answer(f))
         return await pay_action(request, fn, "manual")
 
     @app.post("/app/credits/{credit_id}/ignore")

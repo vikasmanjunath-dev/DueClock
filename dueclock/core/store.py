@@ -106,11 +106,16 @@ def _load_receipts(row: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     return json.loads((row or {}).get("receipts_json") or "null") or {"open": [], "seen": []}
 
 
-def _claim(book: Dict[str, Any], credit: Dict[str, Any], paise: int, match_id: Optional[str]) -> int:
+def _claim(book: Dict[str, Any], credit: Dict[str, Any], paise: int, match_id: Optional[str], in_tally: Optional[bool] = None) -> int:
     """The part of ``paise`` from this credit that Tally already reflects; with ``match_id``, mark those receipts as taken by it.
 
     A credit that was undone gets its own receipts back, in part or in full. Otherwise only an exact amount counts (one receipt, or all the
-    unclaimed ones together) noticed on or soon after the bank date: a looser rule could swallow a genuinely new payment."""
+    unclaimed ones together) noticed on or soon after the bank date: a looser rule could swallow a genuinely new payment.
+
+    ``in_tally`` is the owner's answer and overrides the rule: False, this is new money; True, Tally already shows it, so any unclaimed
+    receipt may be used, in part, leaving the rest for another credit (one receipt paid by two transfers, TDS, rounding)."""
+    if in_tally is False:
+        return 0
     free = [x for x in book["seen"] if x["m"] is None]
     take = [x for x in free if x["c"] == credit["id"]]
     if not take:
@@ -118,6 +123,8 @@ def _claim(book: Dict[str, Any], credit: Dict[str, Any], paise: int, match_id: O
         near = [x for x in free if 0 <= (date.fromisoformat(x["d"]) - day).days <= SEEN_WINDOW_DAYS]
         exact = next((x for x in near if x["p"] == paise), None)
         take = [exact] if exact else (near if sum(x["p"] for x in near) == paise else [])
+    if in_tally:
+        take = take + [x for x in free if not any(x is t for t in take)]
     got = 0
     for x in take:
         use = min(x["p"], paise - got)
@@ -847,14 +854,26 @@ class TenantStore:
         row = self.db.one("SELECT receipts_json, unposted_paise FROM invoices WHERE id = ? AND tenant_id = ?" + lock, (invoice_id, self.tid))
         return _load_receipts(row), int((row or {}).get("unposted_paise") or 0)
 
-    def already_in_tally(self, invoice_id: str, credit: Dict[str, Any], paise: int) -> int:
+    def already_in_tally(self, invoice_id: str, credit: Dict[str, Any], paise: int, in_tally: Optional[bool] = None) -> int:
         """How much of this allocation Tally's balance already reflects, so it must not be taken off again."""
-        return _claim(self._receipts(invoice_id)[0], credit, paise, None)
+        return _claim(self._receipts(invoice_id)[0], credit, paise, None, in_tally)
 
-    def book_match(self, invoice_id: str, match_id: str, credit: Dict[str, Any], paise: int) -> None:
+    def unclaimed_receipts(self, invoice_id: str) -> int:
+        """Money Tally shows received on this bill that no bank credit has been tied to."""
+        return sum(x["p"] for x in self._receipts(invoice_id)[0]["seen"] if x["m"] is None)
+
+    def invoices_with_unclaimed_receipts(self) -> List[Dict[str, Any]]:
+        rows = self.db.query(
+            "SELECT i.id, i.invoice_number, b.name AS buyer_name, i.outstanding_paise - COALESCE(i.unposted_paise,0) AS effective_paise "
+            "FROM invoices i JOIN buyers b ON b.id = i.buyer_id WHERE i.tenant_id = ? AND i.amount_paise > i.outstanding_paise "
+            "ORDER BY i.invoice_date, i.invoice_number", (self.tid,))
+        out = [dict(r, unclaimed_paise=self.unclaimed_receipts(r["id"])) for r in rows]
+        return [r for r in out if r["unclaimed_paise"]]
+
+    def book_match(self, invoice_id: str, match_id: str, credit: Dict[str, Any], paise: int, in_tally: Optional[bool] = None) -> None:
         with self.db.transaction():
             book, _ = self._receipts(invoice_id)
-            rest = paise - _claim(book, credit, paise, match_id)
+            rest = paise - _claim(book, credit, paise, match_id, in_tally)
             if rest:
                 book["open"].append({"m": match_id, "c": credit["id"], "p": rest})
             self._save_receipts(invoice_id, book, rest)

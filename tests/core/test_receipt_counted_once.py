@@ -14,6 +14,7 @@ class Bill:
     def __init__(self, tmp_path, pending=100000):
         app, cp, tid, key, c = make(tmp_path)
         self.store = cp.store_for(cp.authenticate(key))
+        self.client, self.key = c, key
         self.n = 0
         self.sync(pending)
 
