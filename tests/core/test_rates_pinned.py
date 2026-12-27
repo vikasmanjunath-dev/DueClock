@@ -9,13 +9,13 @@ PINNED = [
     (date(2019, 6, 6), 6.00, False), (date(2019, 8, 7), 5.65, False), (date(2019, 10, 4), 5.40, False), (date(2020, 3, 27), 4.65, True), (date(2020, 5, 22), 4.25, True),
     (date(2022, 5, 4), 4.65, False), (date(2022, 6, 8), 5.15, False), (date(2022, 8, 5), 5.65, False), (date(2022, 9, 30), 6.15, False), (date(2022, 12, 7), 6.50, False),
     (date(2023, 2, 8), 6.75, False), (date(2025, 2, 7), 6.50, False), (date(2025, 4, 9), 6.25, False), (date(2025, 6, 6), 5.75, False), (date(2025, 12, 5), 5.50, False),
-    (date(2026, 10, 7), 5.75, False),
+    (date(2026, 10, 7), 5.75, False), (date(2026, 12, 4), 6.25, False),
 ]
 
 
 def test_every_row_of_the_history_is_pinned():
     assert [(d, r, c) for d, r, c, _ in BANK_RATE_HISTORY] == PINNED
-    assert HISTORY_VERIFIED_THROUGH == date(2026, 11, 19) and STALE_AFTER_DAYS == 60
+    assert HISTORY_VERIFIED_THROUGH == date(2026, 12, 27) and STALE_AFTER_DAYS == 60
 
 
 def test_rate_on_each_side_of_every_change():

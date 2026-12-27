@@ -65,11 +65,11 @@ def test_json_round_trip_and_rates_file_env(tmp_path, monkeypatch):
 def test_cli_confirm_and_check(tmp_path, capsys):
     path = tmp_path / "r.json"
     assert rf.main(["export", str(path)]) == 0
-    assert rf.main(["confirm", str(path), "--date", "2026-10-07", "--rate", "5.75", "--source", "RBI notice", "--by", "A"]) == 0
+    assert rf.main(["confirm", str(path), "--date", "2026-12-04", "--rate", "6.25", "--source", "RBI notice", "--by", "A"]) == 0
     html = tmp_path / "p.html"
-    html.write_text(PAGE.replace("&nbsp;", " "), encoding="utf-8")
+    html.write_text(PAGE.replace("&nbsp;", " ").replace("5.75%", "6.25%").replace("5.50%", "6.00%"), encoding="utf-8")
     assert rf.main(["check", "--html", str(html), "--rates-file", str(path)]) == 0
-    html.write_text(PAGE.replace("Bank Rate:&nbsp;5.75%", "Bank Rate: 6.00%").replace("5.50%", "5.75%"), encoding="utf-8")
+    html.write_text(PAGE.replace("Bank Rate:&nbsp;5.75%", "Bank Rate: 6.50%").replace("5.50%", "6.25%"), encoding="utf-8")
     assert rf.main(["check", "--html", str(html), "--rates-file", str(path)]) == 2
 
 

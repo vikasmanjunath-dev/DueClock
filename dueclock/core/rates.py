@@ -39,8 +39,9 @@ BANK_RATE_HISTORY = (
     (date(2025, 2, 7), 6.50, False, _RBI), (date(2025, 4, 9), 6.25, False, _RBI), (date(2025, 6, 6), 5.75, False, _RBI),
     (date(2025, 12, 5), 5.50, False, _RBI),
     (date(2026, 10, 7), 5.75, False, "Value 5.75% re-read on rbi.org.in/home.aspx (Current Rates) on 2026-11-19; effective date still unconfirmed"),
+    (date(2026, 12, 4), 6.25, False, "Value 6.25% read on rbi.org.in/home.aspx (Current Rates) on 2026-12-27; effective date from the 4 Dec 2026 policy announcement, circular not yet read"),
 )
-HISTORY_VERIFIED_THROUGH = date(2026, 11, 19)
+HISTORY_VERIFIED_THROUGH = date(2026, 12, 27)
 STALE_AFTER_DAYS = 60
 
 

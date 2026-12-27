@@ -36,7 +36,7 @@ def by_bill(r):
 def test_statuses_amounts_and_summary():
     r = scan()
     b = by_bill(r)
-    assert b["A1"]["status"] == S.PAST_LIMIT and b["A1"]["due_date"] == "2027-01-16" and b["A1"]["days"] == -4 and b["A1"]["interest"] == pytest.approx(191.67, abs=0.01)
+    assert b["A1"]["status"] == S.PAST_LIMIT and b["A1"]["due_date"] == "2027-01-16" and b["A1"]["days"] == -4 and b["A1"]["interest"] == pytest.approx(208.33, abs=0.01)
     assert b["A2"]["status"] == S.CROSSES and b["A2"]["due_date"] == "2027-03-18"                      # 45-day written agreement
     assert b["B1"]["status"] == S.NOT_COVERED and b["E1"]["status"] == S.NOT_COVERED and b["Z1"]["status"] == S.SETTLED
     assert b["G1"]["status"] == S.PAST_LIMIT and b["G1"]["outstanding"] == 5000.0                        # part payment: amount minus nothing; pending column wins
