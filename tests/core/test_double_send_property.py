@@ -37,7 +37,30 @@ def test_concurrent_engine_runs_never_send_the_same_reminder_twice(tmp_path, see
     [t.join(60) for t in ts]
     assert errors == [], errors
     sent = collections.Counter((m["to"], m["template"], tuple(m["vars"]), m["button"]) for m in e.sender.sent)
+    per_phone = collections.Counter(m["to"] for m in e.sender.sent)                  # G2: overlapping runs must not each pick a different bill of one buyer
+    assert max(per_phone.values()) == 1, per_phone
     assert sent and max(sent.values()) == 1, sent.most_common(3)
     events = store.db.query("SELECT invoice_id, step FROM reminder_events WHERE tenant_id = ? AND status <> 'FAILED'", (store.tid,)) if hasattr(store, "db") else []
     pairs = collections.Counter((r["invoice_id"], r["step"]) for r in events)
     assert not pairs or max(pairs.values()) == 1, pairs
+
+
+def test_a_pass_that_overlaps_another_steps_aside(tmp_path):
+    e = Env(tmp_path, records=[rec(1, date_="2026-09-10"), rec(2, buyer="Apex", mobile="+91 90000 00001", date_="2026-09-11")])
+    store, eng = e.store, e.app.state.engine
+    real, inside, release = eng._run, threading.Event(), threading.Event()
+
+    def slow(*a, **k):
+        inside.set()
+        release.wait(10)
+        return real(*a, **k)
+
+    eng._run = slow
+    first = threading.Thread(target=eng.run, args=(store,))
+    first.start()
+    assert inside.wait(10)
+    eng._run = real
+    assert eng.run(store).status == "busy" and not e.sender.sent
+    release.set()
+    first.join(60)
+    assert len(e.sender.sent) == 2 and eng.run(store).status == "ok"          # and the lock is given back

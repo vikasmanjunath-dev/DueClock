@@ -11,6 +11,7 @@ Safety properties (each has a test):
 from __future__ import annotations
 
 import json
+import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Set
@@ -34,7 +35,7 @@ QUIET_START, QUIET_END = 9, 19
 
 @dataclass
 class RunSummary:
-    status: str = "ok"                  # ok | paused | circuit_open | auth_failed | no_sender
+    status: str = "ok"                  # ok | paused | busy | circuit_open | auth_failed | no_sender
     sent: int = 0
     retried: int = 0
     failed: int = 0
@@ -57,9 +58,25 @@ class ReminderEngine:
         self.public_base_url = public_base_url.rstrip("/")
         self.approved_languages, self.link_ttl_days = tuple(approved_languages), link_ttl_days
         self.max_sends, self.max_failures, self.max_attempts = max_sends_per_run, max_consecutive_failures, max_attempts
+        self._locks: Dict[str, threading.Lock] = {}
+        self._locks_guard = threading.Lock()
 
     # ------------------------------------------------------------------ run
     def run(self, store: TenantStore, *, dry_run: bool = False) -> RunSummary:
+        """One pass at a time for a business: two at once (the scheduler and a "run now") could each pick a different bill of one buyer before seeing the other's message.
+        The second does not wait (a send can be slow, and can call back in); it returns "busy" and the next pass picks up what is left. Across servers the scheduler's lease does the same job."""
+        if dry_run:
+            return self._run(store, dry_run=True)
+        with self._locks_guard:
+            lock = self._locks.setdefault(store.tid, threading.Lock())
+        if not lock.acquire(blocking=False):
+            return RunSummary(status="busy")
+        try:
+            return self._run(store, dry_run=False)
+        finally:
+            lock.release()
+
+    def _run(self, store: TenantStore, *, dry_run: bool) -> RunSummary:
         out = RunSummary()
         if store.get_setting("reminders_paused") == "1":
             out.status = "paused"
