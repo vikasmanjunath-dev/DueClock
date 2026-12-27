@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -143,6 +144,12 @@ def create_core_app(
         if ctx is None:
             raise HTTPException(status_code=401, detail="invalid or missing API key")
         return control.store_for(ctx)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        """Where and why, never the offending value: NaN made the default answer unserialisable (a 500), and echoing input can reflect secrets."""
+        errs = [{"type": e.get("type"), "loc": [str(x) for x in e.get("loc", ())], "msg": str(e.get("msg", ""))[:300]} for e in exc.errors()[:50]]
+        return JSONResponse({"detail": errs}, status_code=422, headers={"Cache-Control": "no-store"})
 
     @app.get("/", include_in_schema=False)
     def root():

@@ -35,3 +35,9 @@ def test_b043_a_date_at_the_end_of_the_calendar_does_not_break_the_list(tmp_path
     assert sync(c, invoice_date="9999-12-31").status_code < 500
     assert c.get("/v1/invoices").status_code == 200
     assert c.get("/v1/invoices", params={"as_of": "9999-12-31"}).status_code == 422
+
+
+def test_b044_a_nan_body_is_refused_without_echoing_it(tmp_path):
+    c = env(tmp_path)
+    r = c.post("/v1/credits/x/manual", content=b'{"allocations": [{"invoice_id": "i", "amount": NaN}], "secret": "keep-me"}', headers={"Content-Type": "application/json"})
+    assert r.status_code == 422 and "keep-me" not in r.text, r.text
