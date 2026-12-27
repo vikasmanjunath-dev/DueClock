@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from typing import Any, Dict, List, Optional, Tuple
 
 from .messaging import normalize_mobile
+from .tokens import load_secret
 
 TENANT_SCHEMA = [
     """CREATE TABLE IF NOT EXISTS suppliers (
@@ -63,6 +64,7 @@ TENANT_SCHEMA = [
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, credit_id TEXT NOT NULL, status TEXT NOT NULL, score REAL, method TEXT, reasons TEXT,
         allocations TEXT NOT NULL, created_at TEXT, confirmed_at TEXT, confirmed_by TEXT)""",
     """CREATE TABLE IF NOT EXISTS payer_aliases (tenant_id TEXT NOT NULL, alias_key TEXT NOT NULL, buyer_id TEXT NOT NULL, PRIMARY KEY (tenant_id, alias_key))""",
+    """CREATE TABLE IF NOT EXISTS stopped_numbers (tenant_id TEXT NOT NULL, number_hash TEXT NOT NULL, stopped_at TEXT NOT NULL, PRIMARY KEY (tenant_id, number_hash))""",
     """CREATE TABLE IF NOT EXISTS audit_log (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, actor TEXT, action TEXT, detail TEXT, at TEXT)""",
 ]
@@ -449,6 +451,7 @@ class ControlPlane:
             self.db.init(CONTROL_SCHEMA)
             self.db.lock_down()
         self._stores: Dict[str, "TenantStore"] = {}
+        self.secret: Optional[bytes] = None                  # keys the hashes of stopped numbers; the app sets its own, else the data directory's
         self._lock = threading.Lock()
 
     def create_tenant(self, name: str, db_url: Optional[str] = None) -> Tuple[str, str]:
@@ -536,7 +539,8 @@ class ControlPlane:
         with self._lock:
             st = self._stores.get(ctx.tenant_id)
             if st is None:
-                st = TenantStore(Database(ctx.db_url), ctx.tenant_id)
+                self.secret = self.secret or load_secret(self.data_dir)
+                st = TenantStore(Database(ctx.db_url), ctx.tenant_id, hashlib.sha256(b"stopped-number" + self.secret).digest())
                 self._stores[ctx.tenant_id] = st
             return st
 
@@ -544,7 +548,8 @@ class ControlPlane:
 class TenantStore:
     """Every method filters on ``tenant_id``; there is no unscoped query."""
 
-    def __init__(self, db: Database, tenant_id: str):
+    def __init__(self, db: Database, tenant_id: str, number_key: Optional[bytes] = None):
+        self.number_key = number_key
         self.db = db
         self.tid = tenant_id
         with self.db.schema_lock():
@@ -591,6 +596,10 @@ class TenantStore:
         """A number that said stop stays stopped on any record that gains it (a ledger renamed in Tally, a number moved across). Only a fresh yes lifts it."""
         number = normalize_mobile(mobile)
         if not number:
+            return
+        kept = self.db.one("SELECT stopped_at FROM stopped_numbers WHERE tenant_id = ? AND number_hash = ?", (self.tid, self._number_hash(number))) if self.number_key else None
+        if kept:
+            self._opt_out_one(buyer_id, kept["stopped_at"])
             return
         for r in self.db.query("SELECT id, mobile, opted_out_at FROM buyers WHERE tenant_id = ? AND opted_out_at IS NOT NULL AND mobile IS NOT NULL", (self.tid,)):
             if r["id"] != buyer_id and normalize_mobile(r["mobile"]) == number:
@@ -714,6 +723,9 @@ class TenantStore:
         n = self.db.execute("UPDATE buyers SET opt_in_at = ?, opt_in_source = ?, opted_out_at = NULL WHERE id = ? AND tenant_id = ?",
                             (at or now_iso(), source, buyer_id, self.tid))
         if n:
+            number = normalize_mobile((self.get_buyer(buyer_id) or {}).get("mobile"))
+            if number and self.number_key:                   # a fresh yes lifts a remembered stop as well
+                self.db.execute("DELETE FROM stopped_numbers WHERE tenant_id = ? AND number_hash = ?", (self.tid, self._number_hash(number)))
             self.audit("seller", "buyer.opt_in", f"{buyer_id} via {source}")
         return bool(n)
 
@@ -736,6 +748,15 @@ class TenantStore:
         """Withdraw consent on every buyer record holding this number (``mobile`` as normalize_mobile returns it)."""
         rows = self.db.query("SELECT id, mobile FROM buyers WHERE tenant_id = ? AND mobile IS NOT NULL", (self.tid,))
         return sum(1 for r in rows if normalize_mobile(r["mobile"]) == mobile and self._opt_out_one(r["id"], at))
+
+    def _number_hash(self, number: str) -> str:
+        return hmac.new(self.number_key, f"{self.tid}:{number}".encode(), hashlib.sha256).hexdigest()
+
+    def remember_stop(self, mobile: str, at: Optional[str] = None) -> None:
+        """A stop from a number no buyer record holds: keep only a keyed hash, so a record that later gains the number starts stopped."""
+        if self.number_key:
+            self.db.execute("INSERT INTO stopped_numbers (tenant_id, number_hash, stopped_at) VALUES (?,?,?) ON CONFLICT (tenant_id, number_hash) DO NOTHING",
+                            (self.tid, self._number_hash(mobile), at or now_iso()))
 
     def set_language(self, buyer_id: str, language: str) -> bool:
         return bool(self.db.execute("UPDATE buyers SET language = ? WHERE id = ? AND tenant_id = ?", (language, buyer_id, self.tid)))

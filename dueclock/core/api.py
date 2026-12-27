@@ -147,6 +147,7 @@ def create_core_app(
     wa_verify_token = wa_verify_token or os.environ.get("DUECLOCK_WA_VERIFY_TOKEN")
     rates = rates or RateTable.default()
     control = ControlPlane(data_dir, control_db_url)
+    control.secret = token_secret
     app = FastAPI(title="DueClock core", version="1.0.0")
     app.state.control = control
     engine = ReminderEngine(sender if sender is not None else sender_from_env(), signer, public_base_url=public_base_url, rates=rates, now_fn=now_fn,
@@ -472,7 +473,8 @@ def create_core_app(
         return {"updated": updated}
 
     def _stop_replies(data: Dict[str, Any]) -> None:
-        """A buyer who replies STOP has withdrawn consent. A quoted reply names the business; a bare one stops every business for that number."""
+        """A buyer who replies STOP has withdrawn consent. A quoted reply names the business; a bare one stops every business for that number,
+        including one with no record of it yet. That is the safe side: nothing is sent without a recorded yes, and a fresh yes lifts the stop."""
         for entry in data.get("entry", []):
             for change in entry.get("changes", []):
                 for msg in change.get("value", {}).get("messages", []):
@@ -487,7 +489,9 @@ def create_core_app(
                     for t in [tid] if tid else [t["id"] for t in control.list_tenants() if t["active"]]:
                         ctx = control.context_by_id(t)
                         if ctx is not None:
-                            control.store_for(ctx).opt_out_number(mobile, now_fn().isoformat(timespec="seconds"))
+                            store, at = control.store_for(ctx), now_fn().isoformat(timespec="seconds")
+                            if not store.opt_out_number(mobile, at):
+                                store.remember_stop(mobile, at)
 
     # ---------------- public buyer page (capability links, no login)
     def _public_ctx(token: str):
