@@ -119,7 +119,12 @@ def main() -> None:
         print(f"tenant id: {tid}")
         _deliver_key("API key", key, a.copy_key)
     elif a.command == "rotate-key":
-        _deliver_key("new API key", cp.rotate_key(a.name), a.copy_key)
+        try:
+            new_key = cp.rotate_key(a.name or "")
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            sys.exit(2)
+        _deliver_key("new API key", new_key, a.copy_key)
     elif a.command == "deactivate-tenant":
         if not a.name:
             p.error("tenant id required")

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -18,10 +19,13 @@ import threading
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from typing import Any, Dict, List, Optional, Tuple
+
+from .messaging import normalize_mobile
+from .tokens import load_secret
 
 TENANT_SCHEMA = [
     """CREATE TABLE IF NOT EXISTS suppliers (
@@ -60,11 +64,12 @@ TENANT_SCHEMA = [
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, credit_id TEXT NOT NULL, status TEXT NOT NULL, score REAL, method TEXT, reasons TEXT,
         allocations TEXT NOT NULL, created_at TEXT, confirmed_at TEXT, confirmed_by TEXT)""",
     """CREATE TABLE IF NOT EXISTS payer_aliases (tenant_id TEXT NOT NULL, alias_key TEXT NOT NULL, buyer_id TEXT NOT NULL, PRIMARY KEY (tenant_id, alias_key))""",
+    """CREATE TABLE IF NOT EXISTS stopped_numbers (tenant_id TEXT NOT NULL, number_hash TEXT NOT NULL, stopped_at TEXT NOT NULL, PRIMARY KEY (tenant_id, number_hash))""",
     """CREATE TABLE IF NOT EXISTS audit_log (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, actor TEXT, action TEXT, detail TEXT, at TEXT)""",
 ]
 MIGRATIONS = [
-    ("invoices", "unposted_paise", "INTEGER DEFAULT 0"),
+    ("invoices", "unposted_paise", "INTEGER DEFAULT 0"), ("invoices", "receipts_json", "TEXT"),
     ("buyers", "agreed_days", "INTEGER DEFAULT 0"), ("buyers", "language", "TEXT DEFAULT 'en'"), ("buyers", "opt_in_source", "TEXT"), ("buyers", "opted_out_at", "TEXT"),
     ("reminder_events", "provider_message_id", "TEXT"), ("reminder_events", "error", "TEXT"), ("reminder_events", "template", "TEXT"),
     ("reminder_events", "language", "TEXT"), ("reminder_events", "attempts", "INTEGER DEFAULT 0"),
@@ -92,6 +97,75 @@ def to_rupees(paise: int) -> float:
     return round(paise / 100.0, 2)
 
 
+SEEN_WINDOW_DAYS = 30      # a bank credit can be a receipt Tally already shows only if Tally showed it on the bank date or up to this long after
+
+
+def _india_today() -> str:
+    return (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date().isoformat()
+
+
+def _load_receipts(row: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    return json.loads((row or {}).get("receipts_json") or "null") or {"open": [], "seen": []}
+
+
+def _claim(book: Dict[str, Any], credit: Dict[str, Any], paise: int, match_id: Optional[str], in_tally: Optional[bool] = None) -> int:
+    """The part of ``paise`` from this credit that Tally already reflects; with ``match_id``, mark those receipts as taken by it.
+
+    A credit that was undone gets its own receipts back, in part or in full. Otherwise only an exact amount counts (one receipt, or all the
+    unclaimed ones together) noticed on or soon after the bank date: a looser rule could swallow a genuinely new payment.
+
+    ``in_tally`` is the owner's answer and overrides the rule: False, this is new money; True, Tally already shows it, so any unclaimed
+    receipt may be used, in part, leaving the rest for another credit (one receipt paid by two transfers, TDS, rounding)."""
+    if in_tally is False:
+        return 0
+    free = [x for x in book["seen"] if x["m"] is None]
+    take = [x for x in free if x["c"] == credit["id"]]
+    if not take:
+        day = date.fromisoformat(credit["txn_date"])
+        near = [x for x in free if 0 <= (date.fromisoformat(x["d"]) - day).days <= SEEN_WINDOW_DAYS]
+        exact = next((x for x in near if x["p"] == paise), None)
+        take = [exact] if exact else (near if sum(x["p"] for x in near) == paise else [])
+    if in_tally:
+        take = take + [x for x in free if not any(x is t for t in take)]
+    got = 0
+    for x in take:
+        use = min(x["p"], paise - got)
+        if use <= 0:
+            break
+        got += use
+        if match_id is not None:
+            if x["p"] > use:
+                book["seen"].append(dict(x, p=x["p"] - use))
+            x.update(p=use, m=match_id, c=credit["id"])
+    return got
+
+
+def _tally_moved(book: Dict[str, Any], received: int, reversed_: int, paid: int, unposted_after: int) -> None:
+    """Record what a sync showed: money newly off the balance, or a receipt taken back."""
+    today = _india_today()
+    for o in book["open"]:                                  # oldest match first: Tally now shows the money it was holding
+        use = min(o["p"], received)
+        if use:
+            book["seen"].append({"d": today, "p": use, "m": o["m"], "c": o["c"]})
+            o["p"] -= use
+            received -= use
+    if received:
+        book["seen"].append({"d": today, "p": received, "m": None, "c": None})
+    if reversed_:                                           # deleted or bounced in Tally: it can no longer stand for a later payment
+        excess = sum(x["p"] for x in book["seen"]) - paid
+        for x in sorted(reversed(book["seen"]), key=lambda x: x["m"] is not None):
+            cut = min(x["p"], max(0, excess))
+            x["p"] -= cut
+            excess -= cut
+    over = sum(o["p"] for o in book["open"]) - unposted_after
+    for o in reversed(book["open"]):
+        cut = min(o["p"], max(0, over))
+        o["p"] -= cut
+        over -= cut
+    book["open"] = [o for o in book["open"] if o["p"]]
+    book["seen"] = [x for x in book["seen"] if x["p"]]
+
+
 SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,40}$")
 
 
@@ -110,6 +184,13 @@ def _plain(v: Any) -> Any:
     if isinstance(v, Decimal):
         return int(v) if v == v.to_integral_value() else float(v)
     return v
+
+
+def _no_nul(params: Tuple) -> Tuple:
+    """A NUL character is never part of a name or note, and PostgreSQL refuses it outright (SQLite keeps it). Dropped so both behave alike."""
+    if any(isinstance(v, str) and "\x00" in v for v in params):
+        return tuple(v.replace("\x00", "") if isinstance(v, str) else v for v in params)
+    return params
 
 
 class Database:
@@ -203,6 +284,7 @@ class Database:
 
     def insert_unique(self, sql: str, params: Tuple = ()) -> bool:
         """INSERT that returns False on a UNIQUE violation (anything else raises). Never aborts an enclosing transaction (savepoint on PostgreSQL)."""
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             if self.kind == "pg":
@@ -232,6 +314,7 @@ class Database:
             return True
 
     def execute(self, sql: str, params: Tuple = ()) -> int:
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             try:
@@ -245,6 +328,7 @@ class Database:
             return cur.rowcount
 
     def query(self, sql: str, params: Tuple = ()) -> List[Dict[str, Any]]:
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             try:
@@ -367,6 +451,7 @@ class ControlPlane:
             self.db.init(CONTROL_SCHEMA)
             self.db.lock_down()
         self._stores: Dict[str, "TenantStore"] = {}
+        self.secret: Optional[bytes] = None                  # keys the hashes of stopped numbers; the app sets its own, else the data directory's
         self._lock = threading.Lock()
 
     def create_tenant(self, name: str, db_url: Optional[str] = None) -> Tuple[str, str]:
@@ -400,8 +485,14 @@ class ControlPlane:
 
     def rotate_key(self, tenant_id: str) -> str:
         api_key = "dc_" + secrets.token_urlsafe(32)
-        self.db.execute("UPDATE tenants SET key_hash = ? WHERE id = ?", (hash_key(api_key), tenant_id))
+        if not self.db.execute("UPDATE tenants SET key_hash = ? WHERE id = ?", (hash_key(api_key), tenant_id)):
+            raise ValueError("unknown tenant id")       # handing out a key here would leave the old one, possibly leaked, still working
         return api_key
+
+    def credential_stamp(self, tenant_id: str) -> str:
+        """Changes when the company key does, which ends every browser session signed in with the old one."""
+        row = self.db.one("SELECT key_hash AS h FROM tenants WHERE id = ?", (tenant_id,))
+        return hashlib.sha256(("session:" + (row["h"] if row else "")).encode()).hexdigest()[:16]
 
     def deactivate(self, tenant_id: str) -> None:
         self.db.execute("UPDATE tenants SET active = 0 WHERE id = ?", (tenant_id,))
@@ -448,7 +539,8 @@ class ControlPlane:
         with self._lock:
             st = self._stores.get(ctx.tenant_id)
             if st is None:
-                st = TenantStore(Database(ctx.db_url), ctx.tenant_id)
+                self.secret = self.secret or load_secret(self.data_dir)
+                st = TenantStore(Database(ctx.db_url), ctx.tenant_id, hashlib.sha256(b"stopped-number" + self.secret).digest())
                 self._stores[ctx.tenant_id] = st
             return st
 
@@ -456,7 +548,8 @@ class ControlPlane:
 class TenantStore:
     """Every method filters on ``tenant_id``; there is no unscoped query."""
 
-    def __init__(self, db: Database, tenant_id: str):
+    def __init__(self, db: Database, tenant_id: str, number_key: Optional[bytes] = None):
+        self.number_key = number_key
         self.db = db
         self.tid = tenant_id
         with self.db.schema_lock():
@@ -489,13 +582,29 @@ class TenantStore:
         if row:
             if mobile and not row["mobile"]:
                 self.db.execute("UPDATE buyers SET mobile = ? WHERE id = ? AND tenant_id = ?", (mobile, row["id"], self.tid))
+                self._carry_stop(row["id"], mobile)
             return row["id"]
         bid = uuid.uuid4().hex
         self.db.execute(
             "INSERT INTO buyers (id, tenant_id, name, name_key, gstin, mobile, has_written_agreement, created_at) VALUES (?,?,?,?,?,?,0,?)",
             (bid, self.tid, name.strip(), key, gstin, mobile, now_iso()),
         )
+        self._carry_stop(bid, mobile)
         return bid
+
+    def _carry_stop(self, buyer_id: str, mobile: Optional[str]) -> None:
+        """A number that said stop stays stopped on any record that gains it (a ledger renamed in Tally, a number moved across). Only a fresh yes lifts it."""
+        number = normalize_mobile(mobile)
+        if not number:
+            return
+        kept = self.db.one("SELECT stopped_at FROM stopped_numbers WHERE tenant_id = ? AND number_hash = ?", (self.tid, self._number_hash(number))) if self.number_key else None
+        if kept:
+            self._opt_out_one(buyer_id, kept["stopped_at"])
+            return
+        for r in self.db.query("SELECT id, mobile, opted_out_at FROM buyers WHERE tenant_id = ? AND opted_out_at IS NOT NULL AND mobile IS NOT NULL", (self.tid,)):
+            if r["id"] != buyer_id and normalize_mobile(r["mobile"]) == number:
+                self._opt_out_one(buyer_id, r["opted_out_at"])
+                return
 
     def get_buyer(self, buyer_id: str) -> Optional[Dict[str, Any]]:
         return self.db.one("SELECT * FROM buyers WHERE id = ? AND tenant_id = ?", (buyer_id, self.tid))
@@ -510,7 +619,7 @@ class TenantStore:
     # ---- invoices
     def upsert_invoice(self, rec: Dict[str, Any]) -> Tuple[str, str]:
         """Insert or update by tally_guid. Returns (outcome, invoice_id); outcome is inserted/updated/unchanged."""
-        existing = self.db.one("SELECT * FROM invoices WHERE tenant_id = ? AND tally_guid = ?", (self.tid, rec["tally_guid"]))
+        existing = self.db.one("SELECT * FROM invoices WHERE tenant_id = ? AND tally_guid = ?" + (" FOR UPDATE" if self.db.kind == "pg" else ""), (self.tid, rec["tally_guid"]))
         amount, pending = to_paise(rec["amount"]), min(to_paise(rec["amount"]), to_paise(rec["pending_amount"]))
         if existing and not rec.get("amount_known", True):
             amount = max(existing["amount_paise"], to_paise(rec["pending_amount"]))   # original amount stays; only the balance moves
@@ -520,26 +629,32 @@ class TenantStore:
             if existing["status"] == "DISPUTED" and pending > 0:
                 status = "DISPUTED"
             old_unposted = int(existing.get("unposted_paise") or 0)
-            decrease = max(0, existing["outstanding_paise"] - pending)           # Tally now reflects some of what we matched
-            new_unposted = min(max(0, old_unposted - decrease), pending)
+            paid, paid_before = amount - pending, existing["amount_paise"] - existing["outstanding_paise"]
+            # A balance can fall because the bill was priced down; only the rise in what has been paid is money that Tally now reflects
+            received = min(max(0, existing["outstanding_paise"] - pending), max(0, paid - paid_before))
+            new_unposted = min(max(0, old_unposted - received), pending)
             fields = (rec["invoice_number"], rec["invoice_date"], rec.get("delivery_date"), rec["buyer_id"], amount, pending,
                       int(rec.get("agreed_credit_days") or 0), status, new_unposted)
             current = (existing["invoice_number"], existing["invoice_date"], existing["delivery_date"], existing["buyer_id"],
                        existing["amount_paise"], existing["outstanding_paise"], existing["agreed_credit_days"], existing["status"], old_unposted)
             if fields == current:
                 return "unchanged", existing["id"]
+            book = self._book_of(existing)
+            _tally_moved(book, received, max(0, paid_before - paid), paid, new_unposted)
             self.db.execute(
                 "UPDATE invoices SET invoice_number=?, invoice_date=?, delivery_date=?, buyer_id=?, amount_paise=?, "
-                "outstanding_paise=?, agreed_credit_days=?, status=?, unposted_paise=?, updated_at=? WHERE id=? AND tenant_id=?",
-                fields + (now_iso(), existing["id"], self.tid),
+                "outstanding_paise=?, agreed_credit_days=?, status=?, unposted_paise=?, receipts_json=?, updated_at=? WHERE id=? AND tenant_id=?",
+                fields + (json.dumps(book), now_iso(), existing["id"], self.tid),
             )
             return "updated", existing["id"]
         iid = uuid.uuid4().hex
+        book = {"open": [], "seen": []}
+        _tally_moved(book, amount - pending, 0, amount - pending, 0)          # part paid when first seen: that money is in Tally too
         self.db.execute(
             "INSERT INTO invoices (id, tenant_id, tally_guid, invoice_number, invoice_date, delivery_date, buyer_id, "
-            "amount_paise, outstanding_paise, agreed_credit_days, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "amount_paise, outstanding_paise, agreed_credit_days, status, receipts_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (iid, self.tid, rec["tally_guid"], rec["invoice_number"], rec["invoice_date"], rec.get("delivery_date"), rec["buyer_id"],
-             amount, pending, int(rec.get("agreed_credit_days") or 0), status, now_iso(), now_iso()),
+             amount, pending, int(rec.get("agreed_credit_days") or 0), status, json.dumps(book), now_iso(), now_iso()),
         )
         return "inserted", iid
 
@@ -577,7 +692,6 @@ class TenantStore:
                         (now_iso(), link_id, self.tid))
 
     def add_event(self, invoice_id: str, link_id: Optional[str], kind: str, payload: Optional[Dict[str, Any]] = None, at: Optional[str] = None) -> None:
-        import json
         self.db.execute("INSERT INTO buyer_events (id, tenant_id, invoice_id, link_id, kind, payload, at) VALUES (?,?,?,?,?,?,?)",
                         (uuid.uuid4().hex, self.tid, invoice_id, link_id, kind, json.dumps(payload or {}), at or now_iso()))
 
@@ -588,7 +702,6 @@ class TenantStore:
         return int(row["n"])
 
     def events_for_invoice(self, invoice_id: str) -> List[Dict[str, Any]]:
-        import json
         rows = self.db.query("SELECT kind, payload, at, link_id FROM buyer_events WHERE invoice_id = ? AND tenant_id = ? ORDER BY at", (invoice_id, self.tid))
         return [dict(r, payload=json.loads(r["payload"] or "{}")) for r in rows]
 
@@ -610,14 +723,40 @@ class TenantStore:
         n = self.db.execute("UPDATE buyers SET opt_in_at = ?, opt_in_source = ?, opted_out_at = NULL WHERE id = ? AND tenant_id = ?",
                             (at or now_iso(), source, buyer_id, self.tid))
         if n:
+            number = normalize_mobile((self.get_buyer(buyer_id) or {}).get("mobile"))
+            if number and self.number_key:                   # a fresh yes lifts a remembered stop as well
+                self.db.execute("DELETE FROM stopped_numbers WHERE tenant_id = ? AND number_hash = ?", (self.tid, self._number_hash(number)))
             self.audit("seller", "buyer.opt_in", f"{buyer_id} via {source}")
         return bool(n)
 
     def opt_out(self, buyer_id: str, at: Optional[str] = None) -> bool:
+        """A stop applies to the person: it covers every ledger that shares this buyer's phone number."""
+        if not self._opt_out_one(buyer_id, at):
+            return False
+        mobile = normalize_mobile((self.get_buyer(buyer_id) or {}).get("mobile"))
+        if mobile:
+            self.opt_out_number(mobile, at)
+        return True
+
+    def _opt_out_one(self, buyer_id: str, at: Optional[str] = None) -> bool:
         n = self.db.execute("UPDATE buyers SET opted_out_at = ? WHERE id = ? AND tenant_id = ?", (at or now_iso(), buyer_id, self.tid))
         if n:
             self.audit("seller", "buyer.opt_out", buyer_id)
         return bool(n)
+
+    def opt_out_number(self, mobile: str, at: Optional[str] = None) -> int:
+        """Withdraw consent on every buyer record holding this number (``mobile`` as normalize_mobile returns it)."""
+        rows = self.db.query("SELECT id, mobile FROM buyers WHERE tenant_id = ? AND mobile IS NOT NULL", (self.tid,))
+        return sum(1 for r in rows if normalize_mobile(r["mobile"]) == mobile and self._opt_out_one(r["id"], at))
+
+    def _number_hash(self, number: str) -> str:
+        return hmac.new(self.number_key, f"{self.tid}:{number}".encode(), hashlib.sha256).hexdigest()
+
+    def remember_stop(self, mobile: str, at: Optional[str] = None) -> None:
+        """A stop from a number no buyer record holds: keep only a keyed hash, so a record that later gains the number starts stopped."""
+        if self.number_key:
+            self.db.execute("INSERT INTO stopped_numbers (tenant_id, number_hash, stopped_at) VALUES (?,?,?) ON CONFLICT (tenant_id, number_hash) DO NOTHING",
+                            (self.tid, self._number_hash(mobile), at or now_iso()))
 
     def set_language(self, buyer_id: str, language: str) -> bool:
         return bool(self.db.execute("UPDATE buyers SET language = ? WHERE id = ? AND tenant_id = ?", (language, buyer_id, self.tid)))
@@ -670,7 +809,6 @@ class TenantStore:
             "AND NOT EXISTS (SELECT 1 FROM reminder_events r2 WHERE r2.invoice_id = i.id AND r2.step = 'S7')", (self.tid,))
 
     def promise_events(self) -> List[Dict[str, Any]]:
-        import json
         rows = self.db.query("SELECT invoice_id, payload, at FROM buyer_events WHERE tenant_id = ? AND kind = 'promise' ORDER BY at", (self.tid,))
         return [dict(r, payload=json.loads(r["payload"] or "{}")) for r in rows]
 
@@ -707,7 +845,6 @@ class TenantStore:
 
     def add_match(self, credit_id: str, status: str, score: float, method: str, reasons: List[str], allocations: List[Dict[str, Any]],
                   confirmed_by: Optional[str] = None, at: Optional[str] = None) -> str:
-        import json
         mid = uuid.uuid4().hex
         self.db.execute("INSERT INTO matches (id, tenant_id, credit_id, status, score, method, reasons, allocations, created_at, confirmed_at, confirmed_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                         (mid, self.tid, credit_id, status, score, method, json.dumps(reasons), json.dumps(allocations), at or now_iso(),
@@ -715,7 +852,6 @@ class TenantStore:
         return mid
 
     def _match(self, row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-        import json
         return None if row is None else dict(row, reasons=json.loads(row["reasons"] or "[]"), allocations=json.loads(row["allocations"]))
 
     def get_match(self, match_id: str) -> Optional[Dict[str, Any]]:
@@ -730,6 +866,98 @@ class TenantStore:
 
     def delete_suggested_matches(self, credit_id: str) -> None:
         self.db.execute("DELETE FROM matches WHERE credit_id = ? AND tenant_id = ? AND status = 'suggested'", (credit_id, self.tid))
+
+    # ---- what Tally has already taken off each bill
+    # invoices.receipts_json holds {"open": [...], "seen": [...]}. "open" is bank money matched but not yet in Tally (it makes up unposted_paise);
+    # "seen" is money a Tally balance already reflects: {"d": date noticed, "p": paise, "m": match holding it or None, "c": credit id or None}.
+    def _receipts(self, invoice_id: str, without: Optional[str] = None) -> Tuple[Dict[str, Any], int]:
+        lock = " FOR UPDATE" if self.db.kind == "pg" else ""
+        row = self.db.one("SELECT * FROM invoices WHERE id = ? AND tenant_id = ?" + lock, (invoice_id, self.tid))
+        return self._book_of(row, without), int((row or {}).get("unposted_paise") or 0)
+
+    def _book_of(self, row: Optional[Dict[str, Any]], without: Optional[str] = None) -> Dict[str, Any]:
+        """The bill's receipts. A bill last written before receipts were tracked has none stored: rebuild them from its balance and confirmed matches.
+
+        What Tally shows paid beyond what matches put there is unclaimed. The day Tally showed it is not known; the bill's last change is the
+        latest it can have been, so a credit dated after that is never taken for it. ``without`` is a match being booked right now."""
+        if not row or row.get("receipts_json"):
+            return _load_receipts(row)
+        done = [(m["id"], m["credit_id"], sum(a["paise"] for a in json.loads(m["allocations"]) if a["invoice_id"] == row["id"]))
+                for m in self.db.query("SELECT id, credit_id, allocations FROM matches WHERE tenant_id = ? AND status = 'confirmed' ORDER BY confirmed_at, created_at", (self.tid,))
+                if m["id"] != without]
+        unposted = int(row.get("unposted_paise") or 0)
+        paid = row["amount_paise"] - row["outstanding_paise"]
+        posted = min(paid, max(0, sum(p for _, _, p in done) - unposted))              # matched money that Tally has since recorded
+        changed = (datetime.fromisoformat(row["updated_at"]) + timedelta(hours=5, minutes=30)).date().isoformat() if row.get("updated_at") else _india_today()
+        book: Dict[str, Any] = {"open": [], "seen": []}
+        rest = paid - posted
+        for mid, cid, paise in done:
+            use = min(paise, posted)
+            posted, paise = posted - use, paise - use
+            if use:
+                book["seen"].append({"d": changed, "p": use, "m": mid, "c": cid})
+            if min(paise, unposted):
+                book["open"].append({"m": mid, "c": cid, "p": min(paise, unposted)})
+                unposted -= min(paise, unposted)
+        if rest:
+            book["seen"].append({"d": changed, "p": rest, "m": None, "c": None})
+        return book
+
+    def already_in_tally(self, invoice_id: str, credit: Dict[str, Any], paise: int, in_tally: Optional[bool] = None) -> int:
+        """How much of this allocation Tally's balance already reflects, so it must not be taken off again."""
+        return _claim(self._receipts(invoice_id)[0], credit, paise, None, in_tally)
+
+    def unclaimed_receipts(self, invoice_id: str) -> int:
+        """Money Tally shows received on this bill that no bank credit has been tied to."""
+        return sum(x["p"] for x in self._receipts(invoice_id)[0]["seen"] if x["m"] is None)
+
+    def receipts_this_credit_could_be(self, credit: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Bills, paid ones included, shaped for the matcher: what each shows received around this credit's date and tied to no other credit."""
+        day = date.fromisoformat(credit["txn_date"])
+        out = []
+        for r in self.invoices_with_unclaimed_receipts():
+            paise = sum(x["p"] for x in self._receipts(r["id"])[0]["seen"]
+                        if x["m"] is None and (x["c"] == credit["id"] or 0 <= (date.fromisoformat(x["d"]) - day).days <= SEEN_WINDOW_DAYS))
+            if paise:
+                out.append(dict(r, effective_paise=paise))
+        return out
+
+    def invoices_with_unclaimed_receipts(self) -> List[Dict[str, Any]]:
+        rows = self.db.query(
+            "SELECT i.id, i.invoice_number, i.invoice_date, i.buyer_id, b.name AS buyer_name, i.outstanding_paise - COALESCE(i.unposted_paise,0) AS effective_paise "
+            "FROM invoices i JOIN buyers b ON b.id = i.buyer_id WHERE i.tenant_id = ? AND i.amount_paise > i.outstanding_paise "
+            "ORDER BY i.invoice_date, i.invoice_number", (self.tid,))
+        out = [dict(r, unclaimed_paise=self.unclaimed_receipts(r["id"])) for r in rows]
+        return [r for r in out if r["unclaimed_paise"]]
+
+    def book_match(self, invoice_id: str, match_id: str, credit: Dict[str, Any], paise: int, in_tally: Optional[bool] = None) -> int:
+        """Take this match off the balance; returns the part not taken off because Tally already shows it."""
+        with self.db.transaction():
+            book, _ = self._receipts(invoice_id, without=match_id)
+            rest = paise - _claim(book, credit, paise, match_id, in_tally)
+            if rest:
+                book["open"].append({"m": match_id, "c": credit["id"], "p": rest})
+            self._save_receipts(invoice_id, book, rest)
+        return paise - rest
+
+    def unbook_match(self, invoice_id: str, match_id: str, paise: int) -> None:
+        """Undo: put back only what this match itself still holds off the balance. What Tally has recorded stays Tally's and can be matched again."""
+        with self.db.transaction():
+            book, unposted = self._receipts(invoice_id)
+            mine = [o for o in book["open"] if o["m"] == match_id]
+            held = [x for x in book["seen"] if x["m"] == match_id]
+            if mine or held:
+                back = sum(o["p"] for o in mine)
+            else:                                   # confirmed before receipts were tracked: never take what another match is holding
+                back = min(paise, max(0, unposted - sum(o["p"] for o in book["open"])))
+            book["open"] = [o for o in book["open"] if o["m"] != match_id]
+            for x in held:
+                x["m"] = None
+            self._save_receipts(invoice_id, book, -back)
+
+    def _save_receipts(self, invoice_id: str, book: Dict[str, Any], delta_paise: int) -> None:
+        self.apply_unposted(invoice_id, delta_paise)
+        self.db.execute("UPDATE invoices SET receipts_json = ? WHERE id = ? AND tenant_id = ?", (json.dumps(book), invoice_id, self.tid))
 
     def apply_unposted(self, invoice_id: str, delta_paise: int) -> None:
         self.db.execute("UPDATE invoices SET unposted_paise = MAX(0, MIN(outstanding_paise, COALESCE(unposted_paise,0) + ?)), updated_at = ? WHERE id = ? AND tenant_id = ?"

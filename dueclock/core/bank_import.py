@@ -4,11 +4,13 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
+from .limits import MAX_RUPEES
 from .matching import parse_narration
 from .store import to_paise
 from .tally_parse import parse_amount, parse_tally_date
@@ -78,6 +80,9 @@ def parse_rows(rows: List[Dict[str, Any]], source: str = "import") -> ImportResu
             else:
                 out.errors.append(f"row {i}: no credit amount")
             continue
+        if not math.isfinite(credit) or credit > MAX_RUPEES:
+            out.errors.append(f"row {i}: amount too large to be a payment")
+            continue
         parsed = parse_narration(narration)
         utr = (_pick(row, REF_COLS) or parsed.utr or "").strip() or None
         paise = to_paise(credit)
@@ -97,4 +102,10 @@ def parse_csv(text: str, source: str = "csv") -> ImportResult:
         r.errors.append("no header row with a date and a narration column was found")
         return r
     reader = csv.DictReader(io.StringIO("\n".join(lines[start:])))
-    return parse_rows([dict(r) for r in reader], source)
+    try:
+        rows = [dict(r) for r in reader]
+    except csv.Error as e:                                      # an unclosed quote swallows the rest of the file into one oversized field
+        r = ImportResult()
+        r.errors.append(f"the file could not be read as CSV: {e}")
+        return r
+    return parse_rows(rows, source)

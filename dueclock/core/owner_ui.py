@@ -4,13 +4,12 @@ Server-rendered; cookie session (HttpOnly, SameSite=Strict) plus a CSRF token on
 """
 from __future__ import annotations
 
-import hmac
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import reconcile
@@ -18,8 +17,9 @@ from .bank_import import parse_csv
 from .cadence_plan import STEPS
 from .owner_pages import (STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page)
 from .buyer_page import fmt_date
+from .limits import MAX_RUPEES
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
-from .tokens import SessionSigner, TokenSigner
+from .tokens import SessionSigner, TokenSigner, same
 
 COOKIE = "dc_session"
 SESSION_HOURS = 12
@@ -133,9 +133,17 @@ def invoice_data(store: TenantStore, u: UiContext, row: Dict[str, Any]) -> Dict[
             "next_step": _next_step(store, row, v["clock"], today), "timeline": tl[:60]}
 
 
+def _answer(f: Dict[str, str]) -> Optional[bool]:
+    """The owner's answer to "is this money already in Tally?"; None when the form did not ask."""
+    return {"yes": True, "no": False}.get(f.get("in_tally", ""))
+
+
 def credit_view(store: TenantStore, c: Dict[str, Any]) -> Dict[str, Any]:
-    ms = [{"id": m["id"], "status": m["status"], "score": m["score"], "reasons": m["reasons"],
-           "allocations": [{"invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"])} for a in m["allocations"]]}
+    ms = [{"also_in_tally_on": reconcile.tally_elsewhere(store, c, m) if m["status"] == "suggested" else [],
+           "tally_question": reconcile.tally_question(store, c, m) if m["status"] == "suggested" else None,
+           "id": m["id"], "status": m["status"], "score": m["score"], "reasons": m["reasons"],
+           "allocations": [{"invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"]), "in_tally": to_rupees(a.get("in_tally_paise", 0))}
+                           for a in m["allocations"]]}
           for m in store.matches_for_credit(c["id"]) if m["status"] not in ("rejected", "reversed")]
     return {"id": c["id"], "date": c["txn_date"], "amount": to_rupees(c["amount_paise"]), "matched": to_rupees(c["matched_paise"]), "status": c["status"],
             "narration": c["narration"], "matches": ms}
@@ -163,11 +171,17 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         tok = u.sessions.verify(request.cookies.get(COOKIE), int(u.now_fn().timestamp()))
         if tok is None:
             return None
-        ctx = u.control.context_by_id(tok[0])
-        return None if ctx is None else (u.control.store_for(ctx), ctx, u.sessions.csrf(tok[1]))
+        tid, _, stamp = tok[0].partition("~")
+        ctx = u.control.context_by_id(tid)
+        if ctx is None or not same(stamp, u.control.credential_stamp(tid)):        # key rotated since sign-in
+            return None
+        return (u.control.store_for(ctx), ctx, u.sessions.csrf(tok[1]))
 
     async def form(request: Request) -> Dict[str, str]:
-        raw = (await request.body())[:300_000].decode("utf-8", "ignore")
+        body = await request.body()
+        if len(body) > 2_000_000:                                 # refused whole: cutting it would import part of a statement and say it worked
+            raise HTTPException(status_code=413, detail="that is too much text for one form; split it")
+        raw = body.decode("utf-8", "ignore")
         return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
 
     async def guarded(request: Request):
@@ -175,7 +189,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
         f = await form(request)
-        if not hmac.compare_digest(f.get("csrf", ""), a[2]):
+        if not same(f.get("csrf", ""), a[2]):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         return a + (f,)
 
@@ -187,15 +201,17 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     @app.post("/app/login")
     async def login(request: Request):
         ip, now = (request.client.host if request.client else "?"), u.now_fn().timestamp()
+        key = (await form(request)).get("key", "").strip()        # before the limit is read: a slow body must not let a burst all pass the same count
         recent = [t for t in attempts.get(ip, []) if t > now - LOGIN_WINDOW_S]
         if len(recent) >= LOGIN_LIMIT:
             return html(login_page(limited=True), 429)
-        ctx = u.control.authenticate((await form(request)).get("key", "").strip())
+        attempts[ip] = recent + [now]                             # counted before the key is checked; taken back on success
+        ctx = u.control.authenticate(key)
         if ctx is None:
-            attempts[ip] = recent + [now]
             return html(login_page(error=True), 401)
+        attempts[ip] = recent
         r = RedirectResponse("/app", status_code=303)
-        r.set_cookie(COOKIE, u.sessions.issue(ctx.tenant_id, int(now) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+        r.set_cookie(COOKIE, u.sessions.issue(f"{ctx.tenant_id}~{u.control.credential_stamp(ctx.tenant_id)}", int(now) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
         return r
 
     @app.post("/app/logout")
@@ -223,6 +239,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     @app.get("/app/payments", response_class=HTMLResponse)
     def payments(request: Request):
         return page(request, payments_page, lambda s: {"summary": s.reconciliation_summary(), "open_invoices": s.matching_invoices(),
+                                                       "tally_receipts": s.invoices_with_unclaimed_receipts(),
                                                        "credits": [credit_view(s, c) for c in sorted(s.list_credits(), key=lambda c: (c["status"] == "matched", c["status"] == "ignored", c["txn_date"]))]})
 
     def settings_data(s, values=None, errors=None) -> Dict[str, Any]:
@@ -330,7 +347,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     @app.post("/app/matches/{match_id}/{verb}")
     async def act_match(match_id: str, verb: str, request: Request):
-        fns = {"confirm": (lambda s, f: reconcile.confirm(s, match_id, "owner screen", u.now_fn().isoformat(timespec="seconds")), "confirmed"),
+        fns = {"confirm": (lambda s, f: reconcile.confirm(s, match_id, "owner screen", u.now_fn().isoformat(timespec="seconds"), _answer(f)), "confirmed"),
                "reject": (lambda s, f: reconcile.reject(s, match_id, "owner screen"), "rejected"),
                "unconfirm": (lambda s, f: reconcile.unconfirm(s, match_id, "owner screen"), "undone")}
         if verb not in fns:
@@ -341,10 +358,12 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     async def act_manual(credit_id: str, request: Request):
         def fn(s, f):
             amount = float(f.get("amount", "").replace(",", ""))
+            if not abs(amount) <= MAX_RUPEES:                       # also false for NaN
+                raise reconcile.ReconError("that amount is not a possible payment", 422)
             inv = s.get_invoice(f.get("invoice_id", ""))
             if inv is None:
                 raise reconcile.ReconError("invoice not found", 422)
-            reconcile.assign_manually(s, credit_id, [{"invoice_id": inv["id"], "invoice_number": inv["invoice_number"], "paise": to_paise(amount)}], "owner screen", u.now_fn().isoformat(timespec="seconds"))
+            reconcile.assign_manually(s, credit_id, [{"invoice_id": inv["id"], "invoice_number": inv["invoice_number"], "paise": to_paise(amount)}], "owner screen", u.now_fn().isoformat(timespec="seconds"), _answer(f))
         return await pay_action(request, fn, "manual")
 
     @app.post("/app/credits/{credit_id}/ignore")

@@ -5,14 +5,17 @@ import hashlib
 import hmac
 import json
 import os
+import unicodedata
+import re
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .i18n import norm_lang, t as _tr
 from .buyer_page import DISPUTE_REASONS, MAX_PAGE_BYTES, PROMISE_MAX_DAYS, PageData, render_invoice_page, render_notice_page, security_headers
@@ -20,17 +23,29 @@ from .clock import financial_year, financial_year_end
 from .evaluation import evaluate_row
 from . import reconcile
 from .bank_import import parse_csv, parse_rows
+from .clientip import ClientAddress, trusted_header
+from .guard import install_guards
+from .limits import MAX_RUPEES, BoundedDate
 from .ingest import ingest_sync, MAX_RECORDS
-from .messaging import MessageSender, sender_from_env
+from .messaging import MessageSender, normalize_mobile, sender_from_env
 from .rates import RateTable
 from .reminders import ReminderEngine
 from .store import ControlPlane, TenantContext, TenantStore, to_paise, to_rupees
 from .owner_ui import UiContext, mount_owner_ui
 from .scan_ui import mount_scan
-from .tokens import SessionSigner, TokenSigner, load_secret
+from .tokens import SessionSigner, TokenSigner, load_secret, same
 
 
 MIN_CONNECTOR_VERSION = "0.1.0"
+STOP_WORDS = {"stop", "stop all", "unsubscribe", "opt out", "optout", "stop reminders"}
+_STOP_SENDING = re.compile(r"(stop|dont|do not) (send|sending|message|messaging|texting|msg) ?(me)? ?(these |any more |more )?(reminders?|messages?|msgs?)?")
+
+
+def is_stop(text: str) -> bool:
+    """A message that is nothing but a request to stop: emoji, punctuation and "please" aside. Passing remarks do not count."""
+    t = " ".join("".join(c for c in (text or "").casefold() if unicodedata.category(c)[0] in "LMNZ").split())
+    t = re.sub(r"^(please|pls|plz|kindly) | (please|pls|plz)$", "", t)
+    return t in STOP_WORDS or bool(_STOP_SENDING.fullmatch(t))
 
 
 class SupplierIn(BaseModel):
@@ -62,11 +77,16 @@ class ImportIn(BaseModel):
 
 class AllocationIn(BaseModel):
     invoice_id: str
-    amount: float
+    amount: float = Field(le=MAX_RUPEES, ge=-MAX_RUPEES, allow_inf_nan=False)
 
 
 class ManualIn(BaseModel):
     allocations: List[AllocationIn]
+    in_tally: Optional[bool] = None          # is this money already in Tally? Left out: only an exact receipt amount counts
+
+
+class ConfirmIn(BaseModel):
+    in_tally: Optional[bool] = None
 
 
 class OptInIn(BaseModel):
@@ -127,6 +147,7 @@ def create_core_app(
     wa_verify_token = wa_verify_token or os.environ.get("DUECLOCK_WA_VERIFY_TOKEN")
     rates = rates or RateTable.default()
     control = ControlPlane(data_dir, control_db_url)
+    control.secret = token_secret
     app = FastAPI(title="DueClock core", version="1.0.0")
     app.state.control = control
     engine = ReminderEngine(sender if sender is not None else sender_from_env(), signer, public_base_url=public_base_url, rates=rates, now_fn=now_fn,
@@ -139,6 +160,12 @@ def create_core_app(
         if ctx is None:
             raise HTTPException(status_code=401, detail="invalid or missing API key")
         return control.store_for(ctx)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        """Where and why, never the offending value: NaN made the default answer unserialisable (a 500), and echoing input can reflect secrets."""
+        errs = [{"type": e.get("type"), "loc": [str(x) for x in e.get("loc", ())], "msg": str(e.get("msg", ""))[:300]} for e in exc.errors()[:50]]
+        return JSONResponse({"detail": errs}, status_code=422, headers={"Cache-Control": "no-store"})
 
     @app.get("/", include_in_schema=False)
     def root():
@@ -153,7 +180,7 @@ def create_core_app(
         """Serverless hosts (Vercel) call this on a schedule instead of running the in-process scheduler. Protected by DUECLOCK_CRON_SECRET
         (Vercel sends it as `Authorization: Bearer <CRON_SECRET>`). Safe to call twice: each reminder step is claimed by a UNIQUE row."""
         secret = os.environ.get("DUECLOCK_CRON_SECRET") or os.environ.get("CRON_SECRET")
-        if not secret or not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip(), secret):
+        if not secret or not same((authorization or "").removeprefix("Bearer ").strip(), secret):
             raise HTTPException(status_code=401, detail="cron secret missing or wrong")
         from .scheduler import ReminderScheduler
         return ReminderScheduler(control, engine).run_once()
@@ -192,14 +219,14 @@ def create_core_app(
         return ingest_sync(store, body.model_dump())
 
     @app.get("/v1/invoices")
-    def list_invoices(as_of: Optional[date] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def list_invoices(as_of: Optional[BoundedDate] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         day = as_of or today_fn()
         sup = store.get_supplier()
         items = [invoice_view(r, sup, day, rates) for r in store.list_invoices(include_paid)]
         return {"as_of": day.isoformat(), "count": len(items), "invoices": items}
 
     @app.get("/v1/invoices/{invoice_id}")
-    def get_invoice(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def get_invoice(invoice_id: str, as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         row = store.get_invoice(invoice_id)
         if row is None:
             raise HTTPException(status_code=404, detail="invoice not found")
@@ -259,13 +286,17 @@ def create_core_app(
         return {"resolved": bool(ok)}
 
     # ---------------- bank credits and matching
-    def _match_view(m: Dict[str, Any]) -> Dict[str, Any]:
-        return {"id": m["id"], "status": m["status"], "score": m["score"], "method": m["method"], "reasons": m["reasons"],
-                "confirmed_by": m["confirmed_by"], "allocations": [{"invoice_id": a["invoice_id"], "invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"])} for a in m["allocations"]]}
+    def _match_view(store: TenantStore, c: Dict[str, Any], m: Dict[str, Any]) -> Dict[str, Any]:
+        q = reconcile.tally_question(store, c, m) if m["status"] == "suggested" else None
+        return {"also_in_tally_on": reconcile.tally_elsewhere(store, c, m) if m["status"] == "suggested" else [],
+                "tally_question": {"unclaimed": to_rupees(q["unclaimed_paise"]), "default_in_tally": q["default"]} if q else None,
+                "id": m["id"], "status": m["status"], "score": m["score"], "method": m["method"], "reasons": m["reasons"],
+                "confirmed_by": m["confirmed_by"], "allocations": [{"invoice_id": a["invoice_id"], "invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"]),
+                                 "already_in_tally": to_rupees(a.get("in_tally_paise", 0))} for a in m["allocations"]]}
 
     def _credit_view(store: TenantStore, c: Dict[str, Any]) -> Dict[str, Any]:
         return {"id": c["id"], "date": c["txn_date"], "amount": to_rupees(c["amount_paise"]), "matched": to_rupees(c["matched_paise"]), "status": c["status"],
-                "utr": c["utr"], "narration": c["narration"], "payer_name": c["payer_name"], "matches": [_match_view(m) for m in store.matches_for_credit(c["id"]) if m["status"] != "rejected"]}
+                "utr": c["utr"], "narration": c["narration"], "payer_name": c["payer_name"], "matches": [_match_view(store, c, m) for m in store.matches_for_credit(c["id"]) if m["status"] != "rejected"]}
 
     def _recon(fn, *a, **k):
         try:
@@ -311,7 +342,7 @@ def create_core_app(
         for a in allocs:
             inv = store.get_invoice(a["invoice_id"])
             a["invoice_number"] = inv["invoice_number"] if inv else None
-        _recon(reconcile.assign_manually, store, credit_id, allocs, "seller", now_fn().isoformat(timespec="seconds"))
+        _recon(reconcile.assign_manually, store, credit_id, allocs, "seller", now_fn().isoformat(timespec="seconds"), body.in_tally)
         return _credit_view(store, store.get_credit(credit_id))
 
     @app.post("/v1/credits/{credit_id}/ignore")
@@ -320,8 +351,8 @@ def create_core_app(
         return {"status": "ignored"}
 
     @app.post("/v1/matches/{match_id}/confirm")
-    def confirm_match(match_id: str, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
-        m = _recon(reconcile.confirm, store, match_id, "seller", now_fn().isoformat(timespec="seconds"))
+    def confirm_match(match_id: str, body: Optional[ConfirmIn] = None, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+        m = _recon(reconcile.confirm, store, match_id, "seller", now_fn().isoformat(timespec="seconds"), body.in_tally if body else None)
         return _credit_view(store, store.get_credit(m["credit_id"]))
 
     @app.post("/v1/matches/{match_id}/reject")
@@ -401,7 +432,7 @@ def create_core_app(
     @app.get("/v1/webhooks/whatsapp")
     def wa_verify(request: Request):
         q = request.query_params
-        if wa_verify_token and q.get("hub.mode") == "subscribe" and hmac.compare_digest(q.get("hub.verify_token", ""), wa_verify_token):
+        if wa_verify_token and q.get("hub.mode") == "subscribe" and same(q.get("hub.verify_token", ""), wa_verify_token):
             return HTMLResponse(q.get("hub.challenge", ""))
         raise HTTPException(status_code=403, detail="verification failed")
 
@@ -411,12 +442,13 @@ def create_core_app(
         if not wa_app_secret:
             raise HTTPException(status_code=403, detail="webhook not configured")
         want = "sha256=" + hmac.new(wa_app_secret.encode(), raw, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(want, request.headers.get("X-Hub-Signature-256", "")):
+        if not same(want, request.headers.get("X-Hub-Signature-256", "")):
             raise HTTPException(status_code=403, detail="bad signature")
         try:
             data = json.loads(raw)
         except ValueError:
             raise HTTPException(status_code=400, detail="bad json")
+        _stop_replies(data)
         rank = {"sent": 1, "delivered": 2, "read": 3}
         updated = 0
         for entry in data.get("entry", []):
@@ -439,6 +471,27 @@ def create_core_app(
                         store.update_event(ev["id"], status="failed", error=f"{err.get('code')}: {str(err.get('title', ''))[:100]}")
                         updated += 1
         return {"updated": updated}
+
+    def _stop_replies(data: Dict[str, Any]) -> None:
+        """A buyer who replies STOP has withdrawn consent. A quoted reply names the business; a bare one stops every business for that number,
+        including one with no record of it yet. That is the safe side: nothing is sent without a recorded yes, and a fresh yes lifts the stop."""
+        for entry in data.get("entry", []):
+            for change in entry.get("changes", []):
+                for msg in change.get("value", {}).get("messages", []):
+                    text = (msg.get("text") or {}).get("body") or (msg.get("button") or {}).get("text") or ""
+                    if not is_stop(text):
+                        continue
+                    mobile = normalize_mobile(msg.get("from"))
+                    if mobile is None:
+                        continue
+                    quoted = (msg.get("context") or {}).get("id")
+                    tid = control.tenant_for_message(quoted) if quoted else None
+                    for t in [tid] if tid else [t["id"] for t in control.list_tenants() if t["active"]]:
+                        ctx = control.context_by_id(t)
+                        if ctx is not None:
+                            store, at = control.store_for(ctx), now_fn().isoformat(timespec="seconds")
+                            if not store.opt_out_number(mobile, at):
+                                store.remember_stop(mobile, at)
 
     # ---------------- public buyer page (capability links, no login)
     def _public_ctx(token: str):
@@ -548,4 +601,7 @@ def create_core_app(
     mount_scan(app, control, now_fn=now_fn, today_fn=today_fn, rates=rates, secret=token_secret or load_secret(data_dir), privacy_url=privacy_url)
     mount_owner_ui(app, UiContext(control, engine, rates, signer, SessionSigner(token_secret or load_secret(data_dir)), now_fn, today_fn, public_base_url,
                                   invoice_view, tuple(approved_languages), link_ttl_days))
+    install_guards(app, public_base_url=public_base_url, now_fn=now_fn)
+    if os.environ.get("DUECLOCK_TRUST_PROXY"):                  # added last, so it runs first: every limiter sees the visitor's real address
+        app.add_middleware(ClientAddress, header=trusted_header(os.environ))
     return app

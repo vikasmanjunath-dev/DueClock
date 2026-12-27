@@ -3,7 +3,7 @@
 Expected values are computed from the rules in the PRD. They await sign-off by a domain reviewer (a CA);
 the OPEN questions (acceptance date, registration date) are asserted only as review flags.
 """
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -171,8 +171,8 @@ def test_rbi_history_is_ordered_and_sane():
 def test_rbi_history_unconfirmed_and_staleness_flags():
     t = RateTable.default()
     assert not t.fully_confirmed
-    assert "RATE_TABLE_STALE" not in evaluate(inv(), COVERED, date(2026, 12, 1)).review_flags
-    assert "RATE_TABLE_STALE" in evaluate(inv(), COVERED, date(2027, 2, 1)).review_flags
+    assert "RATE_TABLE_STALE" not in evaluate(inv(), COVERED, t.verified_through + timedelta(days=30)).review_flags
+    assert "RATE_TABLE_STALE" in evaluate(inv(), COVERED, t.verified_through + timedelta(days=90)).review_flags
     fresh = RateTable([RateEntry(date(2020, 1, 1), 6.5, True)])
     assert not fresh.is_stale(date(2030, 1, 1))                                      # no verified_through -> never claims staleness
 
