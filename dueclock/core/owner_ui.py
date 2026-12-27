@@ -225,6 +225,15 @@ def _days(text: Optional[str]) -> int:
         return 45
 
 
+
+def _asset_route(body, content_type: str, headers: Dict[str, str]):
+    """A route that serves one fixed file. It takes no arguments on purpose: FastAPI reads a handler's parameters, defaults included, from the query string."""
+    def serve():
+        from fastapi.responses import Response
+        return Response(body, media_type=content_type, headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", **headers})
+    return serve
+
+
 def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     secure = u.public_base_url.startswith("https")
     attempts: Dict[str, List[float]] = {}
@@ -869,10 +878,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
 
     from . import pwa as _pwa
     for _path, (_body, _ctype, _hdr) in _pwa.assets().items():
-        def _serve(_b=_body, _c=_ctype, _h=_hdr):
-            from fastapi.responses import Response
-            return Response(_b, media_type=_c, headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", **_h})
-        app.add_api_route(_path, _serve, methods=["GET"], include_in_schema=False)
+        app.add_api_route(_path, _asset_route(_body, _ctype, _hdr), methods=["GET"], include_in_schema=False)
 
     @app.get("/app/treds", response_class=HTMLResponse)
     def treds_view(request: Request):
