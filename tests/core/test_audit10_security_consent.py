@@ -86,3 +86,9 @@ def test_erasure_takes_the_name_out_of_free_text_and_bank_records(tmp_path):
     everything = str([e.store.db.query(f"SELECT * FROM {t} WHERE tenant_id = ?", (e.tid,)) for t in ("buyers", "bank_credits", "consent_ledger", "privacy_requests", "audit_log", "payer_aliases")])
     assert "Ramesh" not in everything and "RAMESH" not in everything and "9845012345" not in everything
     assert e.store.get_credit(credit["id"])["amount_paise"] == 10_000_000
+
+
+def test_public_scan_posts_are_limited_per_address(tmp_path):
+    e = Env(tmp_path, records=[rec(1)])
+    codes = [e.c.post("/exposure-scan/r/x/delete", follow_redirects=False).status_code for _ in range(61)]
+    assert codes[-2:] == [303, 429]

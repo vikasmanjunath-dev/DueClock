@@ -185,8 +185,8 @@ def create_core_app(
 
     @app.middleware("http")
     async def public_post_limit(request: Request, call_next):
-        """At most 60 form submissions per 10 minutes from one address on the public buyer pages (in addition to the per-link limits): slows scripted abuse such as code-sending floods."""
-        if request.method == "POST" and request.url.path.startswith("/p/"):
+        """At most 60 form submissions per 10 minutes from one address on the public buyer and scan pages (in addition to the per-link limits): slows scripted abuse such as code-sending floods."""
+        if request.method == "POST" and request.url.path.startswith(("/p/", "/exposure-scan")):
             now = now_fn().timestamp()
             ip = request.client.host if request.client else "-"
             recent = [t for t in public_posts.get(ip, []) if t > now - PUBLIC_WINDOW_S]
