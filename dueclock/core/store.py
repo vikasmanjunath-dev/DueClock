@@ -1239,8 +1239,10 @@ class TenantStore:
             if existing["status"] == "DISPUTED" and pending > 0:
                 status = "DISPUTED"
             old_unposted = int(existing.get("unposted_paise") or 0)
-            decrease = max(0, existing["outstanding_paise"] - pending)           # Tally now reflects some of what we matched
-            new_unposted = min(max(0, old_unposted - decrease), pending)
+            paid = amount - pending
+            # A balance can fall because the bill was priced down; only the rise in what has been paid is money that Tally now reflects
+            received = min(max(0, existing["outstanding_paise"] - pending), max(0, paid - (existing["amount_paise"] - existing["outstanding_paise"])))
+            new_unposted = min(max(0, old_unposted - received), pending)
             fields = (rec["invoice_number"], rec["invoice_date"], rec.get("delivery_date"), rec["buyer_id"], amount, pending,
                       int(rec.get("agreed_credit_days") or 0), status, new_unposted)
             current = (existing["invoice_number"], existing["invoice_date"], existing["delivery_date"], existing["buyer_id"],
@@ -1251,9 +1253,10 @@ class TenantStore:
             for kind, detail, key in _an.classify_change(existing, {"amount_paise": amount, "outstanding_paise": pending, "invoice_date": rec["invoice_date"],
                                                                   "invoice_number": rec["invoice_number"], "buyer_id": rec["buyer_id"]}, rec.get("amount_known", True)):
                 self.add_anomaly(existing["id"], kind, detail, _an.ref(kind, f"{existing['id']}|{key}"))
-            unexplained = decrease - min(decrease, old_unposted)                      # a drop in Tally that no bank match accounts for
+            unexplained = received - min(received, old_unposted)                      # money Tally shows that no bank match accounts for
             if unexplained > 0 and not rec.get("corrects_same_upload"):
-                self.add_adjustment(existing["id"], "payment", ist_date(now_iso()), unexplained, "tally", f"sync:{now_iso()}", True, "balance dropped in Tally; payment date not available")
+                self.add_adjustment(existing["id"], "payment", ist_date(now_iso()), unexplained, "tally", f"sync:{now_iso()}:{uuid.uuid4().hex[:8]}", True, "balance dropped in Tally; payment date not available")
+            self._withdraw_reversed_payments(existing["id"], paid)
             self.db.execute(
                 "UPDATE invoices SET invoice_number=?, invoice_date=?, delivery_date=?, buyer_id=?, amount_paise=?, "
                 "outstanding_paise=?, agreed_credit_days=?, status=?, unposted_paise=?, updated_at=? WHERE id=? AND tenant_id=?",
@@ -1273,6 +1276,20 @@ class TenantStore:
              amount, pending, int(rec.get("agreed_credit_days") or 0), status, now_iso(), now_iso()),
         )
         return "inserted", iid
+
+    def _withdraw_reversed_payments(self, invoice_id: str, paid_paise: int) -> None:
+        """Payments inferred from Tally balances can never add up to more than Tally now shows as paid: a deleted or bounced receipt takes them back, newest first."""
+        rows = self.db.query("SELECT id, paise FROM adjustments WHERE tenant_id = ? AND invoice_id = ? AND source = 'tally' ORDER BY event_date DESC, created_at DESC", (self.tid, invoice_id))
+        excess = sum(int(r["paise"]) for r in rows) - paid_paise
+        for r in rows:
+            if excess <= 0:
+                return
+            cut = min(excess, int(r["paise"]))
+            excess -= cut
+            if cut == int(r["paise"]):
+                self.db.execute("DELETE FROM adjustments WHERE id = ? AND tenant_id = ?", (r["id"], self.tid))
+            else:
+                self.db.execute("UPDATE adjustments SET paise = paise - ? WHERE id = ? AND tenant_id = ?", (cut, r["id"], self.tid))
 
     def onboarding_facts(self) -> Dict[str, int]:
         n = lambda sql: int(self.db.one(sql, (self.tid,))["n"])
