@@ -41,3 +41,8 @@ Expected values in `tests/core/test_clock.py` and the decision table come from t
 
 ## Adding a test for a new rule
 Put the rule in the decision table first, add boundary cases to `test_clock_boundaries.py`, add a mutant to `scripts/mutate_clock.py` for the line that implements it, and run the mutation script.
+
+## PostgreSQL on your own machine
+
+The control-plane-in-PostgreSQL mode opens many connections. A default local server (100 connections) can stop with "too many clients already"; start it with `-c max_connections=600`. That message means the server limit, not a fault in the code.
+
