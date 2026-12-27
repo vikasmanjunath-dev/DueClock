@@ -29,7 +29,10 @@ class RedactFilter(logging.Filter):
     """Redacts the final message and any exception text of every record passing through the handler."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg, record.args = redact(record.getMessage()), None
+        if record.name.startswith("uvicorn.access") and isinstance(record.args, tuple):      # its formatter unpacks args, so they are cleaned in place
+            record.args = tuple(redact(x) if isinstance(x, str) else x for x in record.args)
+        else:
+            record.msg, record.args = redact(record.getMessage()), None
         if record.exc_info:
             record.exc_text = redact(logging.Formatter().formatException(record.exc_info))
             record.exc_info = None
