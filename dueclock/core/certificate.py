@@ -106,7 +106,7 @@ def render_html(cert: Dict[str, Any]) -> str:
             ("Recorded adjustments", "; ".join(f"{a['kind'].replace('_', ' ')} {rs(a['amount'])} on {a['on']}{' (date approximate)' if a['approximate'] else ''}" for a in i.get("adjustments", [])) or "none"),
             ("Coverage", r["coverage"].replace("_", " ").capitalize()), ("Clock starts", r["base_date"]), ("Due date", f"{r['due_date']} ({r['effective_days']} days)"),
             ("Days overdue", str(r["overdue_days"])), ("Interest rate", f"{r['annual_interest_rate_pct']}% a year (3x bank rate), monthly rests"),
-            ("Interest", rs(r['interest'])), ("Open points", " ".join(FLAG_TEXT.get(f, f.replace("_", " ").capitalize() + ".") for f in r["review_flags"]) or "none"),
+            ("Interest", rs(r['interest'] + (r.get('settled_interest') or 0))), ("Open points", " ".join(FLAG_TEXT.get(f, f.replace("_", " ").capitalize() + ".") for f in r["review_flags"]) or "none"),
             ("Reviewer rulings", cert["rulings"].get("ref") or "none recorded (open questions stay flagged)")]
     trace = "".join(f"<li>{e(t)}</li>" for t in r["trace"])
     return readable_dates("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Calculation certificate</title><style>body{font:14px/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px}"

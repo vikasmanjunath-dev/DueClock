@@ -303,14 +303,15 @@ def _basis(pr: Dict[str, Any]) -> str:
 def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
     v, c = d["view"], d["view"]["clock"]
     iid = e(v["id"])
-    status = (f'{c["overdue_days"]} day{"s" if c["overdue_days"] != 1 else ""} overdue' if c["overdue_days"] > 0 else
+    status = ("nothing left to collect" if v["outstanding"] <= 0 else
+              f'{c["overdue_days"]} day{"s" if c["overdue_days"] != 1 else ""} overdue' if c["overdue_days"] > 0 else
               ("due today" if c["days_remaining"] == 0 else f'due in {c["days_remaining"]} day{"s" if c["days_remaining"] != 1 else ""}'))
     rate_note = f", bank rate table checked to {e(fmt_date(d['rates_checked']))}" if d.get("rates_checked") else ""
     facts = [("Buyer", e(v["buyer_name"])), ("Invoice date", e(fmt_date(date.fromisoformat(v["invoice_date"])))), ("Invoice amount", e(inr(v["amount"]))),
-             ("Outstanding", e(inr(v["outstanding"])) + (f' <span class="muted">(Tally shows {e(inr(v["tally_outstanding"]))}; {e(inr(v["unposted_payments"]))} matched to a bank credit, not yet in Tally)</span>' if v["unposted_payments"] else "")),
+             ("Outstanding", e(inr(v["outstanding"])) + (f' <span class="muted">(Tally shows {e(inr(v["tally_outstanding"]))}; {e(inr(v["unposted_payments"]))} matched to a bank credit, not yet in Tally)</span>' if v["unposted_payments"] else "") + (f' <span class="muted">({e(inr(v["recorded_not_in_tally"]))} recorded by hand, not yet in Tally)</span>' if v.get("recorded_not_in_tally") else "")),
              ("Due date", f'{e(fmt_date(date.fromisoformat(c["due_date"])))} <span class="muted">({e(status)})</span>'),
              ("Statutory rule", e(f'{c["coverage"].replace("_", " ").title()}; {c["effective_days"]} days' + (f' (cap {c["statutory_cap_days"]})' if c["statutory_cap_days"] else ""))),
-             ("Interest accrued", e(inr(c["interest"])) + f' <span class="muted">at {c["annual_interest_rate_pct"]:.2f}% a year{rate_note}</span>' if c["covered"] else "Not applicable"),
+             ("Interest accrued", e(inr(c["interest"] + (c.get("settled_interest") or 0))) + f' <span class="muted">at {c["annual_interest_rate_pct"]:.2f}% a year{rate_note}</span>' if c["covered"] else "Not applicable"),
              ("Status", badges(d["badges"]) or "Open")]
     dl = "<dl>" + "".join(f"<dt>{k}</dt><dd>{val}</dd>" for k, val in facts) + "</dl>"
     trace = "<ul>" + "".join(f"<li>{e(t)}</li>" for t in c["trace"]) + "</ul>"

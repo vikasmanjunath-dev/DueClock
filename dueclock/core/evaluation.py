@@ -14,14 +14,21 @@ def _d(text: Optional[str]) -> Optional[date]:
     return date.fromisoformat(text) if text else None
 
 
+def owed_and_records(row: Dict[str, Any]):
+    """(paise still owed, payment records that count). Owed is Tally's balance less matched bank money, and less any recorded payment, TDS or credit note that Tally
+    does not show yet: one entered by hand stops reminders and the interest clock at once. Records of the same money are counted once (without_repeats)."""
+    owed = max(0, row["outstanding_paise"] - int(row.get("unposted_paise") or 0))
+    records = without_repeats(row["adjustments"], row["amount_paise"] - owed) if row.get("adjustments") else []
+    return max(0, min(owed, row["amount_paise"] - sum(int(a["paise"]) for a in records))), records
+
+
 def facts_from_row(row: Dict[str, Any], supplier: Optional[Dict[str, Any]]):
     """(InvoiceFacts, SupplierFacts) exactly as the engine sees a stored invoice."""
     sup = SupplierFacts(
         category=(supplier or {}).get("category") or "UNKNOWN", activity=(supplier or {}).get("activity") or "UNKNOWN",
         udyam_registration_date=_d((supplier or {}).get("udyam_registration_date")),
     )
-    owed_paise = max(0, row["outstanding_paise"] - int(row.get("unposted_paise") or 0))
-    records = without_repeats(row["adjustments"], row["amount_paise"] - owed_paise) if row.get("adjustments") else []
+    owed_paise, records = owed_and_records(row)
     adjs = tuple(Adjustment(a["kind"], date.fromisoformat(a["event_date"]), to_rupees(a["paise"]), bool(a.get("approximate"))) for a in records)
     facts = InvoiceFacts(
         invoice_date=date.fromisoformat(row["invoice_date"]), delivery_date=_d(row["delivery_date"]), acceptance_date=_d(row.get("acceptance_date")),

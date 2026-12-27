@@ -18,7 +18,7 @@ from .rulings import UNDECIDED, Rulings
 
 def _owed(r: ClockResult, facts: InvoiceFacts) -> Dict[str, float]:
     principal = r.principal_outstanding if r.principal_outstanding is not None else r.outstanding
-    return {"principal": round(principal, 2), "interest": round(r.interest if r.covered else 0.0, 2)}
+    return {"principal": round(principal, 2), "interest": round(r.interest + (r.settled_interest or 0.0) if r.covered else 0.0, 2)}
 
 
 def _with_rule(rl: Rulings, allocation: str) -> Rulings:
@@ -51,9 +51,9 @@ def settle(facts: InvoiceFacts, supplier: SupplierFacts, as_of: date, rates: Rat
             f2 = replace(facts, adjustments=tuple(facts.adjustments) + (Adjustment("payment", pay_on, pay_amount),),
                          original_amount=facts.original_amount if facts.original_amount is not None else facts.outstanding + sum(a.amount for a in facts.adjustments),
                          outstanding=max(0.0, facts.outstanding - pay_amount))
-            after = evaluate(f2, supplier, as_of, rates, rulings=rl)
+            after = evaluate(f2, supplier, max(as_of, pay_on), rates, rulings=rl)          # a payment dated ahead counts from its date
             o = _owed(after, f2)
-            parts[rule] = {"principal_remaining": o["principal"], "interest_remaining": o["interest"] + (after.settled_interest or 0.0), "total_remaining": round(o["principal"] + o["interest"] + (after.settled_interest or 0.0), 2),
+            parts[rule] = {"principal_remaining": o["principal"], "interest_remaining": o["interest"], "total_remaining": round(o["principal"] + o["interest"], 2),
                            "interest_paid_by_this_payment": after.interest_paid}
         out["part_payment"] = {"amount": round(pay_amount, 2), "if_applied": parts, "applied_rule": rulings.payment_allocation if out["allocation_ruled"] else "undecided: both shown"}
     return out

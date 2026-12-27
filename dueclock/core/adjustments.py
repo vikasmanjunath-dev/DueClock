@@ -52,7 +52,9 @@ def without_repeats(rows: Sequence[Mapping[str, Any]], reduction_paise: int) -> 
             excess -= int(r["paise"])
     used = 0
     for t in sorted((r for r in out if r.get("source") == "tally"), key=lambda r: r["event_date"]):
-        covered = sum(int(r["paise"]) for r in out if r.get("source") in ("manual", "bank") and r["event_date"] <= t["event_date"]) - used
+        latest = (date.fromisoformat(t["event_date"]) + timedelta(days=SAME_PAYMENT_DAYS)).isoformat()      # typed a few days after Tally showed it: same money
+        covered = sum(int(r["paise"]) for r in out if r.get("source") in ("manual", "bank")
+                      and (r["event_date"] <= t["event_date"] or int(r["paise"]) == int(t["paise"]) and r["event_date"] <= latest)) - used
         cut = max(0, min(excess, int(t["paise"]), covered))
         t["paise"] = int(t["paise"]) - cut
         excess -= cut

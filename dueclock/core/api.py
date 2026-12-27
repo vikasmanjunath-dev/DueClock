@@ -26,7 +26,7 @@ from .buyer_page import BIG as BUYER_BIG
 from .buyer_page import render_notice_page, security_headers
 from .clock import financial_year_end
 from .coverage_doctor import diagnose
-from .evaluation import evaluate_row, facts_from_row
+from .evaluation import evaluate_row, facts_from_row, owed_and_records
 from . import certificate as _cert, evidence as _ev, rulings as _rulings_mod
 from .ingest import ingest_sync, MAX_RECORDS
 from .limits import BoundedDate
@@ -54,10 +54,11 @@ def _d(text: Optional[str]) -> Optional[date]:
 def invoice_view(row: Dict[str, Any], supplier: Optional[Dict[str, Any]], as_of: date, rates: RateTable) -> Dict[str, Any]:
     result = evaluate_row(row, supplier, as_of, rates)
     unposted = int(row.get("unposted_paise") or 0)
-    effective = max(0, row["outstanding_paise"] - unposted)
+    effective = owed_and_records(row)[0]
+    recorded = max(0, row["outstanding_paise"] - unposted - effective)        # entered by hand, not yet in Tally
     return {
         "id": row["id"], "invoice_number": row["invoice_number"], "invoice_date": row["invoice_date"], "buyer_id": row["buyer_id"],
-        "buyer_name": row["buyer_name"], "amount": to_rupees(row["amount_paise"]), "outstanding": to_rupees(effective), "tally_outstanding": to_rupees(row["outstanding_paise"]), "unposted_payments": to_rupees(unposted),
+        "buyer_name": row["buyer_name"], "amount": to_rupees(row["amount_paise"]), "outstanding": to_rupees(effective), "tally_outstanding": to_rupees(row["outstanding_paise"]), "unposted_payments": to_rupees(unposted), "recorded_not_in_tally": to_rupees(recorded),
         "status": row["status"], "written_agreement": bool(row["buyer_agreement"]), "clock": result.to_dict(),
         "coverage_doctor": diagnose(result.to_dict(), supplier),
     }
@@ -666,6 +667,8 @@ def create_core_app(
             if r["outstanding_paise"] <= 0:
                 continue
             v = invoice_view(r, sup, today, rates)
+            if v["outstanding"] <= 0:                  # matched or recorded as paid, not yet in Tally: nothing left to discount
+                continue
             buyer = store.get_buyer(r["buyer_id"]) or {}
             out.append({"id": r["id"], "invoice_number": r["invoice_number"], "buyer": r["buyer_name"], "buyer_gstin": buyer.get("gstin"), "invoice_date": r["invoice_date"], "delivery_date": r.get("delivery_date"),
                         "due_date": v["clock"]["due_date"], "outstanding": v["outstanding"], "amount": v["amount"], "status": r["status"], "acceptance_date": r.get("acceptance_date"),
@@ -1103,6 +1106,10 @@ def create_core_app(
             store.lock_for_allocation("", [invoice_id])                        # two requests at once: the second waits, then sees the first
             if refuse_repeat and entered_just_now(store.list_adjustments(invoice_id), kind, on.isoformat(), to_paise(amount), note or "", now_iso()):
                 raise AlreadyRecorded("that entry was recorded a moment ago; to record a second one for the same amount, give it a different note")
+            billed = store.get_invoice(invoice_id)["amount_paise"]
+            entered = sum(int(a["paise"]) for a in store.list_adjustments(invoice_id) if a["source"] == "manual")
+            if entered + to_paise(amount) > billed:
+                raise ValueError(f"that is more than the bill: {to_rupees(billed - entered):.2f} of it is not yet recorded")
             store.add_adjustment(invoice_id, kind, on.isoformat(), to_paise(amount), "manual", f"manual:{uuid.uuid4().hex[:12]}", False, note)
         store.audit(actor, "adjustment.add", f"{invoice_id} {kind} {amount} on {on}")
     app.state.add_adjustment = _add_adjustment

@@ -1586,6 +1586,10 @@ class TenantStore:
     def delete_adjustment(self, adjustment_id: str, invoice_id: str) -> bool:
         return bool(self.db.execute("DELETE FROM adjustments WHERE tenant_id = ? AND id = ? AND invoice_id = ?", (self.tid, adjustment_id, invoice_id)))
 
+    def adjustment_notes(self, prefix: str) -> Dict[str, str]:
+        rows = self.db.query("SELECT invoice_id, note FROM adjustments WHERE tenant_id = ? AND source_ref LIKE ?", (self.tid, prefix.replace("%", "") + "%"))
+        return {r["invoice_id"]: r["note"] or "" for r in rows}
+
     def delete_adjustments_by_ref(self, prefix: str) -> int:
         return self.db.execute("DELETE FROM adjustments WHERE tenant_id = ? AND source_ref LIKE ?", (self.tid, prefix.replace("%", "") + "%"))
 

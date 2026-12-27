@@ -6,6 +6,8 @@ When Tally later records the payment, the next sync reduces ``unposted`` by the 
 """
 from __future__ import annotations
 
+from datetime import date
+
 from typing import Any, Dict, List, Optional
 
 from .bank_import import ImportResult
@@ -78,10 +80,25 @@ def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: 
             raise ReconError(f"allocation exceeds what is outstanding on {inv['invoice_number']}")
 
 
-def _record(store: TenantStore, ref: str, credit: Dict[str, Any], allocations: List[Dict[str, Any]]) -> None:
+SEEN = " (already in Tally)"
+SEEN_WINDOW_DAYS = 30
+
+
+def _already_in_tally(store: TenantStore, credit: Dict[str, Any], allocation: Dict[str, Any]) -> bool:
+    """Tally may have been updated before the statement was imported: a balance drop of exactly this amount, seen on or soon after the bank date and not
+    already claimed by another credit, is this money. Counting it again would understate what is owed."""
+    day = date.fromisoformat(credit["txn_date"])
+    rows = store.list_adjustments(allocation["invoice_id"])
+    near = lambda r: int(r["paise"]) == allocation["paise"] and 0 <= (date.fromisoformat(r["event_date"]) - day).days <= SEEN_WINDOW_DAYS
+    claimed = sum(1 for r in rows if r["source"] == "bank" and int(r["paise"]) == allocation["paise"] and (r.get("note") or "").endswith(SEEN))
+    return sum(1 for r in rows if r["source"] == "tally" and near(r)) > claimed
+
+
+def _record(store: TenantStore, ref: str, credit: Dict[str, Any], allocations: List[Dict[str, Any]], seen: frozenset = frozenset()) -> None:
     """A confirmed bank credit is a dated payment on each invoice it pays: the interest calculation follows it."""
     for a in allocations:
-        store.add_adjustment(a["invoice_id"], "payment", credit["txn_date"], a["paise"], "bank", f"{ref}:{a['invoice_id']}", False, f"bank credit {credit['txn_date']}")
+        store.add_adjustment(a["invoice_id"], "payment", credit["txn_date"], a["paise"], "bank", f"{ref}:{a['invoice_id']}", False,
+                             f"bank credit {credit['txn_date']}" + (SEEN if a["invoice_id"] in seen else ""))
 
 
 def _apply(store: TenantStore, allocations: List[Dict[str, Any]], sign: int) -> None:
@@ -102,8 +119,9 @@ def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = N
         store.lock_for_allocation(m["credit_id"], [a["invoice_id"] for a in m["allocations"]])
         credit = store.get_credit(m["credit_id"])                      # read after the claim, under the lock
         _check_allocations(store, credit, m["allocations"], credit["matched_paise"])        # a ReconError here rolls the claim back with the transaction
-        _apply(store, m["allocations"], +1)
-        _record(store, f"match:{match_id}", credit, m["allocations"])
+        seen = frozenset(a["invoice_id"] for a in m["allocations"] if _already_in_tally(store, credit, a))
+        _apply(store, [a for a in m["allocations"] if a["invoice_id"] not in seen], +1)
+        _record(store, f"match:{match_id}", credit, m["allocations"], seen)
         store.emit("payment.matched", {"credit_id": credit["id"], "date": credit["txn_date"], "allocations": [{"invoice_id": a["invoice_id"], "rupees": a["paise"] / 100} for a in m["allocations"]]})
         for other in store.matches_for_credit(credit["id"]):
             if other["id"] != match_id and other["status"] == "suggested":
@@ -145,7 +163,9 @@ def unconfirm(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
     with store.db.transaction():
         if not store.claim_match(match_id, "confirmed", status="reversed"):
             raise ReconError("only a confirmed match can be undone")     # undone a moment ago by someone else
-        _apply(store, m["allocations"], -1)
+        marks = store.adjustment_notes(f"match:{match_id}:")
+        seen = {a["invoice_id"] for a in m["allocations"] if marks.get(a["invoice_id"], "").endswith(SEEN)}
+        _apply(store, [a for a in m["allocations"] if a["invoice_id"] not in seen], -1)
         store.delete_adjustments_by_ref(f"match:{match_id}:")
         _refresh_credit(store, m["credit_id"])
         store.audit(actor, "match.unconfirm", match_id)
@@ -164,9 +184,10 @@ def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[s
         if held & {x["invoice_id"] for x in allocations}:                       # a resent form would otherwise count the same money against the bill again
             raise ReconError("this credit is already assigned to that invoice; undo it first to change the amount")
         _check_allocations(store, credit, allocations, credit["matched_paise"])
-        _apply(store, allocations, +1)
+        seen = frozenset(a["invoice_id"] for a in allocations if _already_in_tally(store, credit, a))
+        _apply(store, [a for a in allocations if a["invoice_id"] not in seen], +1)
         mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=who(actor), at=at)
-        _record(store, f"match:{mid}", credit, allocations)
+        _record(store, f"match:{mid}", credit, allocations, seen)
         _refresh_credit(store, credit_id)
         _learn_alias(store, credit, allocations)
         store.audit(actor, "match.manual", mid)

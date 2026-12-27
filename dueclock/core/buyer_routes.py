@@ -20,7 +20,7 @@ from .buyer_assistant import opt_out_number
 from .messaging import normalize_mobile
 from .buyer_page import DISPUTE_REASONS, MAX_PAGE_BYTES, PROMISE_MAX_DAYS, PageData, StatementData, StatementRow, render_invoice_page, render_notice_page, render_statement_page, render_privacy_page, render_privacy_verify_page, render_terms_page, security_headers, statement_csv
 from .clock import financial_year, financial_year_end
-from .evaluation import evaluate_row
+from .evaluation import evaluate_row, owed_and_records
 from . import evidence as _ev
 from .store import TenantStore, to_rupees
 
@@ -144,7 +144,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
                 continue
             c = evaluate_row(r, supplier, today, rates)
             status = "PAID" if paid else ("DISPUTED" if r["status"] == "DISPUTED" else ("OVERDUE" if c.is_overdue else "OPEN"))
-            out.append(StatementRow(r["invoice_number"], date.fromisoformat(r["invoice_date"]), c.due_date, 0.0 if paid else to_rupees(max(0, r["outstanding_paise"] - int(r.get("unposted_paise") or 0))), status, c.overdue_days))
+            out.append(StatementRow(r["invoice_number"], date.fromisoformat(r["invoice_date"]), c.due_date, 0.0 if paid else to_rupees(owed_and_records(r)[0]), status, c.overdue_days))
         return out
 
     @app.get("/p/{token}/statement", response_class=HTMLResponse)

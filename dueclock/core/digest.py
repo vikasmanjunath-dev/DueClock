@@ -25,10 +25,10 @@ from .csvsafe import cell as _cell          # spreadsheet formula guard (one sha
 
 def build(company: str, today: date, worklist: Dict[str, Any], views: Sequence[Dict[str, Any]], approvals: int, data_checks: int, public_base_url: str = "", privacy_due: int = 0, dispute_ages: Sequence[int] = ()) -> Dict[str, Any]:
     open_views = [v for v in views if v["outstanding"] > 0]
-    overdue = [v for v in open_views if v["clock"]["is_overdue"] and v["clock"]["covered"]]
+    overdue = [v for v in open_views if v["clock"]["is_overdue"]]
     out_total = sum(v["outstanding"] for v in open_views)
     od_total = sum(v["outstanding"] for v in overdue)
-    interest = sum(v["clock"]["interest"] for v in overdue)
+    interest = sum(v["clock"]["interest"] for v in overdue if v["clock"]["covered"])
     soon = [v for v in open_views if 0 <= v["clock"]["days_remaining"] <= 7 and not v["clock"]["is_overdue"]]
     lines: List[str] = [f"{company}: receivables on {today.isoformat()}", "",
                         f"Outstanding {_rs(out_total)}; overdue {_rs(od_total)} on {len(overdue)} invoice(s); interest accrued {_rs(interest)}.",

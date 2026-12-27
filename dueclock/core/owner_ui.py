@@ -88,8 +88,8 @@ def _badges(row: Dict[str, Any], v: Dict[str, Any], today: date) -> List[tuple]:
         out.append(("Not covered", ""))
     elif c["disallowance_exposure"]:
         out.append(("43B(h) exposure", "warn"))
-    if v["unposted_payments"]:
-        out.append(("Part paid, awaiting Tally", "ok"))
+    if v["unposted_payments"] or v.get("recorded_not_in_tally"):
+        out.append(("Paid, awaiting Tally" if v["outstanding"] <= 0 else "Part paid, awaiting Tally", "ok"))
     return out
 
 
