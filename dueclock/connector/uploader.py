@@ -1,11 +1,13 @@
 """Uploads queued batches to the cloud core with the right reaction to every failure.
 
-- 2xx: sent.            - 401/403: stop, do not retry (the key is wrong or revoked): raises AuthRejected.
-- 413: split the batch. - 422 / other 4xx: the payload is bad: dead-letter, do not retry.
-- 429, 5xx, network errors: retry with backoff (honouring Retry-After).
+- 200 with the server's JSON: sent (anything else with a 200, such as a Wi-Fi sign-in page, is retried).
+- 401/403: stop, do not retry (the key is wrong or revoked): raises AuthRejected.
+- 413: split the batch. - 400 / 422 and other 4xx: the payload is bad: dead-letter (``requeue`` puts it back).
+- 3xx, 404, 405, 408, 429, 5xx, network errors: a wrong address or a passing fault: retry with backoff (honouring Retry-After), never dead-lettered.
 """
 from __future__ import annotations
 
+import logging
 import platform
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -16,6 +18,9 @@ import httpx
 from . import CONNECTOR_VERSION
 from .config import ConnectorConfig
 from .local_store import LocalStore, utcnow
+
+
+log = logging.getLogger("dueclock.connector")
 
 
 class AuthRejected(Exception):
@@ -60,16 +65,26 @@ class Uploader:
                 r = self.client.post(f"{self.base}/v1/connector/sync", json=payload, headers=self.headers)
             except httpx.HTTPError as e:
                 self._fail(b["id"], f"network: {type(e).__name__}", out, now)
-                continue
+                break                                             # nothing newer goes ahead of it
             code = r.status_code
             if code == 200:
+                try:
+                    body = r.json()
+                except ValueError:
+                    body = None
+                if not isinstance(body, dict):
+                    self._fail(b["id"], "HTTP 200 without the server's answer (a network sign-in page?)", out, now)
+                    break
                 self.store.mark_sent(b["id"])
                 out.sent += 1
                 out.records_sent += b["records"]
-                try:
-                    out.record_errors += len(r.json().get("errors", []))
-                except ValueError:
-                    pass
+                errors = body.get("errors") or []
+                if errors:
+                    out.record_errors += len(errors)
+                    first = errors[0] if isinstance(errors[0], dict) else {}
+                    note = f"the server refused {len(errors)} record(s); first: invoice {str(first.get('invoice_number'))[:40]}: {str(first.get('error'))[:120]}"
+                    out.notes.append(note)
+                    log.warning("%s", note)
             elif code in (401, 403):
                 raise AuthRejected("the cloud rejected the API key")
             elif code == 413 and len(payload["records"]) > 1:
@@ -77,9 +92,11 @@ class Uploader:
                 parts = [dict(payload, records=payload["records"][:half]), dict(payload, records=payload["records"][half:])]
                 self.store.replace_batch(b["id"], parts, now)
                 out.split += 1
-            elif code == 429 or code >= 500:
+                break                                             # the halves are sent next time, still ahead of newer batches
+            elif 300 <= code < 400 or code in (404, 405, 408, 429) or code >= 500:
                 ra = r.headers.get("Retry-After")
                 self._fail(b["id"], f"HTTP {code}", out, now, float(ra) if ra and ra.isdigit() else None)
+                break
             else:
                 self.store.mark_dead(b["id"], f"HTTP {code}: {r.text[:120]}")
                 out.dead += 1
@@ -87,9 +104,10 @@ class Uploader:
         return out
 
     def _fail(self, batch_id: str, error: str, out: UploadSummary, now: datetime, retry_after: Optional[float] = None) -> None:
-        state = self.store.mark_failed(batch_id, error, self.cfg.max_attempts, now, retry_after)
-        if state == "dead":
-            out.dead += 1
-            out.notes.append(f"batch dead after {self.cfg.max_attempts} attempts: {error}")
-        else:
-            out.retried += 1
+        self.store.mark_failed(batch_id, error, None, now, retry_after)          # a passing fault never throws data away
+        out.retried += 1
+        attempts = self.store.attempts(batch_id)
+        if attempts >= self.cfg.max_attempts:
+            note = f"a batch has failed {attempts} times ({error}); it stays queued and is retried"
+            out.notes.append(note)
+            log.warning("%s", note)

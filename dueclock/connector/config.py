@@ -27,7 +27,7 @@ class ConnectorConfig:
     batch_size: int = 500
     tally_timeout_s: float = 20.0
     cloud_timeout_s: float = 30.0
-    max_attempts: int = 12
+    max_attempts: int = 12                                       # failures after which the run says so; the batch stays queued
     mass_settlement_ratio: float = 0.5                          # hold if more than this share of open bills vanish at once
     mass_settlement_min: int = 5                                # ...and at least this many
     log_path: str = ""
@@ -35,6 +35,18 @@ class ConnectorConfig:
     tally_bills_template_path: str = ""                          # optional on-site request file (read-only Export envelope; {company} placeholder)
 
     def validate(self) -> "ConnectorConfig":
+        for name in ("tally_port", "schedule_hour", "schedule_minute", "batch_size", "max_attempts", "mass_settlement_min"):
+            if not isinstance(getattr(self, name), int) or isinstance(getattr(self, name), bool):
+                raise ConfigError(f"{name} must be a whole number, without quotes")
+        for name in ("tally_timeout_s", "cloud_timeout_s", "mass_settlement_ratio"):
+            if not isinstance(getattr(self, name), (int, float)):
+                raise ConfigError(f"{name} must be a number, without quotes")
+        if not isinstance(self.cloud_url, str) or not isinstance(self.api_key, str):
+            raise ConfigError("cloud_url and api_key must be text")
+        if not isinstance(self.companies, list):
+            raise ConfigError('companies must be a list, for example ["My Company"]')
+        if not isinstance(self.tally_profile, dict):
+            raise ConfigError("tally_profile must be an object written by tally-check")
         u = urlparse(self.cloud_url)
         if u.scheme not in ("http", "https") or not u.hostname:
             raise ConfigError("cloud_url must be a full http(s) URL")
@@ -64,7 +76,7 @@ class ConnectorConfig:
 
     @classmethod
     def load(cls, path: str) -> "ConnectorConfig":
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:        # Notepad writes a byte-order mark
             raw = json.load(f)
         key = os.environ.get("DUECLOCK_API_KEY") or raw.get("api_key", "")
         if not key and raw.get("api_key_protected"):

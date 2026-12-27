@@ -6,6 +6,7 @@ unverified on a real TallyPrime: confirm in the Tally spike (TEC-01).]
 """
 from __future__ import annotations
 
+import codecs
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -57,7 +58,7 @@ def _env(report_id: str, company: Optional[str], kind: str = "Data", explode: bo
 # Request shapes are written from Tally's documented envelope (Export / Data or Collection / <ID>), not yet confirmed on a real TallyPrime.
 # `tally-check` tries each variant against the real Tally and records the one that works in the config (`tally_profile`).
 BILLS_VARIANTS = ("data_explode", "data_plain")
-COMPANY_VARIANTS = ("data", "collection", "collection_company")
+COMPANY_VARIANTS = ("tdl", "data", "collection", "collection_company")
 
 
 def bills_receivable_request(company: Optional[str] = None, variant: str = "data_explode") -> str:
@@ -66,7 +67,18 @@ def bills_receivable_request(company: Optional[str] = None, variant: str = "data
     return _env("Bills Receivable", company, "Data", explode=(variant == "data_explode"))
 
 
-def companies_request(variant: str = "data") -> str:
+_COMPANIES_TDL = (
+    "<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>DueClockCompanies</ID></HEADER>"
+    "<BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES>"
+    '<TDL><TDLMESSAGE><COLLECTION NAME="DueClockCompanies" ISMODIFY="No"><TYPE>Company</TYPE><FETCH>NAME</FETCH></COLLECTION></TDLMESSAGE></TDL>'
+    "</DESC></BODY></ENVELOPE>"
+)
+
+
+def companies_request(variant: str = "tdl") -> str:
+    # Real TallyPrime 7.2: "List of Companies" is not a report, and a bare Collection export of "Company" returns only a schema (TXT-1 placeholders). A TDL collection is needed.
+    if variant == "tdl":
+        return _COMPANIES_TDL
     if variant == "data":
         return _env("List of Companies", None, "Data", explode=False)
     if variant == "collection":
@@ -76,23 +88,56 @@ def companies_request(variant: str = "data") -> str:
     raise ValueError(f"unknown company request variant '{variant}'")
 
 
+# The company open in Tally right now, so that bills of two companies are never compared with each other. [Unverified on a real TallyPrime; if it gives no single name, the list of loaded companies is used.]
+_CURRENT_COMPANY_TDL = _COMPANIES_TDL.replace("DueClockCompanies", "DueClockCurrentCompany").replace(
+    "<FETCH>NAME</FETCH></COLLECTION>", '<FETCH>NAME</FETCH><FILTER>DueClockIsCurrent</FILTER></COLLECTION><SYSTEM TYPE="Formulae" NAME="DueClockIsCurrent">$Name = ##SVCurrentCompany</SYSTEM>')
+
+
+def _names(xml: str) -> List[str]:
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return []
+    for tag in ("COMPANYNAME", "NAME"):
+        names = [e.text.strip() for e in root.iter(tag) if e.text and e.text.strip() and not _PLACEHOLDER.match(e.text.strip())]
+        if names:
+            return list(dict.fromkeys(names))
+    return []
+
+
+def is_empty_report(xml: str) -> bool:
+    """Only a bare, well-formed <ENVELOPE></ENVELOPE> counts as "no bills". Anything else inside it (an error, an unknown shape) does not."""
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return False
+    return root.tag == "ENVELOPE" and len(root) == 0 and not root.attrib and not (root.text or "").strip()
+
+
 def custom_request(template: str, company: Optional[str]) -> str:
     """A request written on site when none of the built-in variants works. ``{company}`` is replaced by the escaped company name (or removed)."""
     return template.replace("{company}", escape(company) if company else "")
 
 
+_PLACEHOLDER = re.compile(r"^(TXT|NUM|DT|AMT)-\d+$")
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]|&#(?:[0-8]|1[1-2]|1[4-9]|2\d|3[01]);")
+
+
+def _as_cp1252(e: UnicodeDecodeError):
+    return e.object[e.start:e.end].decode("cp1252", errors="replace"), e.end
+
+
+codecs.register_error("dueclock_cp1252", _as_cp1252)
 
 
 def decode_response(raw: bytes) -> str:
     """Tally replies in UTF-8 or UTF-16 and can contain control characters that break XML parsers."""
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         text = raw.decode("utf-16")
+    elif b"\x00" in raw:                                   # UTF-16 without a byte-order mark
+        text = raw.decode("utf-16", errors="replace")
     else:
-        try:
-            text = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            text = raw.decode("utf-16", errors="replace")
+        text = raw.decode("utf-8", errors="dueclock_cp1252")          # a stray Windows-1252 byte is one character, not a failed sync
     return _CTRL.sub("", text.lstrip("﻿"))
 
 
@@ -137,19 +182,23 @@ class TallyClient:
         return decode_response(r.content)
 
     def list_companies(self) -> List[str]:
-        xml = self.post(companies_request(self.profile.get("companies", "data")))
+        return _names(self.post(companies_request(self.profile.get("companies", "tdl"))))
+
+    def current_company(self) -> Optional[str]:
+        """The name of the company open in Tally, or None when it cannot be told."""
         try:
-            root = ET.fromstring(xml)
-        except ET.ParseError:
-            return []
-        names: List[str] = []
-        for tag in ("COMPANYNAME", "NAME"):
-            names = [e.text.strip() for e in root.iter(tag) if e.text and e.text.strip()]
-            if names:
-                break
-        return list(dict.fromkeys(names))
+            names = _names(self.post(_CURRENT_COMPANY_TDL))
+            if len(names) != 1:
+                names = self.list_companies()
+        except TallyError:
+            return None
+        return names[0] if len(names) == 1 else None
 
     def fetch_bills(self, company: Optional[str] = None) -> ParseResult:
         if self.bills_template:
-            return parse_tally_response(self.post(custom_request(self.bills_template, company)))
-        return parse_tally_response(self.post(bills_receivable_request(company, self.profile.get("bills", "data_explode"))))
+            xml = self.post(custom_request(self.bills_template, company))
+        else:
+            xml = self.post(bills_receivable_request(company, self.profile.get("bills", "data_explode")))
+        if is_empty_report(xml):
+            return ParseResult(empty_report=True)
+        return parse_tally_response(xml)

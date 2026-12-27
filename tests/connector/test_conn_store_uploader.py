@@ -116,10 +116,10 @@ def test_bad_payload_is_dead_lettered_not_retried():
     assert u.flush(T0).dead == 1 and st.queue_stats()["dead"] == 1
 
 
-def test_gives_up_after_max_attempts():
+def test_server_errors_never_give_up_the_batch():                      # it used to be dead-lettered after a day-long outage, silently
     st = LocalStore(":memory:"); st.enqueue(payload(), T0)
     u, _ = uploader(Scripted(*[httpx.Response(500)] * 3), st, max_attempts=3)
     now = T0
     for _ in range(3):
         u.flush(now); now += timedelta(days=1)
-    assert st.queue_stats()["dead"] == 1
+    assert st.queue_stats()["dead"] == 0 and st.queue_stats()["pending"] == 1

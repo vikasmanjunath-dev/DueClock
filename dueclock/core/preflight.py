@@ -5,8 +5,7 @@ Set DUECLOCK_ENV=production on the server: the app then refuses to start while a
 """
 from __future__ import annotations
 
-import re
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Dict, List, Mapping
 from urllib.parse import urlparse
 
 from .store import split_schema_param
@@ -35,6 +34,12 @@ def _pg_url_findings(name: str, url: str, out: List[Dict[str, str]]) -> None:
 def check_env(env: Mapping[str, str], probe_db: bool = False) -> List[Dict[str, str]]:
     """Return findings: level fail (must fix), warn (should fix), ok."""
     out: List[Dict[str, str]] = []
+    try:
+        from .vault import Vault
+        if not Vault.from_env(env).enabled:
+            out.append(_f("warn", "PII_NOT_ENCRYPTED", "DUECLOCK_MASTER_KEYS is not set: buyer phone numbers and emails, webhook secrets and evidence files are stored unencrypted. Generate a key with `vault-keygen`."))
+    except Exception as e:                                                  # noqa: BLE001
+        out.append(_f("fail", "MASTER_KEYS_INVALID", f"DUECLOCK_MASTER_KEYS is invalid: {e}"))
     pub = env.get("DUECLOCK_PUBLIC_URL", "")
     p = urlparse(pub)
     if not pub:
@@ -83,6 +88,14 @@ def check_env(env: Mapping[str, str], probe_db: bool = False) -> List[Dict[str, 
 
     if not env.get("DUECLOCK_TRUST_PROXY"):
         out.append(_f("warn", "PROXY_NOT_TRUSTED", "DUECLOCK_TRUST_PROXY is not set: behind a proxy every visitor looks like one IP, so login and scan rate limits are shared by everyone. Set it to 1 when the app is reachable only through the host's proxy."))
+
+    from .envcfg import odd_values as _odd_values
+    for msg in _odd_values(env):
+        out.append(_f("warn", "ODD_NUMBER", msg))
+
+    from .envcfg import problems as _numeric_problems
+    for msg in _numeric_problems(env):
+        out.append(_f("fail", "BAD_NUMBER", msg + "; the default would be used, but fix it so the setting does what you intend"))
 
     if probe_db and not any(f["level"] == "fail" for f in out):
         from .store import db_check

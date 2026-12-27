@@ -82,7 +82,7 @@ class WhatsAppCadenceManager:
                 "FINAL PRE-LEGAL STATUTORY NOTICE\n\n"
                 "To: Directors / Accounts Head, {buyer_name}.\n"
                 "Invoice *#{invoice_number}* (Principal: ₹{amount:,.2f} + Accrued Interest: ₹{accrued_interest:,.2f}) remains unpaid for 30+ days.\n\n"
-                "Notice is hereby given that failing payment within 48 hours, this claim is scheduled for automated submission to the Ministry of MSME *Samadhaan Delayed Payment Portal*.\n\n"
+                "Notice is hereby given that failing payment within 48 hours, this claim may be filed with the Ministry of MSME *Samadhaan Delayed Payment Portal*.\n\n"
                 "Immediate Settlement Link: {upi_link}\n"
                 "Audit Summary: {buyer_portal_url}"
             )

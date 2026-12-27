@@ -61,13 +61,13 @@ def plan(
         since_due = -result.days_remaining
         due_steps = [s for s, off in STEPS if off <= since_due and s not in sent]
         if not due_steps:
-            upcoming = [(s, off) for s, off in STEPS if s not in sent and off > since_due]
+            upcoming = [(s, off) for s, off in STEPS if s not in sent and off > since_due]       # nomut: `>=` is equivalent (a step at exactly since_due would already be due)
             nxt = result.due_date + timedelta(days=upcoming[0][1]) if upcoming else None
             return Decision("none", None, "NO_STEP_DUE", nxt)
         step = due_steps[-1]
 
     if not (QUIET_START_HOUR <= now.hour < QUIET_END_HOUR):
-        resume = today if now.hour < QUIET_START_HOUR else today + timedelta(days=1)
+        resume = today if now.hour < QUIET_START_HOUR else today + timedelta(days=1)       # nomut: `<=` is equivalent (the start hour is not quiet, so never reaches here)
         return Decision("wait", step, "QUIET_HOURS", resume)
     if sent_today_to_buyer >= DAILY_CAP_PER_BUYER:
         return Decision("wait", step, "DAILY_CAP", today + timedelta(days=1))

@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     tags: ["connector-v*"]
+permissions:
+  contents: read                      # least privilege: no job here writes to the repository (B-045)
+
 jobs:
   build:
     runs-on: windows-latest

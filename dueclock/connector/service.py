@@ -10,8 +10,8 @@ import hashlib
 import json
 import logging
 import signal
+import sys
 import threading
-import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
@@ -37,6 +37,7 @@ class RunResult:
     settled_reported: int = 0
     held_vanished: int = 0
     parse_errors: int = 0
+    rejected: int = 0
     sent_records: int = 0
     retried: int = 0
     dead: int = 0
@@ -46,7 +47,16 @@ class RunResult:
 
 def record_hash(rec: Dict[str, Any]) -> str:
     keep = {k: rec.get(k) for k in ("invoice_number", "invoice_date", "buyer_name", "amount", "pending_amount", "agreed_credit_days", "buyer_gstin", "buyer_mobile")}
+    # added only when present, so bills sent before these were tracked are not all sent again
+    keep.update({k: rec[k] for k in ("delivery_date", "buyer_email", "amount_known") if rec.get(k) is not None})
     return hashlib.sha1(json.dumps(keep, sort_keys=True, default=str).encode()).hexdigest()
+
+
+OPEN_COMPANY = "(open company)"
+
+
+def _same_bill(rec: Dict[str, Any]) -> tuple:
+    return str(rec.get("invoice_number", "")).strip().lower(), str(rec.get("invoice_date", ""))
 
 
 def _key(rec: Dict[str, Any]) -> Optional[str]:
@@ -85,7 +95,11 @@ class ConnectorService:
         if not dry_run:
             try:
                 up = self.uploader.flush(started)
-                res.sent_records, res.retried, res.dead = up.records_sent, up.retried, up.dead
+                refused = getattr(up, "record_errors", 0)
+                res.rejected += refused
+                res.sent_records, res.retried, res.dead = up.records_sent - refused, up.retried, up.dead
+                if refused and res.status == "ok":
+                    res.status = "partial"
                 res.notes += up.notes
             except AuthRejected:
                 res.status = "auth_rejected"
@@ -102,7 +116,10 @@ class ConnectorService:
 
     def _collect(self, res: RunResult, dry_run: bool, confirm_vanished: bool, now: datetime) -> None:
         for company in self._companies():
-            label = company or "(open company)"
+            detected = None
+            if company is None:
+                detected = getattr(self.tally, "current_company", lambda: None)()
+            label = company or detected or OPEN_COMPANY
             res.companies.append(label)
             try:
                 parsed = self.tally.fetch_bills(company)
@@ -111,37 +128,103 @@ class ConnectorService:
                 res.notes.append(f"{label}: {e}")
                 continue
             res.parse_errors += len(parsed.errors)
+            if parsed.credits:
+                res.notes.append(f"{label}: {parsed.credits} credit balance(s) (advances or overpayments) left out; nothing is owed to you on them")
             if not parsed.records and parsed.errors:
                 res.status = "parse_failed" if res.status == "ok" else res.status
                 res.notes.append(f"{label}: nothing parsed ({parsed.errors[0]})")
                 continue
             res.fetched += len(parsed.records)
-            self._diff_and_queue(label, parsed.records, res, dry_run, confirm_vanished, now)
+            empty = getattr(parsed, "empty_report", False)
+            verified = bool(detected)
+            if empty and company is not None:                  # an empty answer counts only if Tally really has this company open
+                try:
+                    verified = company in self.tally.list_companies()
+                except TallyError:
+                    verified = False
+            self._diff_and_queue(label, parsed.records, res, dry_run, confirm_vanished, now, unreadable=len(parsed.errors),
+                                 unverified_empty=empty and not verified, detected=bool(detected))
 
-    def _diff_and_queue(self, label: str, records: List[Dict[str, Any]], res: RunResult, dry_run: bool, confirm_vanished: bool, now: datetime) -> None:
+    def _snapshot_for(self, label: str, current: Dict[str, Any], dry_run: bool, detected: bool):
+        """The snapshot and holds of one company. Earlier versions kept the open company's bills under one name; they move to the real name only when the bills match."""
         snap = self.store.snapshot(label)
+        source = label
+        if detected and not snap:
+            legacy = self.store.snapshot(OPEN_COMPANY)
+            legacy_open = {k for k, e in legacy.items() if (e["pending"] or 0) > 0}
+            if legacy_open and 2 * len(legacy_open & set(current)) >= min(len(legacy_open), len(current)) > 0 and legacy_open & set(current):
+                snap, source = legacy, OPEN_COMPANY
+        held: Dict[str, str] = json.loads(self.store.get(f"held:{source}") or "{}")
+        if source != label and not dry_run:
+            self.store.rename_snapshot(source, label)
+            self.store.set(f"held:{source}", "{}")
+        return snap, held
+
+    def _diff_and_queue(self, label: str, records: List[Dict[str, Any]], res: RunResult, dry_run: bool, confirm_vanished: bool, now: datetime, unreadable: int = 0,
+                        unverified_empty: bool = False, detected: bool = False) -> None:
         current: Dict[str, Dict[str, Any]] = {}
         for rec in records:
             k = rec.get("guid") or _key(rec)
             if k:
                 current[k] = rec
-        changed = {k: r for k, r in current.items() if k not in snap or snap[k]["hash"] != record_hash(r)}
+            else:                                              # never dropped without a word
+                unreadable += 1
+                res.rejected += 1
+                res.notes.append(f"{label}: bill {str(rec.get('invoice_number'))[:40]} cannot be sent (a field is missing, too long or out of range); correct it in Tally")
+                if res.status == "ok":
+                    res.status = "partial"
+        snap, held = self._snapshot_for(label, current, dry_run, detected)
 
         prev_open = {k for k, e in snap.items() if (e["pending"] or 0) > 0}
         vanished = prev_open - set(current)
         settle: Dict[str, Dict[str, Any]] = {}
-        if vanished:
-            suspicious = len(vanished) >= self.cfg.mass_settlement_min and len(vanished) / max(1, len(prev_open)) > self.cfg.mass_settlement_ratio
-            if suspicious and not confirm_vanished:
-                res.held_vanished += len(vanished)
-                if res.status == "ok":
-                    res.status = "held"
-                res.notes.append(f"{label}: {len(vanished)} of {len(prev_open)} open bills vanished at once; held (check the company open in Tally, then run with --confirm-vanished)")
+        blocked: set = set()                                   # new copies of renamed bills: sending them would duplicate the bill
+        if confirm_vanished:
+            held = {}
+            to_settle = vanished
+        else:
+            held = {k: v for k, v in held.items() if k in vanished}          # a bill that is back is no longer held; the rest stay until confirmed
+            kept = len(held)
+            used = set(held.values())
+            for old in sorted(vanished):
+                if held.get(old) in current:
+                    continue
+                before = snap[old]["record"]
+                for k, r in current.items():
+                    if k not in snap and k not in used and _same_bill(r) == _same_bill(before) and r.get("amount") in (before.get("amount"), before.get("pending_amount")):
+                        held[old] = k
+                        used.add(k)
+                        break
+            blocked = {v for v in held.values() if v in current and v not in snap}
+            if blocked:
+                res.notes.append(f"{label}: {len(blocked)} bill(s) look renamed (same number and date, matching amount, another party name); the old one is not reported as paid and the new one is not sent. "
+                                 "Restore the name in Tally, or run with --confirm-vanished if these really are different bills")
+            elif kept:
+                res.notes.append(f"{label}: {kept} missing bill(s) are still held; run with --confirm-vanished once you have checked they are settled")
+            fresh = vanished - set(held)
+            open_count = len(prev_open) - kept
+            suspicious = len(fresh) >= self.cfg.mass_settlement_min and len(fresh) / max(1, open_count) > self.cfg.mass_settlement_ratio
+            to_settle = set()
+            if fresh and unreadable:                           # a bill that could not be read looks exactly like a settled one
+                res.notes.append(f"{label}: {unreadable} bill(s) could not be read, so {len(fresh)} missing bill(s) are not reported as paid; fix them in Tally, or run with --confirm-vanished if they are settled")
+            elif fresh and unverified_empty:
+                res.notes.append(f"{label}: Tally sent an empty report and the open company could not be checked, so {len(fresh)} bill(s) are not reported as paid; run with --confirm-vanished if they are settled")
+            elif suspicious:
+                res.notes.append(f"{label}: {len(fresh)} of {open_count} open bills vanished at once; held (check the company open in Tally, then run with --confirm-vanished)")
             else:
-                for k in vanished:
-                    base = dict(snap[k]["record"])
-                    base["pending_amount"] = 0.0
-                    settle[k] = base
+                to_settle = fresh
+            held.update({k: "" for k in fresh - to_settle})
+        for k in to_settle:
+            base = dict(snap[k]["record"])
+            base["pending_amount"] = 0.0
+            settle[k] = base
+        if held:
+            res.held_vanished += len(held)
+            if res.status == "ok":
+                res.status = "held"
+        if not dry_run:
+            self.store.set(f"held:{label}", json.dumps(held))
+        changed = {k: r for k, r in current.items() if k not in blocked and (k not in snap or snap[k]["hash"] != record_hash(r))}
         res.changed += len(changed)
         res.settled_reported += len(settle)
         outbound = list(changed.values()) + list(settle.values())
@@ -224,7 +307,8 @@ class RedactKey(logging.Filter):
 
 
 def setup_logging(cfg: ConnectorConfig) -> None:
-    handlers: List[logging.Handler] = [logging.StreamHandler()]
+    # the windowed build's stderr is a side file that nothing rotates: log lines go only to the log itself
+    handlers: List[logging.Handler] = [] if cfg.log_path and getattr(sys.stderr, "dueclock_console_file", False) else [logging.StreamHandler()]
     if cfg.log_path:
         from logging.handlers import RotatingFileHandler
         handlers.append(RotatingFileHandler(cfg.log_path, maxBytes=2_000_000, backupCount=5, encoding="utf-8"))

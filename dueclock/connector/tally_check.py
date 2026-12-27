@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from . import CONNECTOR_VERSION
-from .tally_client import BILLS_VARIANTS, COMPANY_VARIANTS, TallyClient, TallyError, bills_receivable_request, companies_request, custom_request
+from .tally_client import _PLACEHOLDER, BILLS_VARIANTS, COMPANY_VARIANTS, TallyClient, TallyError, bills_receivable_request, companies_request, custom_request
 
 SAFE_TAGS = {"BILLDATE", "DATE", "BILLCL", "BILLDUE", "BILLOVERDUE", "BILLOPENING", "BILLOPENGING", "BILLCREDITPERIOD", "AMOUNT", "CLOSINGBALANCE",
              "OPENINGBALANCE", "PENDINGAMOUNT", "VERSION", "TALLYREQUEST", "TYPE", "ID", "SVEXPORTFORMAT", "EXPLODEFLAG", "STATUS", "LINEERROR"}
@@ -160,6 +160,13 @@ def run_check(client: TallyClient, *, company: Optional[str] = None, out_dir: Op
         rep["profile"]["bills"] = chosen if chosen in BILLS_VARIANTS else rep["profile"].get("bills", "data_explode")
         ca = next(a for a in rep["bills"]["attempts"] if a["variant"] == chosen)
         st = ca["stats"]
+        g = ca.get("signs")
+        if g:
+            F.append(_finding("info", "SIGNS_READ", f"Balances: {g['minus']} negative (read as owed to you), {g['unmarked']} without a sign, {g['dr']} Dr, {g['cr']} Cr; "
+                                                     f"{g['left_out_as_owed_to_buyer']} left out as money you owe the buyer. Compare the total with Outstandings > Receivables in Tally."))
+            if not g["minus"] and not g["dr"] and not g["cr"]:
+                F.append(_finding("info", "NO_SIGNS", "No balance carries a sign, so every bill is read as money owed to you. If any of them is an advance or overpayment, do not send reminders until this is checked."))
+        F.append(_finding("info", "ON_ACCOUNT", "Money received 'On Account' may not be set against any bill in this report. Allocate receipts to bills in Tally, or a paid bill can still be shown as due."))
         F.append(_finding("ok", "BILLS_PARSED", f"{st['records']} open bills for {st['buyers']} buyers read with variant '{chosen}'."))
         if ca["errors_total"]:
             level = "warn" if ca["errors_total"] > max(1, st["records"] // 5) else "info"
@@ -198,7 +205,7 @@ def _company_names(xml: str) -> List[str]:
     except ET.ParseError:
         return []
     for tag in ("COMPANYNAME", "NAME"):
-        names = [e.text.strip() for e in root.iter(tag) if e.text and e.text.strip()]
+        names = [e.text.strip() for e in root.iter(tag) if e.text and e.text.strip() and not _PLACEHOLDER.match(e.text.strip())]
         if names:
             return list(dict.fromkeys(names))
     return []
@@ -212,7 +219,10 @@ def _parse(raw: str) -> Dict[str, Any]:
         return {"xml_valid": False, "records": 0, "errors_total": 1, "errors": [f"invalid XML: {e}"], "shape": "invalid"}
     shape = "flat" if root.find(".//BILLFIXED") is not None else ("nested" if any(root.find(f".//{t}") is not None for t in ("BILLOUTSTANDING", "BILL", "VOUCHER")) else "unknown")
     res = parse_tally_response(raw)
-    out: Dict[str, Any] = {"xml_valid": True, "shape": shape, "records": len(res.records), "errors_total": len(res.errors), "errors": res.errors[:5]}
+    pending = [(el.text or "").strip() for el in root.iter("BILLCL") if (el.text or "").strip()]
+    marked = {"minus": sum(t.startswith(("-", "(")) for t in pending), "dr": sum(t.lower().endswith("dr") for t in pending), "cr": sum(t.lower().endswith("cr") for t in pending)}
+    signs = {**marked, "unmarked": len(pending) - sum(marked.values()), "left_out_as_owed_to_buyer": res.credits} if pending else None
+    out: Dict[str, Any] = {"signs": signs, "xml_valid": True, "shape": shape, "records": len(res.records), "errors_total": len(res.errors), "errors": res.errors[:5]}
     if res.records:
         out["stats"] = _stats(res.records)
     if shape == "unknown":
@@ -249,7 +259,7 @@ def import_fixture(src: str, dest_dir: str, name: str) -> Dict[str, Any]:
 
 def save_profile(config_path: str, profile: Dict[str, str]) -> None:
     """Write the working variants into the config JSON, leaving every other field (including the protected key) untouched."""
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, "r", encoding="utf-8-sig") as f:
         data = json.load(f)
     data["tally_profile"] = {**data.get("tally_profile", {}), **profile}
     with open(config_path, "w", encoding="utf-8") as f:
