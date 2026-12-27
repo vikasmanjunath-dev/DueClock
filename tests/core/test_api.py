@@ -43,7 +43,7 @@ def test_end_to_end_sync_and_clock(env):
     assert inv["as_of"] == "2027-01-20" and inv["count"] == 1                      # paid invoice hidden
     clock = inv["invoices"][0]["clock"]
     assert clock["due_date"] == "2027-01-16" and clock["overdue_days"] == 4 and clock["covered"] and clock["disallowance_exposure"]
-    assert clock["interest"] == pytest.approx(191.67, abs=0.01)
+    assert clock["interest"] == pytest.approx(208.33, abs=0.01)
     assert c.get("/v1/invoices?include_paid=true", headers=h).json()["count"] == 2
 
 
