@@ -69,7 +69,7 @@ Mobile / Contact:  {invoice.buyer.mobile}
 2. The Claimant supplied goods/services to the Respondent under Invoice #{invoice.invoice_number}
    dated {invoice.invoice_date.strftime('%d-%b-%Y')} for a principal value of ₹{invoice.amount:,.2f}.
 
-3. Goods were duly delivered and accepted without quality dispute or notice within 
+3. [CONFIRM BEFORE FILING, delete if not true] Goods were duly delivered and accepted without quality dispute or notice within 
    the statutory 15-day deemed acceptance window.
 
 4. STATUTORY MANDATE UNDER SECTION 15:
