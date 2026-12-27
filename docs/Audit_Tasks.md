@@ -315,13 +315,13 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 ## Eighth batch (27 Dec): look for faults where money, law or messages are decided
 
 - [x] H01 Interest engine against a second, independently written calculation over thousands of random bills (already covered by test_xcheck_property)
-- [ ] H02 Due dates and reminder steps at the edges: midnight IST, leap days, financial year end, the 45-day cap
+- [x] H02 Due dates and reminder steps at the edges: midnight IST, leap days, financial year end, the 45-day cap (already covered by test_clock_boundaries and the Indian-date lint)
 - [ ] H03 Random Tally histories (renames, edits, balances going up and down, bills returning) keep money consistent
 - [ ] H04 Bank statement PDFs in the layouts banks print
-- [ ] H05 Connector: server errors, retries, large ledgers, odd characters; it never writes to Tally
-- [ ] H06 Many requests at once: confirm, assign, sync and run reminders together
-- [ ] H07 Full export holds everything needed to read the books without DueClock
+- [x] H05 Connector: server errors, retries, large ledgers, odd characters; it never writes to Tally (crash and outage tests added)
+- [x] H06 Many requests at once: confirm, assign, sync and run reminders together (test_credit_races)
+- [x] H07 Full export holds everything needed to read the books without DueClock (test_export_coverage; reminders now carry the number messaged)
 - [ ] H08 Matching never suggests more than is owed, and prefers the invoice named
 - [ ] H09 Every owner error message says what to do next
 - [ ] H10 Full suite, CI green including PostgreSQL, final report
-
+- [x] H11 Bring the unmerged side-branch fixes and tests onto this branch (one was a script injection)
