@@ -6,7 +6,7 @@ from typing import Callable, Dict, List
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-BODY_LIMITS = (("/p/", 100_000), ("/exposure-scan", 2_000_000), ("/app/", 2_000_000), ("/", 12_000_000))
+BODY_LIMITS = (("/p/", 100_000), ("/exposure-scan", 2_000_000), ("/app/", 2_100_000), ("/v1/webhooks/", 1_000_000), ("/", 12_000_000))
 PUBLIC_POSTS_PER_WINDOW, PUBLIC_WINDOW_S = 60, 600
 
 
@@ -38,6 +38,14 @@ def install_guards(app: FastAPI, *, public_base_url: str, now_fn: Callable) -> N
                 return JSONResponse({"detail": "a declared Content-Length is required"}, status_code=411)
             if cl is not None and (not cl.isdigit() or int(cl) > limit):
                 return JSONResponse({"detail": "request body too large"}, status_code=413)
+            if cl is None and request.url.path.startswith("/v1/webhooks/"):          # streamed: count as it arrives
+                chunks, size = [], 0
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > limit:
+                        return JSONResponse({"detail": "request body too large"}, status_code=413)
+                    chunks.append(chunk)
+                request._body = b"".join(chunks)
         return await call_next(request)
 
     @app.middleware("http")
