@@ -23,6 +23,8 @@ from decimal import Decimal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from typing import Any, Dict, List, Optional, Tuple
 
+from .messaging import normalize_mobile
+
 TENANT_SCHEMA = [
     """CREATE TABLE IF NOT EXISTS suppliers (
         tenant_id TEXT PRIMARY KEY, business_name TEXT, gstin TEXT, udyam_number TEXT, category TEXT,
@@ -400,8 +402,14 @@ class ControlPlane:
 
     def rotate_key(self, tenant_id: str) -> str:
         api_key = "dc_" + secrets.token_urlsafe(32)
-        self.db.execute("UPDATE tenants SET key_hash = ? WHERE id = ?", (hash_key(api_key), tenant_id))
+        if not self.db.execute("UPDATE tenants SET key_hash = ? WHERE id = ?", (hash_key(api_key), tenant_id)):
+            raise ValueError("unknown tenant id")       # handing out a key here would leave the old one, possibly leaked, still working
         return api_key
+
+    def credential_stamp(self, tenant_id: str) -> str:
+        """Changes when the company key does, which ends every browser session signed in with the old one."""
+        row = self.db.one("SELECT key_hash AS h FROM tenants WHERE id = ?", (tenant_id,))
+        return hashlib.sha256(("session:" + (row["h"] if row else "")).encode()).hexdigest()[:16]
 
     def deactivate(self, tenant_id: str) -> None:
         self.db.execute("UPDATE tenants SET active = 0 WHERE id = ?", (tenant_id,))
@@ -614,10 +622,24 @@ class TenantStore:
         return bool(n)
 
     def opt_out(self, buyer_id: str, at: Optional[str] = None) -> bool:
+        """A stop applies to the person: it covers every ledger that shares this buyer's phone number."""
+        if not self._opt_out_one(buyer_id, at):
+            return False
+        mobile = normalize_mobile((self.get_buyer(buyer_id) or {}).get("mobile"))
+        if mobile:
+            self.opt_out_number(mobile, at)
+        return True
+
+    def _opt_out_one(self, buyer_id: str, at: Optional[str] = None) -> bool:
         n = self.db.execute("UPDATE buyers SET opted_out_at = ? WHERE id = ? AND tenant_id = ?", (at or now_iso(), buyer_id, self.tid))
         if n:
             self.audit("seller", "buyer.opt_out", buyer_id)
         return bool(n)
+
+    def opt_out_number(self, mobile: str, at: Optional[str] = None) -> int:
+        """Withdraw consent on every buyer record holding this number (``mobile`` as normalize_mobile returns it)."""
+        rows = self.db.query("SELECT id, mobile FROM buyers WHERE tenant_id = ? AND mobile IS NOT NULL", (self.tid,))
+        return sum(1 for r in rows if normalize_mobile(r["mobile"]) == mobile and self._opt_out_one(r["id"], at))
 
     def set_language(self, buyer_id: str, language: str) -> bool:
         return bool(self.db.execute("UPDATE buyers SET language = ? WHERE id = ? AND tenant_id = ?", (language, buyer_id, self.tid)))

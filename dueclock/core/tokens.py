@@ -76,6 +76,11 @@ def load_secret(data_dir: str) -> bytes:
     return key
 
 
+def same(a: str, b: str) -> bool:
+    """Constant-time equality for caller text: ``hmac.compare_digest`` raises on non-ASCII ``str``."""
+    return hmac.compare_digest(a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass"))
+
+
 class SessionSigner:
     """Signed, expiring owner-session cookies plus a per-session CSRF token. Separate key from the buyer-link key."""
 
@@ -92,7 +97,7 @@ class SessionSigner:
     def verify(self, value: Optional[str], now_epoch: int) -> Optional[tuple]:
         try:
             body, sig = (value or "").split(".")
-            if not hmac.compare_digest(sig, self._sig(body)):
+            if not same(sig, self._sig(body)):
                 return None
             d = json.loads(_unb64(body))
             if int(d["e"]) <= now_epoch:

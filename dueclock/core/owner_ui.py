@@ -4,7 +4,6 @@ Server-rendered; cookie session (HttpOnly, SameSite=Strict) plus a CSRF token on
 """
 from __future__ import annotations
 
-import hmac
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional
@@ -19,7 +18,7 @@ from .cadence_plan import STEPS
 from .owner_pages import (STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page)
 from .buyer_page import fmt_date
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
-from .tokens import SessionSigner, TokenSigner
+from .tokens import SessionSigner, TokenSigner, same
 
 COOKIE = "dc_session"
 SESSION_HOURS = 12
@@ -163,8 +162,11 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         tok = u.sessions.verify(request.cookies.get(COOKIE), int(u.now_fn().timestamp()))
         if tok is None:
             return None
-        ctx = u.control.context_by_id(tok[0])
-        return None if ctx is None else (u.control.store_for(ctx), ctx, u.sessions.csrf(tok[1]))
+        tid, _, stamp = tok[0].partition("~")
+        ctx = u.control.context_by_id(tid)
+        if ctx is None or not same(stamp, u.control.credential_stamp(tid)):        # key rotated since sign-in
+            return None
+        return (u.control.store_for(ctx), ctx, u.sessions.csrf(tok[1]))
 
     async def form(request: Request) -> Dict[str, str]:
         raw = (await request.body())[:300_000].decode("utf-8", "ignore")
@@ -175,7 +177,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
         f = await form(request)
-        if not hmac.compare_digest(f.get("csrf", ""), a[2]):
+        if not same(f.get("csrf", ""), a[2]):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
         return a + (f,)
 
@@ -195,7 +197,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             attempts[ip] = recent + [now]
             return html(login_page(error=True), 401)
         r = RedirectResponse("/app", status_code=303)
-        r.set_cookie(COOKIE, u.sessions.issue(ctx.tenant_id, int(now) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
+        r.set_cookie(COOKIE, u.sessions.issue(f"{ctx.tenant_id}~{u.control.credential_stamp(ctx.tenant_id)}", int(now) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
         return r
 
     @app.post("/app/logout")

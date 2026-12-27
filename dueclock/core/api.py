@@ -20,17 +20,20 @@ from .clock import financial_year, financial_year_end
 from .evaluation import evaluate_row
 from . import reconcile
 from .bank_import import parse_csv, parse_rows
+from .clientip import ClientAddress, trusted_header
+from .guard import install_guards
 from .ingest import ingest_sync, MAX_RECORDS
-from .messaging import MessageSender, sender_from_env
+from .messaging import MessageSender, normalize_mobile, sender_from_env
 from .rates import RateTable
 from .reminders import ReminderEngine
 from .store import ControlPlane, TenantContext, TenantStore, to_paise, to_rupees
 from .owner_ui import UiContext, mount_owner_ui
 from .scan_ui import mount_scan
-from .tokens import SessionSigner, TokenSigner, load_secret
+from .tokens import SessionSigner, TokenSigner, load_secret, same
 
 
 MIN_CONNECTOR_VERSION = "0.1.0"
+STOP_WORDS = {"stop", "unsubscribe", "stop reminders"}
 
 
 class SupplierIn(BaseModel):
@@ -153,7 +156,7 @@ def create_core_app(
         """Serverless hosts (Vercel) call this on a schedule instead of running the in-process scheduler. Protected by DUECLOCK_CRON_SECRET
         (Vercel sends it as `Authorization: Bearer <CRON_SECRET>`). Safe to call twice: each reminder step is claimed by a UNIQUE row."""
         secret = os.environ.get("DUECLOCK_CRON_SECRET") or os.environ.get("CRON_SECRET")
-        if not secret or not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip(), secret):
+        if not secret or not same((authorization or "").removeprefix("Bearer ").strip(), secret):
             raise HTTPException(status_code=401, detail="cron secret missing or wrong")
         from .scheduler import ReminderScheduler
         return ReminderScheduler(control, engine).run_once()
@@ -401,7 +404,7 @@ def create_core_app(
     @app.get("/v1/webhooks/whatsapp")
     def wa_verify(request: Request):
         q = request.query_params
-        if wa_verify_token and q.get("hub.mode") == "subscribe" and hmac.compare_digest(q.get("hub.verify_token", ""), wa_verify_token):
+        if wa_verify_token and q.get("hub.mode") == "subscribe" and same(q.get("hub.verify_token", ""), wa_verify_token):
             return HTMLResponse(q.get("hub.challenge", ""))
         raise HTTPException(status_code=403, detail="verification failed")
 
@@ -411,12 +414,13 @@ def create_core_app(
         if not wa_app_secret:
             raise HTTPException(status_code=403, detail="webhook not configured")
         want = "sha256=" + hmac.new(wa_app_secret.encode(), raw, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(want, request.headers.get("X-Hub-Signature-256", "")):
+        if not same(want, request.headers.get("X-Hub-Signature-256", "")):
             raise HTTPException(status_code=403, detail="bad signature")
         try:
             data = json.loads(raw)
         except ValueError:
             raise HTTPException(status_code=400, detail="bad json")
+        _stop_replies(data)
         rank = {"sent": 1, "delivered": 2, "read": 3}
         updated = 0
         for entry in data.get("entry", []):
@@ -439,6 +443,24 @@ def create_core_app(
                         store.update_event(ev["id"], status="failed", error=f"{err.get('code')}: {str(err.get('title', ''))[:100]}")
                         updated += 1
         return {"updated": updated}
+
+    def _stop_replies(data: Dict[str, Any]) -> None:
+        """A buyer who replies STOP has withdrawn consent. A quoted reply names the business; a bare one stops every business for that number."""
+        for entry in data.get("entry", []):
+            for change in entry.get("changes", []):
+                for msg in change.get("value", {}).get("messages", []):
+                    text = (msg.get("text") or {}).get("body") or (msg.get("button") or {}).get("text") or ""
+                    if text.strip(" .!\n").casefold() not in STOP_WORDS:
+                        continue
+                    mobile = normalize_mobile(msg.get("from"))
+                    if mobile is None:
+                        continue
+                    quoted = (msg.get("context") or {}).get("id")
+                    tid = control.tenant_for_message(quoted) if quoted else None
+                    for t in [tid] if tid else [t["id"] for t in control.list_tenants() if t["active"]]:
+                        ctx = control.context_by_id(t)
+                        if ctx is not None:
+                            control.store_for(ctx).opt_out_number(mobile, now_fn().isoformat(timespec="seconds"))
 
     # ---------------- public buyer page (capability links, no login)
     def _public_ctx(token: str):
@@ -548,4 +570,7 @@ def create_core_app(
     mount_scan(app, control, now_fn=now_fn, today_fn=today_fn, rates=rates, secret=token_secret or load_secret(data_dir), privacy_url=privacy_url)
     mount_owner_ui(app, UiContext(control, engine, rates, signer, SessionSigner(token_secret or load_secret(data_dir)), now_fn, today_fn, public_base_url,
                                   invoice_view, tuple(approved_languages), link_ttl_days))
+    install_guards(app, public_base_url=public_base_url, now_fn=now_fn)
+    if os.environ.get("DUECLOCK_TRUST_PROXY"):                  # added last, so it runs first: every limiter sees the visitor's real address
+        app.add_middleware(ClientAddress, header=trusted_header(os.environ))
     return app
