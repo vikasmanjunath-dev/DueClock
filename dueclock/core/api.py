@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import json
 import os
+import unicodedata
+import re
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
@@ -35,7 +37,15 @@ from .tokens import SessionSigner, TokenSigner, load_secret, same
 
 
 MIN_CONNECTOR_VERSION = "0.1.0"
-STOP_WORDS = {"stop", "unsubscribe", "stop reminders"}
+STOP_WORDS = {"stop", "stop all", "unsubscribe", "opt out", "optout", "stop reminders"}
+_STOP_SENDING = re.compile(r"(stop|dont|do not) (send|sending|message|messaging|texting|msg) ?(me)? ?(these |any more |more )?(reminders?|messages?|msgs?)?")
+
+
+def is_stop(text: str) -> bool:
+    """A message that is nothing but a request to stop: emoji, punctuation and "please" aside. Passing remarks do not count."""
+    t = " ".join("".join(c for c in (text or "").casefold() if unicodedata.category(c)[0] in "LMNZ").split())
+    t = re.sub(r"^(please|pls|plz|kindly) | (please|pls|plz)$", "", t)
+    return t in STOP_WORDS or bool(_STOP_SENDING.fullmatch(t))
 
 
 class SupplierIn(BaseModel):
@@ -458,7 +468,7 @@ def create_core_app(
             for change in entry.get("changes", []):
                 for msg in change.get("value", {}).get("messages", []):
                     text = (msg.get("text") or {}).get("body") or (msg.get("button") or {}).get("text") or ""
-                    if text.strip(" .!\n").casefold() not in STOP_WORDS:
+                    if not is_stop(text):
                         continue
                     mobile = normalize_mobile(msg.get("from"))
                     if mobile is None:
