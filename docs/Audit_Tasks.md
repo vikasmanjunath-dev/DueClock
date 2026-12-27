@@ -334,8 +334,8 @@ Wrong interest already saved
 - [x] I03 Show the owner which invoices are affected
 
 Legal questions (a qualified person decides; this prepares the decision)
-- [ ] I04 For each open ruling: the question, the law's words with sources, both readings, what the code does now, the rupee effect on an example
-- [ ] I05 A form the reviewer fills in that the program accepts as it is
+- [x] I04 For each open ruling: the question, the law's words with sources, both readings, what the code does now, the rupee effect on an example
+- [x] I05 A form the reviewer fills in that the program accepts as it is
 
 Hindi and Kannada
 - [x] I06 Second reading of every buyer-facing string for meaning, politeness and placeholders
@@ -346,8 +346,8 @@ Tally advances and overpayments
 - [x] I09 A command the owner runs on their own export that shows how each row was read
 
 Public repository and the deployed site
-- [ ] I10 For every security entry in BUGS.md, whether `main` has the fault
-- [ ] I11 Fixes for those on a branch from `main`, ready to merge (merging deploys, so the owner decides)
+- [x] I10 For every security entry in BUGS.md, whether `main` has the fault
+- [x] I11 Fixes for those on a branch from `main`, ready to merge (merging deploys, so the owner decides; branch hotfix/main-security)
 
 Close
 - [ ] I12 Full suite, CI green, report of what still needs a person

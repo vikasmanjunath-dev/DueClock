@@ -2,6 +2,11 @@
 
 ## Unreleased: audit fixes
 
+- The bank rate of 6.25% from 4 December 2026 is in the table (effective date still to be confirmed against the RBI circular).
+- Insights lists bills paid late after the financial year had ended.
+- Saved payments wrongly inferred from Tally can be reviewed and removed (`repair-tally-payments`).
+- `tally-check` shows how balance signs were read. Hindi and Kannada errors of meaning corrected, awaiting a native speaker.
+- Server access logs work again with secrets removed.
 - Payments: what needs a decision comes first; no invoice is pre-chosen; a credit is no longer offered the same bill twice. Ask answers in plain sentences and understands "who is late". Collections search finds amounts.
 - The buyer's page shows how a dispute ended and any message the supplier wrote for them (Hindi and Kannada lines await review).
 - Insights shows what is owed and what is late over the last six months.
