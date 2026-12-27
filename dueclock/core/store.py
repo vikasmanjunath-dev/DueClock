@@ -1108,12 +1108,15 @@ class TenantStore:
                 r["mobile"], r["email"] = self._dec("buyers.mobile", r.get("mobile")), self._dec("buyers.email", r.get("email"))
             else:
                 r["mobile"] = r["email"] = None
+        reminders = self.db.query("SELECT invoice_id, step, channel, status, language, attempts, created_at, sent_at, delivered_at, read_at, error, recipient FROM reminder_events WHERE tenant_id = ? ORDER BY created_at, id", t)
+        for r in reminders:
+            r["recipient"] = self._dec("reminder_events.recipient", r.get("recipient")) if include_contacts else None
         return {"invoices": invoices, "buyers": buyers,
                 "adjustments": self.db.query("SELECT id, invoice_id, kind, event_date, paise, source, source_ref, approximate, note, created_at FROM adjustments WHERE tenant_id = ? ORDER BY event_date, id", t),
                 "bank_credits": self.db.query("SELECT id, txn_date, amount_paise, utr, narration, payer_name, payer_vpa, source, status, matched_paise, imported_at FROM bank_credits WHERE tenant_id = ? ORDER BY txn_date, id", t),
                 "buyer_events": self.db.query("SELECT invoice_id, kind, payload, at FROM buyer_events WHERE tenant_id = ? ORDER BY at", t),
                 "followups": self.db.query("SELECT buyer_id, at, kind, outcome, note, promised_date, next_date, invoice_numbers, actor FROM followups WHERE tenant_id = ? ORDER BY at, id", t),
-                "reminders": self.db.query("SELECT invoice_id, step, channel, status, language, attempts, created_at, sent_at, delivered_at, read_at, error FROM reminder_events WHERE tenant_id = ? ORDER BY created_at, id", t),
+                "reminders": reminders,
                 "matches": self.db.query("SELECT id, credit_id, status, method, allocations, created_at, confirmed_at, confirmed_by FROM matches WHERE tenant_id = ? ORDER BY created_at, id", t),
                 "consent": self.db.query("SELECT buyer_id, purpose, channel, action, source, actor, at FROM consent_ledger WHERE tenant_id = ? ORDER BY at, id", t),
                 "agreements": self.db.query("SELECT id, buyer_id, days, status, text, text_sha256, offered_by, offered_at, accepted_at, accepted_name FROM terms_offers WHERE tenant_id = ? ORDER BY offered_at, id", t),

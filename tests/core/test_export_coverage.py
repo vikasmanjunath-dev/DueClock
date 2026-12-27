@@ -56,3 +56,13 @@ def test_no_key_secret_or_password_hash_is_in_the_export(tmp_path):
     hashes = [r["pw_hash"] for r in cp.db.query("SELECT pw_hash FROM users")]
     for secret in [e.h["X-API-Key"], hook.json().get("secret"), *hashes]:
         assert secret and secret not in text
+
+
+def test_each_reminder_says_which_number_it_went_to_for_the_owner_only(tmp_path):
+    e = env(tmp_path)
+    e.run()
+    _, mine = read(export_all.build_zip(e.store, True, "2027-01-11"))
+    col = mine["reminders.csv"][0].index("recipient")
+    assert all("98450" in row[col] for row in mine["reminders.csv"][1:]) and len(mine["reminders.csv"]) > 1
+    _, other = read(export_all.build_zip(e.store, False, "2027-01-11"))
+    assert "recipient" not in other["reminders.csv"][0]

@@ -62,7 +62,7 @@ def tables(store, include_contacts: bool) -> Dict[str, str]:
     out["buyer_events.csv"] = _csv(["invoice_id", "kind", "at", "detail"], [[r["invoice_id"], r["kind"], r["at"], r["payload"]] for r in d["buyer_events"]])
     out["followups.csv"] = _plain(d["followups"], ["buyer_id", "at", "kind", "outcome", "note", "promised_date", "next_date", "invoice_numbers", "actor"])
     out["matches.csv"] = _plain(d["matches"], ["id", "credit_id", "status", "method", "allocations", "created_at", "confirmed_at", "confirmed_by"])
-    out["reminders.csv"] = _plain(d["reminders"], ["invoice_id", "step", "channel", "status", "language", "attempts", "created_at", "sent_at", "delivered_at", "read_at", "error"])
+    out["reminders.csv"] = _plain(d["reminders"], ["invoice_id", "step", "channel", "status", "language", "attempts", "created_at", "sent_at", "delivered_at", "read_at", "error"] + (["recipient"] if include_contacts else []))
     out["consent.csv"] = _plain(d["consent"], ["buyer_id", "purpose", "channel", "action", "source", "actor", "at"])
     out["agreements.csv"] = _plain(d["agreements"], ["id", "buyer_id", "days", "status", "text", "text_sha256", "offered_by", "offered_at", "accepted_at", "accepted_name"])
     out["privacy_requests.csv"] = _plain(d["privacy_requests"], ["id", "buyer_id", "kind", "note", "status", "created_at", "due_at", "handled_by", "handled_at", "outcome"])
