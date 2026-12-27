@@ -99,7 +99,7 @@ Constraints: `UNIQUE (tenant_id, invoice_id, sha256)`
 
 ### Columns added by migrations
 
-- `invoices`: `unposted_paise`
+- `invoices`: `unposted_paise`, `receipts_json`
 - `privacy_requests`: `verified_last4`, `verified_at`
 - `terms_offers`: `verified_last4`, `verified_at`
 - `buyers`: `agreed_days`, `agreement_from`, `language`, `opt_in_source`, `opted_out_at`, `email`, `preferred_channel`, `consent_channels`

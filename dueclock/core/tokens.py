@@ -116,7 +116,7 @@ class SessionSigner:
     def verify(self, value: Optional[str], now_epoch: int, idle_s: Optional[int] = None) -> Optional[Tuple[str, str]]:
         try:
             body, sig = (value or "").split(".")
-            if not hmac.compare_digest(sig, self._sig(body)):
+            if not same(sig, self._sig(body)):
                 return None
             d = json.loads(_unb64(body))
             if int(d["e"]) <= now_epoch:
