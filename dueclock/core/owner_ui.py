@@ -190,13 +190,15 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     @app.post("/app/login")
     async def login(request: Request):
         ip, now = (request.client.host if request.client else "?"), u.now_fn().timestamp()
+        key = (await form(request)).get("key", "").strip()        # before the limit is read: a slow body must not let a burst all pass the same count
         recent = [t for t in attempts.get(ip, []) if t > now - LOGIN_WINDOW_S]
         if len(recent) >= LOGIN_LIMIT:
             return html(login_page(limited=True), 429)
-        ctx = u.control.authenticate((await form(request)).get("key", "").strip())
+        attempts[ip] = recent + [now]                             # counted before the key is checked; taken back on success
+        ctx = u.control.authenticate(key)
         if ctx is None:
-            attempts[ip] = recent + [now]
             return html(login_page(error=True), 401)
+        attempts[ip] = recent
         r = RedirectResponse("/app", status_code=303)
         r.set_cookie(COOKIE, u.sessions.issue(f"{ctx.tenant_id}~{u.control.credential_stamp(ctx.tenant_id)}", int(now) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
         return r

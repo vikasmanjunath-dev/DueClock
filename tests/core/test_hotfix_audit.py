@@ -14,3 +14,12 @@ def test_streamed_webhooks_have_a_size_cap(tmp_path):
 def test_plain_requests_to_stop_are_understood(text, stop):
     from dueclock.core.api import is_stop
     assert is_stop(text) is stop
+
+
+def test_the_login_limit_is_read_after_the_body(tmp_path):
+    import inspect
+
+    from dueclock.core import owner_ui
+    src = inspect.getsource(owner_ui.mount_owner_ui)
+    login = src[src.index("async def login("):]
+    assert login.index("await form(request)") < login.index("attempts.get(ip") < login.index("authenticate(")
