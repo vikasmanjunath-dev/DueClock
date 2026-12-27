@@ -138,6 +138,7 @@ One line per module, from its own description; `tests/core/test_architecture_doc
 - `store.py` Storage
 - `synthetic.py` Synthetic checks (F-049)
 - `tally_parse.py` Tally XML and export parsing.
+- `tally_repair.py`: find and remove payments an earlier build inferred wrongly from Tally balances.
 - `tally_vouchers.py` Tally voucher files for the accountant to import by hand (F-042).
 - `templates.py` WhatsApp template registry.
 - `theme.py` The one source of UI colour, spacing, radius and target-size tokens, shared by the owner and buyer pages.

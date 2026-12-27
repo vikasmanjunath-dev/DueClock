@@ -13,6 +13,7 @@ from typing import Any, Dict, Iterable, List, Tuple
 
 KINDS = {
     "AMOUNT_CHANGED": "The invoice amount changed after it was first seen.",
+    "TALLY_PAYMENT_CHECK": "Payments read from Tally add up to more than Tally shows as paid. Open the bill and remove the wrong one under Payments and adjustments.",
     "BALANCE_INCREASED": "The outstanding balance went up (a payment reversed, or the bill was re-opened).",
     "DATE_CHANGED": "The invoice date changed.",
     "NUMBER_CHANGED": "The invoice number changed.",

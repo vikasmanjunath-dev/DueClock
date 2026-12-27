@@ -1256,7 +1256,7 @@ class TenantStore:
             unexplained = received - min(received, old_unposted)                      # money Tally shows that no bank match accounts for
             if unexplained > 0 and not rec.get("corrects_same_upload"):
                 self.add_adjustment(existing["id"], "payment", ist_date(now_iso()), unexplained, "tally", f"sync:{now_iso()}:{uuid.uuid4().hex[:8]}", True, "balance dropped in Tally; payment date not available")
-            self._withdraw_reversed_payments(existing["id"], paid)
+            self.withdraw_reversed_payments(existing["id"], paid)
             self.db.execute(
                 "UPDATE invoices SET invoice_number=?, invoice_date=?, delivery_date=?, buyer_id=?, amount_paise=?, "
                 "outstanding_paise=?, agreed_credit_days=?, status=?, unposted_paise=?, updated_at=? WHERE id=? AND tenant_id=?",
@@ -1277,7 +1277,7 @@ class TenantStore:
         )
         return "inserted", iid
 
-    def _withdraw_reversed_payments(self, invoice_id: str, paid_paise: int) -> None:
+    def withdraw_reversed_payments(self, invoice_id: str, paid_paise: int) -> None:
         """Payments inferred from Tally balances can never add up to more than Tally now shows as paid: a deleted or bounced receipt takes them back, newest first."""
         rows = self.db.query("SELECT id, paise FROM adjustments WHERE tenant_id = ? AND invoice_id = ? AND source = 'tally' ORDER BY event_date DESC, created_at DESC", (self.tid, invoice_id))
         excess = sum(int(r["paise"]) for r in rows) - paid_paise

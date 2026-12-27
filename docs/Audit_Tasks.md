@@ -325,3 +325,29 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] H09 Every owner error message says what to do next (test_flash_wording)
 - [ ] H10 Full suite, CI green including PostgreSQL, final report
 - [x] H11 Bring the unmerged side-branch fixes and tests onto this branch (one was a script injection)
+
+## Ninth batch (27 Dec): the open risks, each taken as far as code and research can
+
+Wrong interest already saved
+- [ ] I01 Find saved payments inferred from Tally that exceed what Tally shows as paid, and remove the excess (preview first, audited)
+- [ ] I02 Find inferred payments that match a re-pricing of the bill, and list them for the owner to decide
+- [ ] I03 Show the owner which invoices are affected
+
+Legal questions (a qualified person decides; this prepares the decision)
+- [ ] I04 For each open ruling: the question, the law's words with sources, both readings, what the code does now, the rupee effect on an example
+- [ ] I05 A form the reviewer fills in that the program accepts as it is
+
+Hindi and Kannada
+- [ ] I06 Second reading of every buyer-facing string for meaning, politeness and placeholders
+- [ ] I07 A side-by-side sheet for a native speaker to approve line by line
+
+Tally advances and overpayments
+- [ ] I08 Check the Dr/Cr assumption against Tally's published XML behaviour
+- [ ] I09 A command the owner runs on their own export that shows how each row was read
+
+Public repository and the deployed site
+- [ ] I10 For every security entry in BUGS.md, whether `main` has the fault
+- [ ] I11 Fixes for those on a branch from `main`, ready to merge (merging deploys, so the owner decides)
+
+Close
+- [ ] I12 Full suite, CI green, report of what still needs a person

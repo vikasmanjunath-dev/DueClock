@@ -94,7 +94,7 @@ What each name in the audit log (`/v1/audit/export`) means. A test fails when th
 
 | Area | Actions |
 |---|---|
-| Money entries | `adjustment.add`, `adjustment.delete` (credit note, tax deducted, advance or payment on an invoice); `supplier.set` (the business's own details) |
+| Money entries | `adjustment.add`, `adjustment.delete`, `adjustment.repair` (operator removed a payment wrongly inferred from Tally) (credit note, tax deducted, advance or payment on an invoice); `supplier.set` (the business's own details) |
 | Bank matching | `credits.import`, `credits.import_pdf`, `credit.ignore`, `match.confirm`, `match.manual`, `match.reject`, `match.unconfirm` |
 | Tally write-back | `tally.batch`, `tally.reverse`; `ewaybill.checked` |
 | Buyers | `contacts.import`, `buyer.contact`, `buyer.mobile`, `buyer.opt_in`, `buyer.opt_out`, `buyer.consent_reset` (the number changed, so the old consent no longer applies), `buyer.agreement`, `followup.add`, `followup.delete` |
@@ -107,6 +107,10 @@ What each name in the audit log (`/v1/audit/export`) means. A test fails when th
 | Assistant and chat bot | `assistant.reply`, `bot.pair_code`, `bot.paired`, `bot.unpair` |
 | Settings and summaries | `settings.approval_firm_steps`, `settings.benchmark_share`, `settings.digest`, `settings.grievance`, `settings.industry_pack`, `settings.optimise_send_time`, `settings.reminders_paused`, `settings.weekly`, `digest.sent`, `digest.sent_person`, `weekly.sent` |
 | Operator | `flag.set`, `incident.contain`, `vault.rekey` |
+
+## Payments wrongly read from Tally by an earlier build
+
+Run `python -m dueclock.core.cli repair-tally-payments <tenant id>` to list bills whose payments read from Tally exceed what Tally shows as paid. Nothing changes. Back up, then run it again with `--apply`: receipts that Tally took back are removed and audited. Bills that were re-priced appear under data checks for the owner to decide.
 
 ## A webhook endpoint switched itself off
 After 20 deliveries in a row end as `dead`, the endpoint is deactivated and receives nothing more.

@@ -68,7 +68,7 @@ def serve_limits(env=None) -> dict:
 
 def _check_tenant_argument(command: str, name: Optional[str], tenants: list) -> None:
     """A mistyped tenant id must stop the command: during an incident "it printed a new key" has to mean the old one is dead."""
-    needs_one = ("rotate-key", "contain-tenant", "list-keys")
+    needs_one = ("rotate-key", "contain-tenant", "list-keys", "repair-tally-payments")
     optional = ("send-reminders", "breach-report", "migrate-status", "vault-status", "rekey")
     if command not in needs_one and not (command in optional and name):
         return
@@ -84,7 +84,7 @@ def _check_tenant_argument(command: str, name: Optional[str], tenants: list) -> 
 
 def main() -> None:
     p = argparse.ArgumentParser(prog="dueclock-core")
-    p.add_argument("command", choices=["create-tenant", "list-tenants", "rotate-key", "serve", "send-reminders", "db-check", "migrate-control", "deactivate-tenant", "preflight", "create-key", "list-keys", "revoke-key", "audit-verify", "create-sandbox", "vault-keygen", "vault-status", "rekey", "migrate-status", "breach-report", "contain-tenant", "retention-run", "create-adviser", "synthetic-check", "backup-create", "pg-backup-create", "pg-backup-verify", "pg-backup-restore", "backup-verify", "backup-restore", "backup-drill"])
+    p.add_argument("command", choices=["create-tenant", "repair-tally-payments", "list-tenants", "rotate-key", "serve", "send-reminders", "db-check", "migrate-control", "deactivate-tenant", "preflight", "create-key", "list-keys", "revoke-key", "audit-verify", "create-sandbox", "vault-keygen", "vault-status", "rekey", "migrate-status", "breach-report", "contain-tenant", "retention-run", "create-adviser", "synthetic-check", "backup-create", "pg-backup-create", "pg-backup-verify", "pg-backup-restore", "backup-verify", "backup-restore", "backup-drill"])
     p.add_argument("name", nargs="?", help="customer name (create-tenant) or tenant id (rotate-key)")
     p.add_argument("--data-dir", default=os.environ.get("DUECLOCK_DATA_DIR", "./data"))
     p.add_argument("--port", type=int, default=8100)
@@ -95,6 +95,7 @@ def main() -> None:
     p.add_argument("--anchor", default=None, help="audit-verify: SEQ:HASH saved earlier; breach-report: only events since this ISO time")
     p.add_argument("--probe", action="store_true", help="preflight: also connect to the databases")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--apply", action="store_true", help="repair-tally-payments: make the safe changes (without it, only list them)")
     p.add_argument("--copy-key", action="store_true", help="create-tenant / rotate-key: copy the new API key to the clipboard and do NOT print it (keeps it out of screenshots and scrollback)")
     p.add_argument("--control", action="store_true", help="db-check: check the control database (DUECLOCK_CONTROL_DB_URL) instead of a tenant database")
     p.add_argument("--db-url", default=os.environ.get("DUECLOCK_TENANT_DB_URL"), help="create-tenant: put this customer on its own database (postgresql://user@host/dbname); default is a SQLite file. Keep passwords out of the URL (use PGPASSWORD or a .pgpass file): the URL is stored in the control database.")
@@ -215,6 +216,14 @@ def main() -> None:
         _deliver_key("API key", key, a.copy_key)
     elif a.command == "rotate-key":
         _deliver_key("new API key", cp.rotate_key(a.name), a.copy_key)
+    elif a.command == "repair-tally-payments":
+        from . import tally_repair
+        store = cp.store_for(cp.context_by_id(a.name))
+        rows = tally_repair.apply(store, "operator") if a.apply else tally_repair.review(store)
+        for r in rows:
+            print(f"{r['invoice_number']:<24} {r['buyer'][:32]:<32} excess {r['excess_paise'] / 100:>14.2f}  {'remove' if r['action'] == 'remove' else 'owner to check (bill was re-priced)'}")
+        done = sum(r["action"] == "remove" for r in rows)
+        print(f"{len(rows)} bill(s) affected; {done} {'removed' if a.apply else 'can be removed safely with --apply'}, {len(rows) - done} for the owner to check")
     elif a.command == "create-key":
         try:
             kid, key = cp.create_key(a.name or "", a.label, a.scope, a.days)
