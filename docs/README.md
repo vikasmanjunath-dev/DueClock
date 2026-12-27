@@ -7,6 +7,8 @@
 | [Statutory_Rules.md](Statutory_Rules.md) | reviewers, developers | rules, flags, open questions |
 | [Rules_Index.md](Rules_Index.md) | reviewers, developers | each rule with its code and tests (generated) |
 | [Connector_SDK.md](Connector_SDK.md) | developers | write a connector for any accounting system |
+| [Reviewer_Brief.md](Reviewer_Brief.md) | reviewing CA or lawyer | each open question with sources and rupee effect (a draft, nothing approved) |
+| [Translation_Approval.md](Translation_Approval.md) | Hindi and Kannada speaker | line-by-line approval sheet |
 | [Reviewer_Guide.md](Reviewer_Guide.md) | statutory, rates and language reviewers | how sign-offs enter the system |
 | [Integration_Guide.md](Integration_Guide.md) | integrators | webhooks, SDKs, sandbox, limits |
 | [Architecture.md](Architecture.md) | developers | parts, data flow, design rules, gaps |
