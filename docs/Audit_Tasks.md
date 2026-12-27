@@ -338,12 +338,12 @@ Legal questions (a qualified person decides; this prepares the decision)
 - [ ] I05 A form the reviewer fills in that the program accepts as it is
 
 Hindi and Kannada
-- [ ] I06 Second reading of every buyer-facing string for meaning, politeness and placeholders
-- [ ] I07 A side-by-side sheet for a native speaker to approve line by line
+- [x] I06 Second reading of every buyer-facing string for meaning, politeness and placeholders
+- [x] I07 A side-by-side sheet for a native speaker to approve line by line
 
 Tally advances and overpayments
-- [ ] I08 Check the Dr/Cr assumption against Tally's published XML behaviour
-- [ ] I09 A command the owner runs on their own export that shows how each row was read
+- [x] I08 Check the Dr/Cr assumption against Tally's published XML behaviour (main rule confirmed; advance-only reports and On Account receipts still need a real export)
+- [x] I09 A command the owner runs on their own export that shows how each row was read
 
 Public repository and the deployed site
 - [ ] I10 For every security entry in BUGS.md, whether `main` has the fault
