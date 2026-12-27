@@ -114,6 +114,13 @@ def _plain(v: Any) -> Any:
     return v
 
 
+def _no_nul(params: Tuple) -> Tuple:
+    """A NUL character is never part of a name or note, and PostgreSQL refuses it outright (SQLite keeps it). Dropped so both behave alike."""
+    if any(isinstance(v, str) and "\x00" in v for v in params):
+        return tuple(v.replace("\x00", "") if isinstance(v, str) else v for v in params)
+    return params
+
+
 class Database:
     """Thin portable wrapper over sqlite3 or psycopg2. SQL uses ``?`` placeholders."""
 
@@ -205,6 +212,7 @@ class Database:
 
     def insert_unique(self, sql: str, params: Tuple = ()) -> bool:
         """INSERT that returns False on a UNIQUE violation (anything else raises). Never aborts an enclosing transaction (savepoint on PostgreSQL)."""
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             if self.kind == "pg":
@@ -234,6 +242,7 @@ class Database:
             return True
 
     def execute(self, sql: str, params: Tuple = ()) -> int:
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             try:
@@ -247,6 +256,7 @@ class Database:
             return cur.rowcount
 
     def query(self, sql: str, params: Tuple = ()) -> List[Dict[str, Any]]:
+        params = _no_nul(params)
         with self.lock:
             cur = self._cur()
             try:
