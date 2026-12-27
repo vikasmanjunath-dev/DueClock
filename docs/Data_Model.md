@@ -94,6 +94,10 @@ Constraints: `UNIQUE (tenant_id, invoice_id, source_ref)`
 `id`, `tenant_id`, `invoice_id`, `kind`, `filename`, `content_type`, `sha256`, `size`, `note`, `uploaded_by`, `uploaded_at`, `data`  
 Constraints: `UNIQUE (tenant_id, invoice_id, sha256)`
 
+### `stopped_numbers`
+`tenant_id`, `number_hash`, `stopped_at`  
+Constraints: `PRIMARY KEY (tenant_id, number_hash)`
+
 ### `audit_log`
 `id`, `tenant_id`, `actor`, `action`, `detail`, `at`
 

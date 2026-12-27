@@ -130,6 +130,23 @@
     "title": "ApiScanIn",
     "type": "object"
    },
+   "ConfirmIn": {
+    "properties": {
+     "in_tally": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Tally"
+     }
+    },
+    "title": "ConfirmIn",
+    "type": "object"
+   },
    "ContactIn": {
     "properties": {
      "consent_channels": {
@@ -380,6 +397,17 @@
       },
       "title": "Allocations",
       "type": "array"
+     },
+     "in_tally": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Tally"
      }
     },
     "required": [
@@ -7273,6 +7301,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/ConfirmIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {

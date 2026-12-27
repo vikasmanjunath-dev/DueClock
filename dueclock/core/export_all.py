@@ -21,6 +21,7 @@ NOT_EXPORTED = {
     "webhook_outbox": "delivery queue", "approvals": "decisions are in the audit log", "anomalies": "data-check prompts, recomputed from the records",
     "extractions": "machine readings of the evidence files", "snapshots": "daily totals, recomputed from the records",
     "tally_batches": "Tally export bookkeeping", "tally_batch_rows": "Tally export bookkeeping",
+    "stopped_numbers": "keyed hashes of numbers that said stop; the numbers themselves are not held",
 }
 
 

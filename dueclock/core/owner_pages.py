@@ -448,10 +448,20 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
                 f'<br><span class="muted" translate="no">{e(cr["narration"] or "")}</span>')
         ms = ""
         for m in cr["matches"]:
-            allocs = "; ".join(f'{e(a["invoice_number"] or "")} {e(inr(a["amount"]))}' for a in m["allocations"])
+            allocs = "; ".join(f'{e(a["invoice_number"] or "")} {e(inr(a["amount"]))}'
+                               + (f' ({e(inr(a["in_tally"]))} was already in Tally, so not taken off again. If that is wrong, undo and assign it as new money)'
+                                  if m["status"] == "confirmed" and a.get("in_tally") else "") for a in m["allocations"])
             reasons = ", ".join(e(r.replace("_", " ").lower().replace("tds", "TDS")) for r in m["reasons"])
             if m["status"] == "suggested":
-                act = (f'<form method="post" action="/app/matches/{e(m["id"])}/confirm" class="row inl">{_csrf(csrf)}<button type="submit">Confirm match</button></form> '
+                q, ask = m.get("tally_question"), ""
+                if q:
+                    on = lambda flag: " checked" if q["default"] is flag else ""
+                    ask = (f'<span class="muted">Tally already shows {e(inr(q["unclaimed_paise"] / 100))} received here that no bank credit is tied to. Is this that money?</span><br>'
+                           f'<label><input type="radio" name="in_tally" value="yes"{on(True)}> Yes, already in Tally (do not take it off again)</label> '
+                           f'<label><input type="radio" name="in_tally" value="no"{on(False)}> No, new money (take it off the balance)</label><br>')
+                if m.get("also_in_tally_on"):
+                    ask = f'<span class="muted">Tally also shows this amount already received on {e(", ".join(m["also_in_tally_on"]))}. Check that first.</span><br>' + ask
+                act = (f'<form method="post" action="/app/matches/{e(m["id"])}/confirm" class="row inl">{_csrf(csrf)}{ask}<button type="submit">Confirm match</button></form> '
                        f'<form method="post" action="/app/matches/{e(m["id"])}/reject" class="inl">{_csrf(csrf)}<button class="alt" type="submit">Reject match</button></form>')
             elif m["status"] == "confirmed":
                 act = (f'{_badge("confirmed", "ok")} <form method="post" action="/app/matches/{e(m["id"])}/unconfirm" class="inl">{_csrf(csrf)}'
@@ -460,14 +470,19 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
                 act = _badge(m["status"])
             ms += f'<p>{allocs} <span class="muted">(confidence {round(m["score"] * 100)}%: {reasons})</span><br>{act}</p>'
         manual = ""
-        if cr["status"] in ("unmatched", "suggested", "partial") and d["open_invoices"]:
+        free = {i["id"]: i for i in d.get("tally_receipts", [])}
+        choices = d["open_invoices"] + [i for i in free.values() if i["id"] not in {o["id"] for o in d["open_invoices"]}]
+        if cr["status"] in ("unmatched", "suggested", "partial") and choices:
             # nothing is pre-chosen (one press must not credit a bill nobody picked); bills this credit was matched against, and their buyers, come first
             hinted = {a["invoice_number"] for mm in cr["matches"] for a in mm["allocations"]}
-            near = {i["buyer_name"] for i in d["open_invoices"] if i["invoice_number"] in hinted}
-            opts = '<option value="">Choose an invoice</option>' + "".join(f'<option value="{e(i["id"])}">{e(i["invoice_number"])} · {e(i["buyer_name"])} · {e(inr(i["effective_paise"] / 100))}</option>'
-                                                                         for i in sorted(d["open_invoices"], key=lambda i: i["buyer_name"] not in near))
+            near = {i["buyer_name"] for i in choices if i["invoice_number"] in hinted}
+            opts = '<option value="">Choose an invoice</option>' + "".join(f'<option value="{e(i["id"])}">{e(i["invoice_number"])} · {e(i["buyer_name"])} · {e(inr(max(0, i["effective_paise"]) / 100))}'
+                                                                         + (f' (in Tally, not tied to a credit: {e(inr(free[i["id"]]["unclaimed_paise"] / 100))})' if i["id"] in free else "") + '</option>'
+                                                                         for i in sorted(choices, key=lambda i: i["buyer_name"] not in near))
+            ask = (f'<div><label for="it-{e(cr["id"])}">Already in Tally?</label><select id="it-{e(cr["id"])}" name="in_tally"><option value="">Only if the amount matches exactly</option>'
+                   '<option value="yes">Yes, do not take it off again</option><option value="no">No, new money</option></select></div>') if free else ""
             manual = (f'<form method="post" action="/app/credits/{e(cr["id"])}/manual" class="row">{_csrf(csrf)}<div><label for="as-{e(cr["id"])}">Assign to invoice</label><select id="as-{e(cr["id"])}" name="invoice_id" required>{opts}</select></div>'
-                      f'<div><label for="am-{e(cr["id"])}">Amount (Rs)</label><input id="am-{e(cr["id"])}" inputmode="decimal" name="amount" value="{cr["amount"] - cr["matched"]:.2f}" size="10" pattern="[0-9][0-9,]*([.][0-9]{{1,2}})?" title="A number, for example 25000 or 25000.50"></div><button class="alt" type="submit">Assign payment</button></form>'
+                      f'<div><label for="am-{e(cr["id"])}">Amount (Rs)</label><input id="am-{e(cr["id"])}" inputmode="decimal" name="amount" value="{cr["amount"] - cr["matched"]:.2f}" size="10" pattern="[0-9][0-9,]*([.][0-9]{{1,2}})?" title="A number, for example 25000 or 25000.50"></div>{ask}<button class="alt" type="submit">Assign payment</button></form>'
                       f'<form method="post" action="/app/credits/{e(cr["id"])}/ignore" class="mt6">{_csrf(csrf)}<button class="alt" type="submit">Ignore this credit</button></form>')
         cards.append(f'<div class="c">{head}{ms}{manual}</div>')
     imp = (f'<div class="c"><h2>Import a bank statement</h2><form method="post" action="/app/credits/import">{_csrf(csrf)}<label for="t">Paste the CSV (with the header row)</label>'

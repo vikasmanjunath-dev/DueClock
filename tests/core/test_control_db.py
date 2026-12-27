@@ -200,11 +200,12 @@ def test_customers_in_one_postgres_database_share_a_few_connections_and_idle_one
             closed.append(self.url)
             return True
     monkeypatch.setattr(S, "Database", FakeDB)
-    monkeypatch.setattr(S, "TenantStore", lambda db, tid: (db, tid))
+    monkeypatch.setattr(S, "TenantStore", lambda db, tid, **kw: (db, tid))
     cp = S.ControlPlane.__new__(S.ControlPlane)
     import threading
     from collections import OrderedDict
     cp._stores, cp._dbs, cp._lock = {}, OrderedDict(), threading.Lock()
+    cp.data_dir = str(tmp_path)
     ctx = lambda i, url: S.TenantContext(tenant_id=f"t{i}", name="n", db_url=url) if hasattr(S, "TenantContext") else None
     stores = [cp.store_for(ctx(i, "postgresql://u@h/db?schema=shared")) for i in range(200)]
     assert len(made) == 4 and len({id(db) for db, _ in stores}) == 4                                  # 200 customers, 4 connections

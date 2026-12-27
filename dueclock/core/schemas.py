@@ -99,6 +99,11 @@ class AllocationIn(BaseModel):
 
 class ManualIn(BaseModel):
     allocations: List[AllocationIn]
+    in_tally: Optional[bool] = None          # is this money already in Tally? Left out: only an exact receipt amount counts
+
+
+class ConfirmIn(BaseModel):
+    in_tally: Optional[bool] = None
 
 
 class OptInIn(BaseModel):

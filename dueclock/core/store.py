@@ -29,6 +29,7 @@ from .names import buyer_key, legacy_key
 from .envcfg import number
 from . import auditchain
 from .vault import Vault
+from .tokens import load_secret
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 TENANT_SCHEMA = [
@@ -115,6 +116,7 @@ TENANT_SCHEMA = [
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, invoice_id TEXT NOT NULL, kind TEXT NOT NULL, filename TEXT NOT NULL, content_type TEXT NOT NULL,
         sha256 TEXT NOT NULL, size INTEGER NOT NULL, note TEXT, uploaded_by TEXT, uploaded_at TEXT NOT NULL, data BLOB NOT NULL,
         UNIQUE (tenant_id, invoice_id, sha256))""",
+    """CREATE TABLE IF NOT EXISTS stopped_numbers (tenant_id TEXT NOT NULL, number_hash TEXT NOT NULL, stopped_at TEXT NOT NULL, PRIMARY KEY (tenant_id, number_hash))""",
     """CREATE TABLE IF NOT EXISTS audit_log (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, actor TEXT, action TEXT, detail TEXT, at TEXT)""",
     # Lookups always filter on tenant_id and then on one parent record: without these each is a full table scan.
@@ -197,11 +199,16 @@ def _load_receipts(row: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     return json.loads((row or {}).get("receipts_json") or "null") or {"open": [], "seen": []}
 
 
-def _claim(book: Dict[str, Any], credit: Dict[str, Any], paise: int, match_id: Optional[str]) -> int:
+def _claim(book: Dict[str, Any], credit: Dict[str, Any], paise: int, match_id: Optional[str], in_tally: Optional[bool] = None) -> int:
     """The part of ``paise`` from this credit that Tally already reflects; with ``match_id``, mark those receipts as taken by it.
 
     A credit that was undone gets its own receipts back, in part or in full. Otherwise only an exact amount counts (one receipt, or all the
-    unclaimed ones together) noticed on or soon after the bank date: a looser rule could swallow a genuinely new payment."""
+    unclaimed ones together) noticed on or soon after the bank date: a looser rule could swallow a genuinely new payment.
+
+    ``in_tally`` is the owner's answer and overrides the rule: False, this is new money; True, Tally already shows it, so any unclaimed
+    receipt may be used, in part, leaving the rest for another credit (one receipt paid by two transfers, TDS, rounding)."""
+    if in_tally is False:
+        return 0
     free = [x for x in book["seen"] if x["m"] is None]
     take = [x for x in free if x["c"] == credit["id"]]
     if not take:
@@ -209,6 +216,8 @@ def _claim(book: Dict[str, Any], credit: Dict[str, Any], paise: int, match_id: O
         near = [x for x in free if 0 <= (date.fromisoformat(x["d"]) - day).days <= SEEN_WINDOW_DAYS]
         exact = next((x for x in near if x["p"] == paise), None)
         take = [exact] if exact else (near if sum(x["p"] for x in near) == paise else [])
+    if in_tally:
+        take = take + [x for x in free if not any(x is t for t in take)]
     got = 0
     for x in take:
         use = min(x["p"], paise - got)
@@ -593,6 +602,8 @@ def hash_key(api_key: str) -> str:
 class ControlPlane:
     """Maps API keys to customers and their databases. Keys are random, shown once, stored hashed."""
 
+    secret: Optional[bytes] = None                           # keys the hashes of stopped numbers; the app sets its own, else the data directory's
+
     def __init__(self, data_dir: str, control_db_url: Optional[str] = None):
         """The control database holds API-key hashes, the tenant list and the exposure-scan leads (email addresses). By default a SQLite file in
         ``data_dir``; with ``control_db_url`` (or DUECLOCK_CONTROL_DB_URL) it lives in PostgreSQL, in its own non-public schema."""
@@ -975,7 +986,8 @@ class ControlPlane:
         with self._lock:
             st = self._stores.get(ctx.tenant_id)
             if st is None:
-                st = TenantStore(self._database_for(ctx.db_url, ctx.tenant_id), ctx.tenant_id)
+                self.secret = self.secret or load_secret(self.data_dir)
+                st = TenantStore(self._database_for(ctx.db_url, ctx.tenant_id), ctx.tenant_id, number_key=hashlib.sha256(b"stopped-number" + self.secret).digest())
                 self._stores[ctx.tenant_id] = st
             return st
 
@@ -1021,7 +1033,8 @@ class _Undo(Exception):
 class TenantStore:
     """Every method filters on ``tenant_id``; there is no unscoped query."""
 
-    def __init__(self, db: Database, tenant_id: str, vault: Optional["Vault"] = None):
+    def __init__(self, db: Database, tenant_id: str, vault: Optional["Vault"] = None, number_key: Optional[bytes] = None):
+        self.number_key = number_key
         self.db = db
         self.tid = tenant_id
         self.vault = vault or Vault.from_env()                       # personal data and secrets are encrypted per field when a master key is configured
@@ -1341,7 +1354,7 @@ class TenantStore:
             if unexplained > 0 and not rec.get("corrects_same_upload"):
                 self.add_adjustment(existing["id"], "payment", ist_date(now_iso()), unexplained, "tally", f"sync:{now_iso()}:{uuid.uuid4().hex[:8]}", True, "balance dropped in Tally; payment date not available")
             self.withdraw_reversed_payments(existing["id"], paid)
-            book = _load_receipts(existing)
+            book = self._book_of(existing)
             _tally_moved(book, received, max(0, paid_before - paid), paid, new_unposted)
             self.db.execute(
                 "UPDATE invoices SET invoice_number=?, invoice_date=?, delivery_date=?, buyer_id=?, amount_paise=?, "
@@ -1795,18 +1808,36 @@ class TenantStore:
         if n:
             self.audit("seller", "buyer.opt_in", buyer_id)          # the typed source stays off the audit chain: it can name the person and cannot be erased there
             self.consent_record(buyer_id, "payment_reminders", "whatsapp", "granted", source, "seller")
+            number = self._buyer_number(buyer_id)
+            if number and self.number_key:                   # a fresh yes lifts a remembered stop as well
+                self.db.execute("DELETE FROM stopped_numbers WHERE tenant_id = ? AND number_hash = ?", (self.tid, self._number_hash(number)))
         return bool(n)
 
     def _carry_stop(self, buyer_id: str, mobile: Optional[str]) -> None:
         """A number that said stop stays stopped when it appears on another record (a ledger renamed in Tally, a number moved across). Only a fresh yes lifts it."""
         from .messaging import normalize_mobile
         number = normalize_mobile(mobile)
-        if not number or self.db.one("SELECT 1 AS x FROM buyers WHERE tenant_id = ? AND opted_out_at IS NOT NULL LIMIT 1", (self.tid,)) is None:
+        if not number:
+            return
+        kept = self.db.one("SELECT stopped_at FROM stopped_numbers WHERE tenant_id = ? AND number_hash = ?", (self.tid, self._number_hash(number))) if self.number_key else None
+        if kept:
+            self._stop_carried(buyer_id, kept["stopped_at"])
+            return
+        if self.db.one("SELECT 1 AS x FROM buyers WHERE tenant_id = ? AND opted_out_at IS NOT NULL LIMIT 1", (self.tid,)) is None:
             return
         others = [b["id"] for b in self.buyers_with_mobile(number) if b["id"] != buyer_id]
         stopped = [r for r in (self.db.one("SELECT opted_out_at FROM buyers WHERE tenant_id = ? AND id = ?", (self.tid, i)) for i in others) if r and r["opted_out_at"]]
-        if stopped and self.db.execute("UPDATE buyers SET opted_out_at = ? WHERE id = ? AND tenant_id = ? AND opted_out_at IS NULL", (stopped[0]["opted_out_at"], buyer_id, self.tid)):
+        if stopped:
+            self._stop_carried(buyer_id, stopped[0]["opted_out_at"])
+
+    def _stop_carried(self, buyer_id: str, at: str) -> None:
+        if self.db.execute("UPDATE buyers SET opted_out_at = ? WHERE id = ? AND tenant_id = ? AND opted_out_at IS NULL", (at, buyer_id, self.tid)):
             self.consent_record(buyer_id, "payment_reminders", "all", "withdrawn", "the same number had said stop", "system")
+
+    def _buyer_number(self, buyer_id: str) -> Optional[str]:
+        from .messaging import normalize_mobile
+        row = self.db.one("SELECT mobile FROM buyers WHERE tenant_id = ? AND id = ?", (self.tid, buyer_id))
+        return normalize_mobile(self._dec("buyers.mobile", row["mobile"])) if row and row["mobile"] else None
 
     def buyers_with_mobile(self, phone: str) -> List[Dict[str, Any]]:
         """Buyer records holding this number, however it was typed; ``messaged`` says whether we ever tried to reach them."""
@@ -1821,6 +1852,15 @@ class TenantStore:
             self.audit(actor, "buyer.opt_out", buyer_id)
             self.consent_record(buyer_id, "payment_reminders", "all", "withdrawn", "buyer's request" if actor == "buyer" else "recorded by the seller", actor)
         return bool(n)
+
+    def _number_hash(self, number: str) -> str:
+        return hmac.new(self.number_key, f"{self.tid}:{number}".encode(), hashlib.sha256).hexdigest()
+
+    def remember_stop(self, mobile: str, at: Optional[str] = None) -> None:
+        """A stop from a number no buyer record holds: keep only a keyed hash, so a record that later gains the number starts stopped."""
+        if self.number_key:
+            self.db.execute("INSERT INTO stopped_numbers (tenant_id, number_hash, stopped_at) VALUES (?,?,?) ON CONFLICT (tenant_id, number_hash) DO NOTHING",
+                            (self.tid, self._number_hash(mobile), at or now_iso()))
 
     def set_language(self, buyer_id: str, language: str) -> bool:
         return bool(self.db.execute("UPDATE buyers SET language = ? WHERE id = ? AND tenant_id = ?", (language, buyer_id, self.tid)))
@@ -2086,22 +2126,76 @@ class TenantStore:
     # invoices.receipts_json holds {"open": [...], "seen": [...]}. "open" is bank money matched but not yet in Tally (it makes up unposted_paise);
     # "seen" is money a Tally balance already reflects: {"d": date noticed, "p": paise, "m": match holding it or None, "c": credit id or None}.
     # The adjustments table only dates payments for the interest calculation; it never decides what is taken off.
-    def _receipts(self, invoice_id: str) -> Tuple[Dict[str, Any], int]:
+    def _receipts(self, invoice_id: str, without: Optional[str] = None) -> Tuple[Dict[str, Any], int]:
         lock = " FOR UPDATE" if self.db.kind == "pg" else ""
-        row = self.db.one("SELECT receipts_json, unposted_paise FROM invoices WHERE id = ? AND tenant_id = ?" + lock, (invoice_id, self.tid))
-        return _load_receipts(row), int((row or {}).get("unposted_paise") or 0)
+        row = self.db.one("SELECT * FROM invoices WHERE id = ? AND tenant_id = ?" + lock, (invoice_id, self.tid))
+        return self._book_of(row, without), int((row or {}).get("unposted_paise") or 0)
 
-    def already_in_tally(self, invoice_id: str, credit: Dict[str, Any], paise: int) -> int:
+    def _book_of(self, row: Optional[Dict[str, Any]], without: Optional[str] = None) -> Dict[str, Any]:
+        """The bill's receipts. A bill last written before receipts were tracked has none stored: rebuild them from its balance and confirmed matches.
+
+        What Tally shows paid beyond what matches put there is unclaimed. The day Tally showed it is not known; the bill's last change is the
+        latest it can have been, so a credit dated after that is never taken for it. ``without`` is a match being booked right now."""
+        if not row or row.get("receipts_json"):
+            return _load_receipts(row)
+        done = [(m["id"], m["credit_id"], sum(a["paise"] for a in json.loads(m["allocations"]) if a["invoice_id"] == row["id"]))
+                for m in self.db.query("SELECT id, credit_id, allocations FROM matches WHERE tenant_id = ? AND status = 'confirmed' ORDER BY confirmed_at, created_at", (self.tid,))
+                if m["id"] != without]
+        unposted = int(row.get("unposted_paise") or 0)
+        paid = row["amount_paise"] - row["outstanding_paise"]
+        posted = min(paid, max(0, sum(p for _, _, p in done) - unposted))              # matched money that Tally has since recorded
+        changed = ist_date(row["updated_at"]) if row.get("updated_at") else ist_date(now_iso())
+        book: Dict[str, Any] = {"open": [], "seen": []}
+        rest = paid - posted
+        for mid, cid, paise in done:
+            use = min(paise, posted)
+            posted, paise = posted - use, paise - use
+            if use:
+                book["seen"].append({"d": changed, "p": use, "m": mid, "c": cid, "u": 1})
+            if min(paise, unposted):
+                book["open"].append({"m": mid, "c": cid, "p": min(paise, unposted)})
+                unposted -= min(paise, unposted)
+        if rest:
+            book["seen"].append({"d": changed, "p": rest, "m": None, "c": None})
+        return book
+
+    def already_in_tally(self, invoice_id: str, credit: Dict[str, Any], paise: int, in_tally: Optional[bool] = None) -> int:
         """How much of this allocation Tally's balance already reflects, so it must not be taken off again."""
-        return _claim(self._receipts(invoice_id)[0], credit, paise, None)
+        return _claim(self._receipts(invoice_id)[0], credit, paise, None, in_tally)
 
-    def book_match(self, invoice_id: str, match_id: str, credit: Dict[str, Any], paise: int) -> None:
+    def unclaimed_receipts(self, invoice_id: str) -> int:
+        """Money Tally shows received on this bill that no bank credit has been tied to."""
+        return sum(x["p"] for x in self._receipts(invoice_id)[0]["seen"] if x["m"] is None)
+
+    def receipts_this_credit_could_be(self, credit: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Bills, paid ones included, shaped for the matcher: what each shows received around this credit's date and tied to no other credit."""
+        day = date.fromisoformat(credit["txn_date"])
+        out = []
+        for r in self.invoices_with_unclaimed_receipts():
+            paise = sum(x["p"] for x in self._receipts(r["id"])[0]["seen"]
+                        if x["m"] is None and (x["c"] == credit["id"] or 0 <= (date.fromisoformat(x["d"]) - day).days <= SEEN_WINDOW_DAYS))
+            if paise:
+                out.append(dict(r, effective_paise=paise))
+        return out
+
+    def invoices_with_unclaimed_receipts(self) -> List[Dict[str, Any]]:
+        rows = self.db.query(
+            "SELECT i.id, i.invoice_number, i.invoice_date, i.buyer_id, b.name AS buyer_name, i.outstanding_paise - COALESCE(i.unposted_paise,0) AS effective_paise "
+            "FROM invoices i JOIN buyers b ON b.id = i.buyer_id WHERE i.tenant_id = ? AND i.amount_paise > i.outstanding_paise "
+            "ORDER BY i.invoice_date, i.invoice_number", (self.tid,))
+        out = [dict(r, unclaimed_paise=self.unclaimed_receipts(r["id"])) for r in rows]
+        from .upi import payref
+        return [dict(r, payref=payref(self.tid, r["id"])) for r in out if r["unclaimed_paise"]]
+
+    def book_match(self, invoice_id: str, match_id: str, credit: Dict[str, Any], paise: int, in_tally: Optional[bool] = None) -> int:
+        """Take this match off the balance; returns the part not taken off because Tally already shows it."""
         with self.db.transaction():
-            book, _ = self._receipts(invoice_id)
-            rest = paise - _claim(book, credit, paise, match_id)
+            book, _ = self._receipts(invoice_id, without=match_id)
+            rest = paise - _claim(book, credit, paise, match_id, in_tally)
             if rest:
                 book["open"].append({"m": match_id, "c": credit["id"], "p": rest})
             self._save_receipts(invoice_id, book, rest)
+        return paise - rest
 
     def unbook_match(self, invoice_id: str, match_id: str, paise: int) -> List[Tuple[str, int]]:
         """Undo: put back only what this match itself still holds off the balance. What Tally has recorded stays Tally's and can be matched again.

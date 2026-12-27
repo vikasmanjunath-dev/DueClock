@@ -122,7 +122,7 @@ Generated from the running application by `scripts/make_docs.py`. Authentication
 | `POST` | `/v1/credits/import` | Import Credits | `format`, `text`, `content_base64`, `rows` | - |
 | `GET` | `/v1/credits/{credit_id}` | Get Credit | - | - |
 | `POST` | `/v1/credits/{credit_id}/ignore` | Ignore | - | - |
-| `POST` | `/v1/credits/{credit_id}/manual` | Manual Match | `allocations`* | - |
+| `POST` | `/v1/credits/{credit_id}/manual` | Manual Match | `allocations`*, `in_tally` | - |
 | `POST` | `/v1/credits/{credit_id}/suggest` | Resuggest | - | - |
 | `GET` | `/v1/reconciliation/summary` | Recon Summary | - | - |
 

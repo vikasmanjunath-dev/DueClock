@@ -135,6 +135,7 @@ def create_core_app(
     wa_verify_token = wa_verify_token or os.environ.get("DUECLOCK_WA_VERIFY_TOKEN")
     rates = rates or RateTable.default()
     control = ControlPlane(data_dir, control_db_url)
+    control.secret = token_secret
     app = FastAPI(title="DueClock core", version="1.0.0")
     app.state.control = control
     engine = ReminderEngine(sender if sender is not None else sender_from_env(), signer, public_base_url=public_base_url, rates=rates, now_fn=now_fn,

@@ -242,18 +242,24 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
         st.audit("buyer", "assistant.reply", f"{row['id']} {BA.classify(body, today_fn())[0]}")
         return out
 
-    def _unquoted_stop(phone: str, body: str) -> Optional[str]:
-        """STOP typed on its own, quoting nothing: the number is all we have, so every business that has messaged it stops."""
+    def _unquoted_stop(phone: str, body: str, quoted: Optional[str] = None) -> Optional[str]:
+        """STOP typed on its own, quoting nothing: the number is all we have, so every business that has messaged it stops.
+
+        A business with no record of the number keeps only a keyed hash of it (all of them, or just the one quoted), so a record that later gains it starts stopped."""
         from . import buyer_assistant as BA
         if not BA.is_bare_stop(body):
             return None
         sellers = []
+        only = control.tenant_for_message(quoted) if quoted else None
         for t in control.list_tenants():
             ctx_t = control.context_by_id(t["id"])
             if ctx_t is None:
                 continue
             st = control.store_for(ctx_t)
-            if BA.opt_out_number(st, phone, now_fn().isoformat(timespec="seconds"), only_messaged=True):
+            at = now_fn().isoformat(timespec="seconds")
+            if only in (None, t["id"]) and not st.buyers_with_mobile(phone):
+                st.remember_stop(phone, at)
+            if BA.opt_out_number(st, phone, at, only_messaged=True):
                 sellers.append((st.get_supplier() or {}).get("business_name") or "your supplier")
         return BA.say("en", "stop", seller=", ".join(sellers)) if sellers else None
 
@@ -291,7 +297,7 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
             tid = control.bot_tenant(phone)
             ctx_t = control.context_by_id(tid) if tid else None
             if ctx_t is None:
-                reply = _buyer_reply(m, phone, body) or _unquoted_stop(phone, body)
+                reply = _buyer_reply(m, phone, body) or _unquoted_stop(phone, body, (m.get("context") or {}).get("id"))
                 send = getattr(engine.sender, "send_session_text", None)
                 if reply and send is not None:
                     send(to=phone, text=reply)

@@ -12,19 +12,23 @@ from . import reconcile
 from .bank_import import parse_csv, parse_rows
 from .ingest import MAX_RECORDS
 from .store import TenantStore, to_paise, to_rupees
-from .schemas import ImportIn, ManualIn
+from .schemas import ConfirmIn, ImportIn, ManualIn
 
 
 def mount_bank_routes(app: FastAPI, *, auto_confirm_at, now_fn, tenant) -> None:
 
     # ---------------- bank credits and matching
-    def _match_view(m: Dict[str, Any]) -> Dict[str, Any]:
-        return {"id": m["id"], "status": m["status"], "score": m["score"], "method": m["method"], "reasons": m["reasons"],
-                "confirmed_by": m["confirmed_by"], "allocations": [{"invoice_id": a["invoice_id"], "invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"])} for a in m["allocations"]]}
+    def _match_view(store: TenantStore, c: Dict[str, Any], m: Dict[str, Any]) -> Dict[str, Any]:
+        q = reconcile.tally_question(store, c, m) if m["status"] == "suggested" else None
+        return {"also_in_tally_on": reconcile.tally_elsewhere(store, c, m) if m["status"] == "suggested" else [],
+                "tally_question": {"unclaimed": to_rupees(q["unclaimed_paise"]), "default_in_tally": q["default"]} if q else None,
+                "id": m["id"], "status": m["status"], "score": m["score"], "method": m["method"], "reasons": m["reasons"],
+                "confirmed_by": m["confirmed_by"], "allocations": [{"invoice_id": a["invoice_id"], "invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"]),
+                                 "already_in_tally": to_rupees(a.get("in_tally_paise", 0))} for a in m["allocations"]]}
 
     def _credit_view(store: TenantStore, c: Dict[str, Any]) -> Dict[str, Any]:
         return {"id": c["id"], "date": c["txn_date"], "amount": to_rupees(c["amount_paise"]), "matched": to_rupees(c["matched_paise"]), "status": c["status"],
-                "utr": c["utr"], "narration": c["narration"], "payer_name": c["payer_name"], "matches": [_match_view(m) for m in store.matches_for_credit(c["id"]) if m["status"] != "rejected"]}
+                "utr": c["utr"], "narration": c["narration"], "payer_name": c["payer_name"], "matches": [_match_view(store, c, m) for m in store.matches_for_credit(c["id"]) if m["status"] != "rejected"]}
 
     def _recon(fn, *a, **k):
         try:
@@ -82,7 +86,7 @@ def mount_bank_routes(app: FastAPI, *, auto_confirm_at, now_fn, tenant) -> None:
         for a in allocs:
             inv = store.get_invoice(a["invoice_id"])
             a["invoice_number"] = inv["invoice_number"] if inv else None
-        _recon(reconcile.assign_manually, store, credit_id, allocs, "seller", now_fn().isoformat(timespec="seconds"))
+        _recon(reconcile.assign_manually, store, credit_id, allocs, "seller", now_fn().isoformat(timespec="seconds"), body.in_tally)
         return _credit_view(store, store.get_credit(credit_id))
 
     @app.post("/v1/credits/{credit_id}/ignore")
@@ -91,8 +95,8 @@ def mount_bank_routes(app: FastAPI, *, auto_confirm_at, now_fn, tenant) -> None:
         return {"status": "ignored"}
 
     @app.post("/v1/matches/{match_id}/confirm")
-    def confirm_match(match_id: str, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
-        m = _recon(reconcile.confirm, store, match_id, "seller", now_fn().isoformat(timespec="seconds"))
+    def confirm_match(match_id: str, body: Optional[ConfirmIn] = None, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+        m = _recon(reconcile.confirm, store, match_id, "seller", now_fn().isoformat(timespec="seconds"), body.in_tally if body else None)
         return _credit_view(store, store.get_credit(m["credit_id"]))
 
     @app.post("/v1/matches/{match_id}/reject")
