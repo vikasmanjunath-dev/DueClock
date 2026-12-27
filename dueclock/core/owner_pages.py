@@ -605,6 +605,9 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     ye = d["year_end"]
     risk = "".join(f'<tr><td>{e(b["buyer"])}</td><td>{b["invoices"]}</td><td>{inr_(b["at_risk"])}</td><td>{_day(b["earliest_due"])}</td></tr>' for b in ye["buyers_at_risk"][:SHOWN_ROWS])
     t = ye["totals"]
+    late = "".join(f'<tr><td>{e(r["invoice"])}</td><td>{_day(r["due_date"])}</td><td>{inr_(r["paid_after_year_end"])}{" (payment date estimated)" if r["date_approximate"] else ""}</td></tr>' for r in ye["paid_late_since_last_year_end"][:SHOWN_ROWS])
+    late = (f'<div class="c"><h2>Paid late, after {_day(ye["last_year_end"])}</h2><p class="muted">These were past the limit and unpaid on that day. The buyer may only claim the expense in the year of payment. Their accountant decides.</p>'
+            f'<table><tr><th>Invoice</th><th>Was due</th><th>Paid since</th></tr>{late}</table></div>') if late else ""
     dso = f'{d["dso_90_days"]} days' if d["dso_90_days"] is not None else "not enough sales in the last 90 days"
     body = (f'<h1>Insights</h1><p class="muted">As of {_day(d["as_of"])}. Days sales outstanding (90 days): <b>{e(dso)}</b>.</p>'
             f'{_trend(d.get("trend") or [])}'
@@ -616,6 +619,7 @@ def insights_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
             f'<p>Past the limit now: <b>{inr_(t["PAST_LIMIT"])}</b>. Will pass it by year-end: <b>{inr_(t["CROSSES_BY_YEAR_END"])}</b>. Within the limit: {inr_(t["WITHIN_LIMIT"])}. Not covered: {inr_(t["NOT_COVERED"])}.</p>'
             f'<table><tr><th>Buyer</th><th>Invoices</th><th>At risk</th><th>Earliest due date</th></tr>{risk or "<tr><td class=muted>No buyer is past or heading past the limit.</td></tr>"}</table>'
             f'{_cut(len(ye["buyers_at_risk"]), "buyers at risk", "The buyer league download has every buyer.")}<p class="muted">{e(ye["note"])}</p></div>')
+    body += late
     fc = d.get("forecast")
     if fc:
         frows = "".join(f'<tr><td>{w["week"]}</td><td>{_day(w["from"])}</td><td>{inr_(w["expected"])}</td><td>{inr_(w["low"])} to {inr_(w["high"])}</td><td>{inr_(w["cumulative_expected"])}</td></tr>' for w in fc["weeks"])

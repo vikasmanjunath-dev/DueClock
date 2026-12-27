@@ -484,7 +484,7 @@ def create_core_app(
         views = [invoice_view(r, supplier, as_of, rates) for r in rows]
         open_rows = [r for r in rows if r["status"] != "PAID" and r["outstanding_paise"] > 0]
         items = []
-        for r in open_rows:
+        for r in open_rows + [x for x in rows if x not in open_rows and x.get("adjustments")]:          # settled bills with dated payments, for the last year end
             f, sp = facts_from_row(r, supplier)
             items.append({"label": f"{r['buyer_name']} / {r['invoice_number']}", "buyer": r["buyer_name"], "facts": f, "supplier": sp})
         return {"as_of": as_of.isoformat(), "ageing": A.ageing(views), "dso_90_days": A.dso(views, as_of), "concentration": A.concentration(views), "league": A.league(views),

@@ -104,7 +104,20 @@ def year_end_plan(items: Sequence[Dict[str, Any]], as_of: date, rates: RateTable
             b["at_risk"] = round(b["at_risk"] + r["at_risk"], 2)
             b["invoices"] += 1
             b["earliest_due"] = min(b["earliest_due"], r["due_date"])
-    return {"as_of": as_of.isoformat(), "year_end": fye.isoformat(), "days_to_year_end": (fye - as_of).days, "invoices": rows,
+    last_fye = date(fye.year - 1, 3, 31)
+    carried: List[Dict[str, Any]] = []
+    for it in items:                                   # beyond the limit and unpaid on the last 31 March, paid (in part) since: the deduction moves to the year of payment
+        f = it["facts"]
+        if f.invoice_date > last_fye or not f.adjustments:
+            continue
+        then = evaluate(f, it["supplier"], last_fye, rates)
+        original = f.original_amount if f.original_amount is not None else f.outstanding + sum(a.amount for a in f.adjustments)
+        unpaid_then = max(0.0, original - sum(a.amount for a in f.adjustments if a.on <= last_fye))
+        since = [a for a in f.adjustments if a.on > last_fye and a.kind != "credit_note"]           # a credit note reduces the debt; it does not pay it
+        paid = round(min(unpaid_then, sum(a.amount for a in since)), 2)
+        if then.covered and then.due_date < last_fye and paid > 0:
+            carried.append({"invoice": it["label"], "buyer": it["buyer"], "paid_after_year_end": paid, "due_date": then.due_date.isoformat(), "date_approximate": any(a.approximate for a in since)})
+    return {"paid_late_since_last_year_end": carried, "last_year_end": last_fye.isoformat(), "as_of": as_of.isoformat(), "year_end": fye.isoformat(), "days_to_year_end": (fye - as_of).days, "invoices": rows,
             "totals": {k: round(sum(r["outstanding"] for r in rows if r["status"] == k), 2) for k in ("PAST_LIMIT", "CROSSES_BY_YEAR_END", "WITHIN_LIMIT", "NOT_COVERED")},
             "buyers_at_risk": sorted(by_buyer.values(), key=lambda b: -b["at_risk"]),
             "note": "Position on 31 March against the payment limit. A reviewer has not yet ruled whether paying after year-end, before the return date, helps the buyer (Q3). This is information for a collection call, not advice."}
