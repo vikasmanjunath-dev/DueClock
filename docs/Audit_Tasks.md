@@ -329,9 +329,9 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 ## Ninth batch (27 Dec): the open risks, each taken as far as code and research can
 
 Wrong interest already saved
-- [ ] I01 Find saved payments inferred from Tally that exceed what Tally shows as paid, and remove the excess (preview first, audited)
-- [ ] I02 Find inferred payments that match a re-pricing of the bill, and list them for the owner to decide
-- [ ] I03 Show the owner which invoices are affected
+- [x] I01 Find saved payments inferred from Tally that exceed what Tally shows as paid, and remove the excess (preview first, audited)
+- [x] I02 Find inferred payments that match a re-pricing of the bill, and list them for the owner to decide
+- [x] I03 Show the owner which invoices are affected
 
 Legal questions (a qualified person decides; this prepares the decision)
 - [ ] I04 For each open ruling: the question, the law's words with sources, both readings, what the code does now, the rupee effect on an example
