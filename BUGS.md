@@ -124,3 +124,24 @@ B-083 | the same buyer in composed vs decomposed accents, full-width letters or 
 - B-130 | Interest after 4 Dec 2026 was understated | the bank rate table ended at 5.75% while RBI showed 6.25% | row added (effective date from the policy announcement, unconfirmed) | tests/core/test_legal_brief_findings.py
 - B-131 | The exposure scan gave a 60-day agreement the 15-day date | agreements over 45 days were treated as none | the engine's 45-day cap now applies | tests/core/test_legal_brief_findings.py
 - B-132 | The tax note named the wrong financial year | it used the year of the viewing date | it uses the year the bill fell due | tests/core/test_legal_brief_findings.py
+- B-133 | Reminders demanded money already recorded as paid | hand entries were not taken off the balance | they are, once | tests/core/test_audit10_money.py
+- B-134 | A receipt in Tally and then matched from the bank came off twice | both reduced the balance | a matching Tally drop is recognised | tests/core/test_audit10_money.py
+- B-135 | Hand entries could exceed the bill | only one entry's size was checked | their total is capped at the bill | tests/core/test_audit10_money.py
+- B-136 | Late interest showed as nothing on the certificate, invoice page and what-if | settled interest was ignored | it is included | tests/core/test_audit10_money.py
+- B-137 | The what-if ignored a payment dated ahead | it priced the result at today | it prices it at the payment date | tests/core/test_audit10_money.py
+- B-138 | The digest said nothing overdue for an incomplete profile | it counted covered bills only | all overdue bills are counted | tests/core/test_audit10_money.py
+- B-139 | Sign-in attempts could be unlimited | the count was read before the body | read and counted after it | tests/core/test_audit10_security_consent.py
+- B-140 | A revoked key was answered from the replay cache; webhook secrets stored in clear | no check before replay | authenticate first; secrets are not stored | tests/core/test_audit10_security_consent.py
+- B-141 | Very large public bodies were read into memory | no limit on the scan or streamed webhooks | both are capped | tests/core/test_audit10_security_consent.py
+- B-142 | A copied cookie worked after sign-out | nothing was remembered | the session is ended on the server | tests/core/test_audit10_security_consent.py
+- B-143 | A business user could take an adviser's sign-on | no check on the email | refused | tests/core/test_audit10_security_consent.py
+- B-144 | Email consent followed a changed address | only a changed number reset consent | it is withdrawn | tests/core/test_audit10_security_consent.py
+- B-145 | A redelivered WhatsApp message was acted on again | no memory of message ids | each id is handled once | tests/core/test_audit10_security_consent.py
+- B-146 | Plain stop requests were ignored | exact phrases only | please, emoji and 'stop sending' are understood | tests/core/test_audit10_security_consent.py
+- B-147 | Erasure and access requests missed personal data | free text and bank fields were skipped | cleared on erasure and listed on access | tests/core/test_audit10_security_consent.py
+- B-148 | Switching company or renaming a ledger marked bills paid | one snapshot for everything | per-company snapshots and held renames | tests/connector/test_conn_audit10.py
+- B-149 | Uploads could be lost or reported fine when they were not | any 200 counted; outages dropped batches | the answer is checked; server errors never drop | tests/connector/test_conn_audit10.py
+- B-150 | Bank statements could read withdrawals as receipts or stop early | signs, order and page limit mishandled | handled or refused | tests/core/test_audit10_imports.py
+- B-151 | A statement import that read nothing said it worked | errors were dropped | the result is reported | tests/core/test_audit10_screens.py
+- B-152 | A long pasted statement was cut | body truncated | refused if too long | tests/core/test_audit10_screens.py
+- B-153 | The report truncated rupees and showed codes | display only | rounded and named | tests/core/test_audit10_screens.py

@@ -355,17 +355,23 @@ Close
 ## Tenth batch (27 Dec): audit by area, then fix
 
 Audits (each fault must be reproduced before it counts)
-- [ ] J01 Money and dates: the same invoice gives the same figures on every screen, export and certificate
-- [ ] J02 Sign-in, roles, advisers, tenant separation, links, webhooks, uploads, workflows
-- [ ] J03 Consent, reminders, STOP, erasure and retention
-- [ ] J04 Connector, sync, bank import and SDKs with untidy real-world input
-- [ ] J05 Every owner and buyer screen, used as an accountant and a buyer would
+- [x] J01 Money and dates: the same invoice gives the same figures on every screen, export and certificate
+- [x] J02 Sign-in, roles, advisers, tenant separation, links, webhooks, uploads, workflows
+- [x] J03 Consent, reminders, STOP, erasure and retention
+- [x] J04 Connector, sync, bank import and SDKs with untidy real-world input
+- [x] J05 Every owner and buyer screen, used as an accountant and a buyer would
 
 Fixes
-- [ ] J06 Fix each confirmed fault with a test that fails without it
-- [ ] J07 Carry to the hotfix branch any of them that `main` also has and that matter for security, consent or money
+- [x] J06 Fix each confirmed fault with a test that fails without it
+- [x] J07 Carry to the hotfix branch any of them that `main` also has and that matter for security, consent or money
 - [x] J08 The hotfix deploys only after its tests pass
 
 Close
 - [ ] J09 Full suite on SQLite and PostgreSQL, CI green on both pull requests
 - [ ] J10 Report what was fixed and what still needs a person
+
+Not done in this batch
+- Most owner forms still clear after a rejected entry (the exposure scan now keeps its text)
+- `main` also deducts a receipt twice (Tally, then bank match); it has no payment records to fix it with, so it needs the build branch
+- Connector changes are untried on a real TallyPrime and on Windows
+

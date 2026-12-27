@@ -2,6 +2,9 @@
 
 ## Unreleased: audit fixes
 
+- Payments typed in by hand now stop reminders at once; a receipt is no longer deducted twice.
+- Sign-in, replay-cache, request-size and sign-out gaps closed; consent and erasure tightened.
+- Connector and bank import no longer mark bills paid or drop uploads by mistake.
 - The bank rate of 6.25% from 4 December 2026 is in the table (effective date still to be confirmed against the RBI circular).
 - Insights lists bills paid late after the financial year had ended.
 - Saved payments wrongly inferred from Tally can be reviewed and removed (`repair-tally-payments`).
