@@ -351,3 +351,21 @@ Public repository and the deployed site
 
 Close
 - [ ] I12 Full suite, CI green, report of what still needs a person
+
+## Tenth batch (27 Dec): audit by area, then fix
+
+Audits (each fault must be reproduced before it counts)
+- [ ] J01 Money and dates: the same invoice gives the same figures on every screen, export and certificate
+- [ ] J02 Sign-in, roles, advisers, tenant separation, links, webhooks, uploads, workflows
+- [ ] J03 Consent, reminders, STOP, erasure and retention
+- [ ] J04 Connector, sync, bank import and SDKs with untidy real-world input
+- [ ] J05 Every owner and buyer screen, used as an accountant and a buyer would
+
+Fixes
+- [ ] J06 Fix each confirmed fault with a test that fails without it
+- [ ] J07 Carry to the hotfix branch any of them that `main` also has and that matter for security, consent or money
+- [x] J08 The hotfix deploys only after its tests pass
+
+Close
+- [ ] J09 Full suite on SQLite and PostgreSQL, CI green on both pull requests
+- [ ] J10 Report what was fixed and what still needs a person
