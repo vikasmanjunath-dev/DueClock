@@ -21,6 +21,16 @@ jobs:
       - run: python scripts/check_os_files.py --check
       # coverage floor (T-203): the product code must stay at least 90% exercised
       - run: python -m pytest tests -q -p no:cacheprovider --cov=dueclock/core --cov-fail-under=90
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the image builds, preflight runs inside it and refuses an empty configuration
+        run: |
+          docker build -t dueclock:ci .
+          if out=$(docker run --rm dueclock:ci python -m dueclock.core.cli preflight); then echo "preflight passed with no settings"; exit 1; fi
+          echo "$out"
+          echo "$out" | grep -q TOKEN_SECRET_MISSING
   postgres:
     runs-on: ubuntu-latest
     services:
