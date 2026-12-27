@@ -310,3 +310,18 @@ Order: debug the core first (stateful tests), then build what the daily routine 
 - [x] G12 Contacts import matches numbers and names as the sync does (B-120)
 - [x] G13 Amounts and dates as banks and people write them (B-121)
 - [x] G14 A stop follows the number to renamed or edited records (B-122)
+- [x] G15 Owner guide covers the buyer page, one-number rule and bank layouts
+
+## Eighth batch (27 Dec): look for faults where money, law or messages are decided
+
+- [x] H01 Interest engine against a second, independently written calculation over thousands of random bills (already covered by test_xcheck_property)
+- [ ] H02 Due dates and reminder steps at the edges: midnight IST, leap days, financial year end, the 45-day cap
+- [ ] H03 Random Tally histories (renames, edits, balances going up and down, bills returning) keep money consistent
+- [ ] H04 Bank statement PDFs in the layouts banks print
+- [ ] H05 Connector: server errors, retries, large ledgers, odd characters; it never writes to Tally
+- [ ] H06 Many requests at once: confirm, assign, sync and run reminders together
+- [ ] H07 Full export holds everything needed to read the books without DueClock
+- [ ] H08 Matching never suggests more than is owed, and prefers the invoice named
+- [ ] H09 Every owner error message says what to do next
+- [ ] H10 Full suite, CI green including PostgreSQL, final report
+
