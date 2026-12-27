@@ -120,3 +120,7 @@ B-083 | the same buyer in composed vs decomposed accents, full-width letters or 
 - B-126 | A bill re-priced downwards in Tally was recorded as money received, changing the interest owed and using up a bank match | any fall in the pending balance counted as payment | only a rise in what has been paid counts | tests/core/test_tally_balance_changes.py
 - B-127 | A receipt deleted or bounced in Tally stayed counted, so interest ran on less than was owed | inferred payments were never taken back | they can no longer exceed what Tally shows as paid | tests/core/test_tally_balance_changes.py
 - B-128 | A second balance change within the same second was dropped | inferred payments were keyed by time to the second | the key is unique | tests/core/test_tally_balance_changes.py
+- B-129 | Server access logs were lost | the redactor set record.args to None, which uvicorn's formatter unpacks | access arguments are cleaned in place | tests/core/test_access_log_redaction.py
+- B-130 | Interest after 4 Dec 2026 was understated | the bank rate table ended at 5.75% while RBI showed 6.25% | row added (effective date from the policy announcement, unconfirmed) | tests/core/test_legal_brief_findings.py
+- B-131 | The exposure scan gave a 60-day agreement the 15-day date | agreements over 45 days were treated as none | the engine's 45-day cap now applies | tests/core/test_legal_brief_findings.py
+- B-132 | The tax note named the wrong financial year | it used the year of the viewing date | it uses the year the bill fell due | tests/core/test_legal_brief_findings.py

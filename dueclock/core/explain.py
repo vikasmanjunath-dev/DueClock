@@ -3,6 +3,10 @@ produced: no model, nothing invented. Every sentence names the rule it rests on 
 or accountant yet (tracker F-038); it describes what the engine did, it does not advise.
 """
 from __future__ import annotations
+
+from datetime import date
+
+from .clock import financial_year
 from .money import counted
 from .money import rupees_sign
 
@@ -72,7 +76,7 @@ def explain(c: Dict[str, Any]) -> Dict[str, Any]:
         if adj:
             t += f" It follows the {adj} payment(s) or credit(s) recorded, day by day, instead of a single balance."
         steps.append(_step("Interest", t, "MSMED Act s.16; compound with monthly rests", ("R-06", "R-07") + (("R-08",) if adj else ())))
-        steps.append(_step("Income-tax effect", f"This is overdue beyond the statutory period. An expense for it may not be deductible for financial year {c['financial_year']} until it is paid. Your accountant decides; DueClock only flags it.", "Income-tax Act s.43B(h)", ("R-10",)))
+        steps.append(_step("Income-tax effect", f"This is overdue beyond the statutory period. An expense for it may not be deductible for {financial_year(date.fromisoformat(c['due_date']))} until it is paid. Your accountant decides; DueClock only flags it.", "Income-tax Act s.43B(h)", ("R-10",)))
     elif covered and (c.get("settled_interest") or 0) > 0:
         steps.append(_step("Interest", f"It was paid late; interest of {_rs(c['settled_interest'])} had accrued up to the last payment.", "MSMED Act s.16", ("R-06", "R-08")))
     elif covered:
