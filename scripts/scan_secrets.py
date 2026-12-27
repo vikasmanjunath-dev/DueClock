@@ -58,6 +58,27 @@ def scan(paths=None):
     return hits, read
 
 
+def scan_history(repo="."):
+    """Every line ever added on any ref: a secret removed later is still readable by anyone with a clone. Returns (hits, commits read)."""
+    log = subprocess.run(["git", "-C", repo, "log", "--all", "-p", "-U0", "--no-color", "--format=%x00%h"], capture_output=True, check=True).stdout.decode("utf-8", "ignore")
+    hits, commit, path, commits = set(), "", "", 0
+    for line in log.split("\n"):
+        if line.startswith("\0"):
+            commit, commits = line[1:], commits + 1
+        elif line.startswith("+++ "):
+            path = line[6:]
+        elif line.startswith("+") and ALLOW not in line and not path.endswith(SKIP_EXT):
+            hits.update((commit, path, name) for name, rx in RULES if rx.search(line))
+    return sorted(hits), commits
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--history"]:
+    h, read = scan_history(*sys.argv[2:3])
+    for commit, f, name in h:
+        print(f"{commit} {f}: {name}")           # never prints the value
+    print(f"{len(h)} possible secret(s) in history" if h else f"no secrets found in {read} commits")
+    sys.exit(2 if not read else 1 if h else 0)
+
 if __name__ == "__main__":
     h, read = scan(sys.argv[1:])
     if not read:                                       # a scan that looked at nothing must never pass
