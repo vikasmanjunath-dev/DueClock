@@ -17,6 +17,7 @@ from .bank_import import parse_csv
 from .cadence_plan import STEPS
 from .owner_pages import (STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page)
 from .buyer_page import fmt_date
+from .limits import MAX_RUPEES
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
 from .tokens import SessionSigner, TokenSigner, same
 
@@ -343,6 +344,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     async def act_manual(credit_id: str, request: Request):
         def fn(s, f):
             amount = float(f.get("amount", "").replace(",", ""))
+            if not abs(amount) <= MAX_RUPEES:                       # also false for NaN
+                raise reconcile.ReconError("that amount is not a possible payment", 422)
             inv = s.get_invoice(f.get("invoice_id", ""))
             if inv is None:
                 raise reconcile.ReconError("invoice not found", 422)

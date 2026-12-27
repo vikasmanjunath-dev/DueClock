@@ -12,7 +12,7 @@ from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .i18n import norm_lang, t as _tr
 from .buyer_page import DISPUTE_REASONS, MAX_PAGE_BYTES, PROMISE_MAX_DAYS, PageData, render_invoice_page, render_notice_page, security_headers
@@ -22,6 +22,7 @@ from . import reconcile
 from .bank_import import parse_csv, parse_rows
 from .clientip import ClientAddress, trusted_header
 from .guard import install_guards
+from .limits import MAX_RUPEES, BoundedDate
 from .ingest import ingest_sync, MAX_RECORDS
 from .messaging import MessageSender, normalize_mobile, sender_from_env
 from .rates import RateTable
@@ -65,7 +66,7 @@ class ImportIn(BaseModel):
 
 class AllocationIn(BaseModel):
     invoice_id: str
-    amount: float
+    amount: float = Field(le=MAX_RUPEES, ge=-MAX_RUPEES, allow_inf_nan=False)
 
 
 class ManualIn(BaseModel):

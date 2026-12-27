@@ -17,3 +17,8 @@ def sync(c, **change):
 def test_b035_a_nul_character_is_dropped_not_refused_by_the_database():
     from dueclock.core.store import _no_nul
     assert _no_nul(("a\x00b", 1, None)) == ("ab", 1, None)
+
+
+def test_b036_an_amount_beyond_the_database_is_reported_not_a_500(tmp_path):
+    r = sync(env(tmp_path), amount=1e20, pending_amount=1e20)
+    assert r.status_code < 500 and r.json().get("created", 0) == 0, r.text

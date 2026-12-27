@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, ValidationError
 
+from .limits import MAX_RUPEES
 from .store import TenantStore, now_iso
 
 MAX_RECORDS = 5000
@@ -25,8 +26,8 @@ class SyncRecord(BaseModel):
     buyer_name: str = Field(min_length=1)
     buyer_gstin: Optional[str] = None
     buyer_mobile: Optional[str] = None
-    amount: float = Field(gt=0)
-    pending_amount: float = Field(ge=0)
+    amount: float = Field(gt=0, le=MAX_RUPEES, allow_inf_nan=False)
+    pending_amount: float = Field(ge=0, le=MAX_RUPEES, allow_inf_nan=False)
     agreed_credit_days: int = Field(default=0, ge=0, le=3650)
     amount_known: bool = True      # False when the source gives only the pending balance
 
