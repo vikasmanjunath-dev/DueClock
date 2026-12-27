@@ -71,7 +71,8 @@ def action_for_run(config_path: str, frozen: Optional[bool] = None, windowed_exe
 
 
 def _run(args: List[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(args, capture_output=True, text=True, timeout=60)
+    # schtasks writes in the console's code page, which is not always the one Python assumes: an odd byte in a message must not hide the result
+    return subprocess.run(args, capture_output=True, text=True, errors="replace", timeout=60)
 
 
 def install_task(command: str, arguments: str, interval_minutes: int = 60) -> str:

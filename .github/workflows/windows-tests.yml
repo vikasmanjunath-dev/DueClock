@@ -1,0 +1,29 @@
+name: windows-tests
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/windows-tests.yml"
+      - "dueclock/**"
+      - "packaging/windows/**"
+      - "tests/connector/**"
+      - "tests/fixtures/**"
+      - "tests/conftest.py"
+      - "requirements*.txt"
+permissions:
+  contents: read                      # least privilege: no job here writes to the repository (B-045)
+
+jobs:
+  connector:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt" }
+      # requirements-dev: the connector's end-to-end tests run it against the real server app
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Connector tests
+        run: python -m pytest tests/connector -q -p no:cacheprovider
+      - name: DPAPI, log rotation and Task Scheduler on real Windows
+        run: python packaging/windows/ci_smoke.py
