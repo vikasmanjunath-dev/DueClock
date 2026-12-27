@@ -46,7 +46,8 @@ def _label(status: str) -> str:
     return S.LABEL.get(status, status)
 
 
-def form_page(msg: str = "", err: str = "", privacy_url: str = "/privacy", today: Optional[date] = None) -> str:
+def form_page(msg: str = "", err: str = "", privacy_url: str = "/privacy", today: Optional[date] = None, kept: Optional[Dict[str, str]] = None) -> str:
+    kept = kept or {}                                        # what was typed, put back after a mistake so a long list is not lost
     banner = ""
     if msg == "deleted":
         banner = '<div class="c ok">Your scan has been deleted.</div>'
@@ -56,12 +57,12 @@ def form_page(msg: str = "", err: str = "", privacy_url: str = "/privacy", today
         f'<h1>Free year-end exposure scan</h1>{banner}'
         '<div class="c">Paste your list of unpaid vendor bills and see which could lose their tax deduction under Section 43B(h). That happens if they are still unpaid at the financial year end. '
         'Micro and small manufacturers and service providers must be paid within 15 days, or within the days agreed in writing (at most 45).</div>'
-        '<form method="post" action="/exposure-scan" class="c"><label for="f">Format</label><select id="f" name="format"><option value="csv">CSV (with a header row)</option><option value="tally_xml">Tally XML export (Bills Payable)</option></select>'
-        '<label for="l">Your payables list</label><textarea id="l" name="ledger" rows="9" required placeholder="Vendor,Bill No,Bill Date,Amount,Pending,Category,Activity,Credit Days"></textarea>'
+        '<form method="post" action="/exposure-scan" class="c"><label for="f">Format</label><select id="f" name="format"><option value="csv">CSV (with a header row)</option><option value="tally_xml"' + (" selected" if kept.get("format") == "tally_xml" else "") + '>Tally XML export (Bills Payable)</option></select>'
+        '<label for="l">Your payables list</label><textarea id="l" name="ledger" rows="9" required placeholder="Vendor,Bill No,Bill Date,Amount,Pending,Category,Activity,Credit Days">' + e(kept.get("ledger", "")) + '</textarea>'
         '<p class="s">Columns: Vendor, Bill Date and Amount are needed. Add Pending (or Paid) for part payments. Add Category (Micro or Small) and Activity (Manufacturing or Services) '
         'for vendors you know are covered; add Credit Days where a written agreement exists. Vendors without that information are shown separately as <b>possible</b> exposure.</p>'
         '<label for="d">As of</label><input id="d" name="as_of" type="date"' + (f' value="{today.isoformat()}"' if today else "") + '>'
-        '<label for="a">Payment terms when not stated</label><select id="a" name="default_days"><option value="0">No written agreement (15 days)</option><option value="45">Written agreement, 45 days</option></select>'
+        '<label for="a">Payment terms when not stated</label><select id="a" name="default_days"><option value="0">No written agreement (15 days)</option><option value="45"' + (" selected" if kept.get("default_days") == "45" else "") + '>Written agreement, 45 days</option></select>'
         '<button type="submit">Run the scan</button></form>'
         f'<footer>We keep your list for {SCAN_TTL_HOURS} hours so you can return to it, then delete it. You can delete it sooner. Computed for your CA to review; not legal advice. '
         f'<a href="{e(privacy_url, quote=True)}">Privacy notice</a></footer>')
@@ -136,13 +137,13 @@ def mount_scan(app: FastAPI, control: ControlPlane, *, now_fn: Callable[[], date
         try:
             as_of = date.fromisoformat(f["as_of"]) if f.get("as_of") else today_fn()
         except ValueError:
-            return html(form_page(err="That date is not valid.", privacy_url=privacy_url, today=today_fn()), 400)
+            return html(form_page(err="That date is not valid.", privacy_url=privacy_url, today=today_fn(), kept=f), 400)
         if f.get("format") == "tally_xml":
             recs, errs = S.parse_payables_xml(f.get("ledger", ""))
         else:
             recs, errs = S.parse_payables_csv(f.get("ledger", ""))
         if not recs:
-            return html(form_page(err=(errs[0] if errs else "No bills were found in that list."), privacy_url=privacy_url, today=today_fn()), 400)
+            return html(form_page(err=(errs[0] if errs else "No bills were found in that list."), privacy_url=privacy_url, today=today_fn(), kept=f), 400)
         days = 45 if f.get("default_days") == "45" else 0
         result = S.run_scan(recs, as_of, rates, errors=errs, default_agreed_days=days)
         sid = control.save_scan(json.dumps(result.to_dict()), h, iso(now), iso(now + timedelta(hours=SCAN_TTL_HOURS)))

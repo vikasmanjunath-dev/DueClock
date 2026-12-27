@@ -68,11 +68,11 @@ def owner_headers() -> Dict[str, str]:
 
 FLASH = {
     "confirmed": "Match confirmed. Reminders for that invoice have stopped.", "rejected": "Suggestion rejected.", "undone": "Match undone.",
-    "manual": "Payment assigned.", "ignored": "Credit ignored.", "imported": "Statement imported.", "saved": "Saved.", "paused": "Reminders paused.",
+    "manual": "Payment assigned.", "ignored": "Credit ignored.", "imported": "Statement imported.", "imported_part": "Statement imported, but some rows could not be read. Compare the list below with your statement.", "imported_before": "Nothing new: every payment in that statement was imported already.", "saved": "Saved.", "paused": "Reminders paused.",
     "resumed": "Reminders resumed.", "link": "Buyer link created.", "revoked": "Buyer links revoked.", "resolved": "Dispute marked resolved.",
     "adjustment": "Recorded. Interest now follows it.", "adjustment_removed": "Removed.", "evidence": "File added.", "doc_applied": "Credit days recorded as a written agreement.", "doc_dismissed": "Dismissed. Nothing was changed.", "evidence_removed": "File removed.", "adviser_granted": "Adviser can now act for your business.", "adviser_revoked": "Adviser access removed.", "privacy_done": "Request closed.", "user_created": "User added.", "user_updated": "User updated.", "approval_done": "Decision recorded.", "dismissed": "Finding dismissed.", "optin": "Consent recorded.", "optout": "Consent withdrawn. No more reminders to this buyer.", "agreement": "Payment terms updated.", "terms_offered": "Terms proposed. The buyer sees them on their invoice link.", "terms_withdrawn": "Offer withdrawn.", "bot_code": "Pairing code made. It is shown below once.", "bot_unpaired": "Phone removed.", "pack_saved": "Preset chosen. Check the business profile below.",
 }
-FLASH_ERR = {"already_recorded": "That entry is already recorded. To record a second one for the same amount, add a different note.", "invalid_mobile": "Enter a 10-digit mobile number, with +91 if you like.", "grievance_bad": "Enter a valid email address (and an email if you give a name).", "doc_gone": "That reading was already decided, or has nothing to apply.", "bot_invalid": "Enter the WhatsApp number with country code, for example +91 98450 12345.", "pack_unknown": "Choose one of the listed presets.", "digest_no_email": "Add your business email under Business profile first: the digest goes there.", "adviser_unknown": "No adviser with that email. They need an adviser account from the DueClock operator first, and the role must be manager, accountant or viewer.", "privacy_reason": "Say why when you decline a request (for example, a record the law requires you to keep).", "user_password": "That password is too weak or too short (10+ characters, letters and a digit or symbol).", "user_invalid": "Check the email, name and role.", "user_last_owner": "There must always be one active owner.", "self_approval": "You cannot approve a request you made yourself: ask someone else.", "nopack": "No overdue invoices for this buyer, so there is nothing to put in a filing pack yet.", "badfile": "That file was not accepted: use a pdf, image, txt, csv, json, eml, xlsx or docx up to 5 MB, and pick a kind.", "toomany": "This invoice already has the maximum number of files.", "conflict": "That action could not be done: it conflicts with the current state.", "invalid": "Not saved: a value is not valid. Check that amounts are numbers, dates are filled in and day counts are in range, then submit again.", "consent": "Please tick the consent confirmation.", "invalid_days": "Not saved: the number of days must be from 1 to 45.", "invalid_date": "Not saved: enter a date that is not in the future.", "invalid_amount": "Not saved: enter an amount above zero, for example 25000 or 25000.50.", "invalid_email": "Not saved: enter a valid email address (needed if you choose Email).", "fields": "Please fix the highlighted fields."}
+FLASH_ERR = {"nothing_imported": "Nothing was imported. The file needs a header row with date, narration and credit columns, and at least one money-in row.", "over_assigned": "Not assigned: that is more than the payment has left, or more than the invoice still owes.", "already_recorded": "That entry is already recorded. To record a second one for the same amount, add a different note.", "invalid_mobile": "Enter a 10-digit mobile number, with +91 if you like.", "grievance_bad": "Enter a valid email address (and an email if you give a name).", "doc_gone": "That reading was already decided, or has nothing to apply.", "bot_invalid": "Enter the WhatsApp number with country code, for example +91 98450 12345.", "pack_unknown": "Choose one of the listed presets.", "digest_no_email": "Add your business email under Business profile first: the digest goes there.", "adviser_unknown": "No adviser with that email. They need an adviser account from the DueClock operator first, and the role must be manager, accountant or viewer.", "privacy_reason": "Say why when you decline a request (for example, a record the law requires you to keep).", "user_password": "That password is too weak or too short (10+ characters, letters and a digit or symbol).", "user_invalid": "Check the email, name and role.", "user_last_owner": "There must always be one active owner.", "self_approval": "You cannot approve a request you made yourself: ask someone else.", "nopack": "No overdue invoices for this buyer, so there is nothing to put in a filing pack yet.", "badfile": "That file was not accepted: use a pdf, image, txt, csv, json, eml, xlsx or docx up to 5 MB, and pick a kind.", "toomany": "This invoice already has the maximum number of files.", "conflict": "That action could not be done: it conflicts with the current state.", "invalid": "Not saved: a value is not valid. Check that amounts are numbers, dates are filled in and day counts are in range, then submit again.", "consent": "Please tick the consent confirmation.", "invalid_days": "Not saved: the number of days must be from 1 to 45.", "invalid_date": "Not saved: enter a date that is not in the future.", "invalid_amount": "Not saved: enter an amount above zero, for example 25000 or 25000.50.", "invalid_email": "Not saved: enter a valid email address (needed if you choose Email).", "fields": "Please fix the highlighted fields."}
 STEP_NAMES = {"S1": "Heads-up", "S2": "Due-day reminder", "S3": "3 days late", "S4": "10 days late", "S5": "30 days late", "P1": "Promise-date follow-up", "S6": "Promise thanks", "S7": "Payment received"}
 
 NAV = (("/app", "Collections", "dash"), ("/app/buyers", "Buyers", "buyers"), ("/app/worklist", "Today", "wl"), ("/app/insights", "Insights", "ins"), ("/app/ask", "Ask", "ask"), ("/app/treds", "TReDS", "treds"), ("/app/report", "Report", "rep"), ("/app/approvals", "Approvals", "apr"), ("/app/privacy", "Privacy", "prv"), ("/app/users", "Team", "usr"), ("/app/payments", "Payments", "pay"), ("/app/settings", "Settings", "set"))
@@ -300,6 +300,24 @@ def _basis(pr: Dict[str, Any]) -> str:
     return f"Based on {of(mine)} of this buyer and {of(total)} from all buyers."
 
 
+RULING_LABELS = {"acceptance_date": "when the period starts", "registered_after_supply": "registration after the supply", "registration_missing": "registration date not recorded",
+                 "year_end_exposure": "bills across 31 March", "rate_policy": "which bank rate applies", "interest_method": "how interest compounds", "written_agreement": "proof of a written agreement",
+                 "dispute_interest": "interest during a dispute", "payment_allocation": "order in which part payments apply", "credit_note_timing": "date a credit note counts from"}
+
+
+def _ruling(k: str) -> str:
+    return RULING_LABELS.get(k, k.replace("_", " "))
+
+
+def _kind(k: str) -> str:
+    return {"PO": "Purchase order", "POD": "Proof of delivery", "EWAY_BILL": "E-way bill"}.get(k, k.replace("_", " ").title())
+
+
+def _flag(f: str) -> str:
+    from .explain import FLAG_TEXT
+    return FLAG_TEXT.get(f, f.replace("_", " ").capitalize() + ".")
+
+
 def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err: str = "") -> str:
     v, c = d["view"], d["view"]["clock"]
     iid = e(v["id"])
@@ -362,7 +380,7 @@ def invoice_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
     if d["link_url"]:
         link = f'<p>Buyer link (expires {e(ist_date(d["link_expires"]))}; opened {d["link_views"]} time{"s" if d["link_views"] != 1 else ""}):<br><code>{e(d["link_url"])}</code></p>'
     ev_rows = "".join(
-        f'<tr><td>{e(x["kind"].replace("_", " ").title())}</td><td><a href="/app/evidence/{e(x["id"])}/download">{e(x["filename"])}</a> <span class="muted">{x["size"]:,} bytes, {e(ist_date(x["uploaded_at"]))}'
+        f'<tr><td>{e(_kind(x["kind"]))}</td><td><a href="/app/evidence/{e(x["id"])}/download">{e(x["filename"])}</a> <span class="muted">{x["size"]:,} bytes, {e(ist_date(x["uploaded_at"]))}'
         + (f' · {e(x["note"])}' if x.get("note") else "") + f'</span></td><td><form method="post" action="/app/evidence/{e(x["id"])}/delete" class="row">{_csrf(csrf)}<button class="alt red" type="submit">Remove file</button></form></td></tr>'
         for x in d.get("evidence", []))
     evidence = ('<div class="c"><h2>Evidence</h2>'
@@ -683,14 +701,14 @@ def worklist_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
 
 def report_page(r: Dict[str, Any], csrf: str, seller: str) -> str:
     """Board report: print it from the browser (Print, then Save as PDF)."""
-    m = lambda x: e(inr(x)[:-3])
+    m = lambda x: e(rupees_sign(x, 0))
     h, b, ye = r["headline"], r["basis"], r["year_end"]
     ag = "".join(f'<tr><td>{e(x["label"])}</td><td>{x["invoices"]}</td><td>{m(x["outstanding"])}</td><td>{x["share_pct"]}%</td><td>{m(x["interest"])}</td></tr>' for x in r["ageing"])
     bu = "".join(f'<tr><td>{e(x["buyer"])}</td><td>{m(x["outstanding"])}</td><td>{x["share_pct"]}%</td></tr>' for x in r["top_buyers"])
     od = "".join(f'<tr><td>{e(x["invoice"])}</td><td>{m(x["outstanding"])}</td><td>{e(x["due_date"])}</td><td>{x["overdue_days"]}</td><td>{m(x["interest"]) if x["interest"] is not None else "n/a"}</td>'
-                 f'<td class="muted">{e(", ".join(f.replace("_", " ").capitalize() for f in x["flags"]) or "-")}</td></tr>' for x in r["top_overdue"])
-    rl = ", ".join(f"{k}: {v}" for k, v in b["rulings_in_force"].items()) or "none recorded"
-    opn = ", ".join(b["rulings_open"]) or "none"
+                 f'<td class="muted">{e(" ".join(_flag(f) for f in x["flags"]) or "-")}</td></tr>' for x in r["top_overdue"])
+    rl = ", ".join(f"{_ruling(k)}: {str(v).replace('_', ' ')}" for k, v in b["rulings_in_force"].items()) or "none recorded"
+    opn = "".join(f"<li>{e(_ruling(k))}</li>" for k in b["rulings_open"]) or "<li>none</li>"
     body = (f'<p class="noprint muted">To keep a copy: use your browser\'s Print and choose Save as PDF.</p><h1>Receivables report: {e(r["company"])}</h1><p class="muted">As of {e(r["as_of"])}</p>'
             f'<div class="c"><h2>Summary</h2><dl><dt>Outstanding</dt><dd><b>{m(h["outstanding"])}</b> across {counted(h["invoices"], "invoice")} from {counted(h["buyers"], "buyer")}</dd>'
             f'<dt>Overdue</dt><dd>{m(h["overdue"])} ({counted(h["overdue_invoices"], "invoice")})</dd><dt>Interest accrued</dt><dd>{m(h["interest_accrued"])} (statutory, covered invoices only)</dd>'
@@ -704,7 +722,7 @@ def report_page(r: Dict[str, Any], csrf: str, seller: str) -> str:
             f'Within the limit: {m(ye["totals"]["WITHIN_LIMIT"])}.</p><p class="muted">{e(ye["note"])}</p></div>'
             f'<div class="c"><h2>How the numbers were reached</h2><p>Rule set {e(b["rule_set"])}, engine {e(b["engine"])}. Bank-rate table: {b["rate_rows"]} rows, '
             f'{"all confirmed against RBI" if b["rates_confirmed"] else "not all rows confirmed against RBI yet"}, checked through {e(b["rates_verified_through"] or "unknown")}. '
-            f'Reviewer rulings in force: {e(rl)}. Legal questions still open (the engine keeps its default and flags the result): {e(opn)}.</p>'
+            f'Reviewer rulings in force: {e(rl)}.</p><p>Legal questions still open. The engine keeps its default for these and flags the result.</p><ul>{opn}</ul>'
             f'<p class="muted">Each invoice page has a calculation certificate that can be recomputed on any computer. Interest figures are computed, not demanded; confirm with an adviser before relying on them.</p></div>')
     return layout("Receivables report", body, active="rep", csrf=csrf, seller=seller)
 
@@ -796,7 +814,7 @@ def privacy_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", err
 
 def clients_page(rows: list, adviser: Dict[str, Any], csrf: str, note: str = "") -> str:
     """The adviser's list of businesses with the numbers that tell them where to look first."""
-    m = lambda x: e(inr(x)[:-3])
+    m = lambda x: e(rupees_sign(x, 0))
     body_rows = "".join(
         f'<tr><td><input type="checkbox" name="tenant" value="{e(r["tenant_id"])}" form="bulk" aria-label="Select {e(r["name"], quote=True)}"{"" if r["role"] == "manager" else " disabled"}></td><td><b>{e(r["name"])}</b><br><span class="muted">{e(r["role"])}{"" if r["setup_done"] else " · setup not finished"}{" · reminders paused" if r.get("paused") else ""}</span></td><td>{m(r["outstanding"])}</td>'
         f'<td>{m(r["overdue"])} ({r["overdue_count"]})</td><td>{r["data_checks"]}</td><td>{r["approvals"]}</td><td class="muted">{e((r["last_sync"] or "never")[:16])}{" (stale)" if r["stale"] else ""}</td>'

@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from .messaging import normalize_mobile
@@ -37,6 +37,7 @@ from .http_extras import form_amount
 from .store import ControlPlane, TenantStore, to_paise, to_rupees
 from .tokens import SessionSigner, TokenSigner, same
 
+FORM_LIMIT = 2_000_000
 COOKIE = "dc_session"
 SESSION_HOURS = 12
 STALE_HOURS = 36
@@ -202,6 +203,7 @@ def invoice_data(store: TenantStore, u: UiContext, row: Dict[str, Any]) -> Dict[
     for e in store.events_for_invoice(row["id"]):
         p = e["payload"]
         text = {"view": "Buyer opened the link", "promise": f"Buyer promised to pay on {p.get('date')}", "dispute": f"Buyer raised a dispute: {p.get('reason')}", "received": f"Buyer confirmed the goods arrived on {p.get('date')}", "recon": f"Buyer says the statement does not match: {p.get('note') or '(no note)'}",
+                "privacy_step": "Buyer used the privacy page", "terms_step": "Buyer accepted the payment terms", "dispute_file": "Buyer sent a file with the dispute",
                 "dispute_resolved": __import__("dueclock.core.disputes", fromlist=["label"]).label(p)}.get(e["kind"], e["kind"])
         tl.append({"at": e["at"], "text": text})
     tl.sort(key=lambda x: x["at"], reverse=True)
@@ -312,7 +314,10 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         return response
 
     async def form(request: Request) -> Dict[str, str]:
-        raw = (await request.body())[:300_000].decode("utf-8", "ignore")
+        body = await request.body()
+        if len(body) > FORM_LIMIT:                              # refused whole: cutting it would import part of a statement and report success
+            raise HTTPException(status_code=413, detail="that is too much text for one form; split it, or upload the file instead")
+        raw = body.decode("utf-8", "ignore")
         return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
 
     async def guarded(request: Request):
@@ -1309,12 +1314,24 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             return g
         store, _, _, f = g
         try:
-            fn(store, f)
+            done = fn(store, f)
         except reconcile.ReconError as e:
+            if "exceeds" in str(e):
+                return back("/app/payments", err="over_assigned")
             return back("/app/payments", err="invalid" if e.status == 422 else "conflict")
         except ValueError:
             return back("/app/payments", err="invalid")
+        if ok_msg == "imported":
+            return imported(done)
         return back("/app/payments", ok_msg)
+
+    def imported(r: Dict[str, Any]) -> RedirectResponse:
+        """Say what a statement import really did."""
+        if r["imported"]:
+            return back("/app/payments", "imported_part" if r["errors"] else "imported")
+        if r["duplicates"]:
+            return back("/app/payments", "imported_before")
+        return back("/app/payments", err="nothing_imported")
 
     @app.post("/app/credits/import")
     async def act_import(request: Request):
@@ -1342,11 +1359,11 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if parsed.errors and not parsed.credits:
             return back("/app/payments", err="invalid")
         try:
-            reconcile.import_credits(store, parsed)
+            done = reconcile.import_credits(store, parsed)
         except reconcile.ReconError as e:
             return back("/app/payments", err="invalid" if e.status == 422 else "conflict")
         store.audit(request.state.actor, "credits.import_pdf", f"{len(parsed.credits)} credit(s), {parsed.ignored_debits} debit(s) ignored, {len(parsed.errors)} row(s) not read")
-        return back("/app/payments", "imported")
+        return imported(done)
 
     @app.post("/app/matches/{match_id}/{verb}")
     async def act_match(match_id: str, verb: str, request: Request):

@@ -107,7 +107,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
 
     def _limited(store: TenantStore, link_id: str) -> bool:
         since = (now_fn() - timedelta(hours=1)).isoformat(timespec="seconds")
-        return store.count_events(link_id, ["promise", "dispute", "received", "recon", "dispute_file"], since) >= 5
+        return store.count_events(link_id, ["promise", "dispute", "received", "recon", "dispute_file", "privacy_step", "terms_step"], since) >= 5
 
     @app.post("/p/{token}/received")
     async def buyer_received(token: str, request: Request):
@@ -190,7 +190,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         if len(store.list_privacy_requests("open")) >= 500 or _limited(store, link["id"]):
             return _html(render_notice_page(_tr(lang, "many_t"), _tr(lang, "many_b"), lang, token), 429)
         rid = store.add_privacy_request(row["buyer_id"], kind, form.get("note", ""))
-        store.add_event(row["id"], link["id"], "recon", {"note": f"privacy request: {kind}"}, at=now_fn().isoformat(timespec="seconds"))
+        store.add_event(row["id"], link["id"], "privacy_step", {"note": f"privacy request: {kind}"}, at=now_fn().isoformat(timespec="seconds"))
         if kind == "withdraw":
             opt_out_number(store, normalize_mobile(row.get("buyer_mobile")), now_fn().isoformat(timespec="seconds"), also=row["buyer_id"])     # every record with this number
             store.close_privacy_request(rid, "done", "system", "consent withdrawn automatically; no further reminders")
@@ -244,7 +244,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
         req, phone = store.get_privacy_request(rid), _otp_phone(row)
         if req is None or req["buyer_id"] != row["buyer_id"] or req["status"] != "open" or phone is None:
             return RedirectResponse(f"/p/{token}/privacy?lang={lang}", status_code=303)
-        store.add_event(row["id"], link["id"], "recon", {"note": "privacy code step"}, at=now_fn().isoformat(timespec="seconds"))
+        store.add_event(row["id"], link["id"], "privacy_step", {"note": "privacy code step"}, at=now_fn().isoformat(timespec="seconds"))
         if form.get("resend"):
             _send_privacy_code(store, row, rid)
             return RedirectResponse(f"/p/{token}/privacy/verify?rid={rid}&lang={lang}", status_code=303)
@@ -331,7 +331,7 @@ def mount_buyer_routes(app: FastAPI, *, cert_secret, control, engine, grievance_
             last4 = store.otp_check(offer["id"], form.get("code", ""), now_fn())
             if last4 is None:
                 return _html(render_terms_page(token, sup, row["buyer_name"], offer, error="That code is not right or has expired. Ask for a new one.", lang=lang, phone_end=phone[-4:], name=form["name"]), 400)
-        store.add_event(row["id"], link["id"], "recon", {"note": "accepted payment terms"}, at=now_fn().isoformat(timespec="seconds"))
+        store.add_event(row["id"], link["id"], "terms_step", {"note": "accepted payment terms"}, at=now_fn().isoformat(timespec="seconds"))
         if not store.accept_terms(offer["id"], form["name"], ip_h, ua_h, now_fn().isoformat(timespec="seconds"), last4):
             return _html(render_terms_page(token, sup, row["buyer_name"], None, lang=lang))
         return RedirectResponse(f"/p/{token}/terms?ok=1&lang={lang}", status_code=303)
