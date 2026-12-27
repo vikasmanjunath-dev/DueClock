@@ -507,13 +507,25 @@ class TenantStore:
         if row:
             if mobile and not row["mobile"]:
                 self.db.execute("UPDATE buyers SET mobile = ? WHERE id = ? AND tenant_id = ?", (mobile, row["id"], self.tid))
+                self._carry_stop(row["id"], mobile)
             return row["id"]
         bid = uuid.uuid4().hex
         self.db.execute(
             "INSERT INTO buyers (id, tenant_id, name, name_key, gstin, mobile, has_written_agreement, created_at) VALUES (?,?,?,?,?,?,0,?)",
             (bid, self.tid, name.strip(), key, gstin, mobile, now_iso()),
         )
+        self._carry_stop(bid, mobile)
         return bid
+
+    def _carry_stop(self, buyer_id: str, mobile: Optional[str]) -> None:
+        """A number that said stop stays stopped on any record that gains it (a ledger renamed in Tally, a number moved across). Only a fresh yes lifts it."""
+        number = normalize_mobile(mobile)
+        if not number:
+            return
+        for r in self.db.query("SELECT id, mobile, opted_out_at FROM buyers WHERE tenant_id = ? AND opted_out_at IS NOT NULL AND mobile IS NOT NULL", (self.tid,)):
+            if r["id"] != buyer_id and normalize_mobile(r["mobile"]) == number:
+                self._opt_out_one(buyer_id, r["opted_out_at"])
+                return
 
     def get_buyer(self, buyer_id: str) -> Optional[Dict[str, Any]]:
         return self.db.one("SELECT * FROM buyers WHERE id = ? AND tenant_id = ?", (buyer_id, self.tid))
