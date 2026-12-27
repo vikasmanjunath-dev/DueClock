@@ -1,7 +1,10 @@
 """Concurrency, backup, waiver and silent-failure checks."""
+import os
 import random
 import sqlite3
 import threading
+import pytest
+
 from datetime import date
 
 from dueclock.core import backup as BK
@@ -44,6 +47,7 @@ def test_the_same_idempotency_key_sent_at_once_acts_once(tmp_path):
     assert len(e.store.list_adjustments(iid)) == 1, out
 
 
+@pytest.mark.skipif(bool(os.environ.get("DUECLOCK_TEST_PG_URL")), reason="compares SQLite files; the PostgreSQL backup has its own round-trip tests in test_pgbackup.py")
 def test_a_backup_holds_every_table_and_every_row_of_every_database(tmp_path):
     data = tmp_path / "data"
     Env(data, records=[rec(1), rec(2)])
