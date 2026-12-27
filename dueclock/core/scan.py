@@ -149,7 +149,7 @@ def run_scan(records: List[Dict[str, Any]], as_of: date, rates: Optional[RateTab
             if looked:
                 status_src = looked
         cov = assess_coverage(SupplierFacts(status_src.category, status_src.activity))
-        agreed = r["agreed_days"] if 0 < r["agreed_days"] <= 45 else default_agreed_days
+        agreed = r["agreed_days"] if r["agreed_days"] > 0 else default_agreed_days          # longer than 45 is capped by the engine, not ignored
         facts = InvoiceFacts(invoice_date=r["bill_date"], delivery_date=r["bill_date"], outstanding=r["pending"], has_written_agreement=agreed > 0, agreed_credit_days=agreed)
         base = {"vendor": r["vendor"], "bill_no": r["bill_no"], "bill_date": r["bill_date"].isoformat(), "amount": r["amount"], "outstanding": r["pending"]}
         if r["pending"] <= 0:
