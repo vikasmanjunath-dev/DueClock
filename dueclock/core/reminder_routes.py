@@ -200,7 +200,15 @@ def mount_reminder_routes(app: FastAPI, *, _add_adjustment, _digest, _question_i
             for change in entry.get("changes", []):
                 for m in change.get("value", {}).get("messages", []):
                     if m.get("type") == "text":
-                        _owner_bot_message(m)
+                        mid = str(m.get("id") or "")
+                        if mid and not control.claim_inbound(mid):          # delivered again: the first copy was already acted on
+                            continue
+                        try:
+                            _owner_bot_message(m)
+                        except Exception:
+                            if mid:
+                                control.release_inbound(mid)
+                            raise
         return {"updated": updated}
 
     _bot_seen: Dict[str, list] = {}

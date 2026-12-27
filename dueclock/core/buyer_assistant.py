@@ -9,6 +9,7 @@ from __future__ import annotations
 from .money import rs
 
 import re
+import unicodedata
 from datetime import date, timedelta
 from typing import Any, Dict, Optional, Tuple
 
@@ -156,9 +157,16 @@ def classify(text: str, today: date) -> Tuple[str, Dict[str, Any]]:
 _BARE_STOP = {"stop", "stop all", "unsubscribe", "opt out", "optout", "band karo", "mat bhejo"}
 
 
+_STOP_SENDING = re.compile(r"(stop|dont|do not) (send|sending|message|messaging|texting|msg|messaging) ?(me)? ?(these |any more |more )?(reminders?|messages?|msgs?)?")
+
+
 def is_bare_stop(text: str) -> bool:
     """A message that is nothing but a request to stop. Used when it quotes no reminder, so passing remarks never opt anyone out."""
-    t = " ".join((text or "").casefold().split()).strip(" .!।")
+    kept = "".join(c for c in (text or "").casefold() if unicodedata.category(c)[0] in "LMNZ")          # emoji and punctuation aside
+    t = " ".join(kept.split())
+    t = re.sub(r"^(please|pls|plz|kindly) | (please|pls|plz)$", "", t)
+    if _STOP_SENDING.fullmatch(t):
+        return True
     return t in _BARE_STOP or any(t == p for intent, phrases in _NATIVE if intent == "stop" for p in phrases)
 
 

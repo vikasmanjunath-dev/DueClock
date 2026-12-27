@@ -1050,10 +1050,20 @@ class TenantStore:
             return False
         before = self.get_buyer(buyer_id)
         n = self.db.execute(f"UPDATE buyers SET {', '.join(sets)} WHERE id = ? AND tenant_id = ?", (*args, buyer_id, self.tid))
+        if n and email and before and (before.get("email") or "").strip().lower() != email.strip().lower():
+            self._consent_was_for_the_old_address(buyer_id, before)
         if n and mobile and before and self._digits(before.get("mobile")) != self._digits(mobile):
             self._consent_was_for_the_old_number(buyer_id)
             self._carry_stop(buyer_id, mobile)
         return bool(n)
+
+    def _consent_was_for_the_old_address(self, buyer_id: str, before: Dict[str, Any]) -> None:
+        """A yes to email was given by whoever reads the old address. A "stop" already recorded stays."""
+        channels = [c for c in (before.get("consent_channels") or "").split(",") if c]
+        if "email" in channels:
+            self.db.execute("UPDATE buyers SET consent_channels = ? WHERE id = ? AND tenant_id = ?", (",".join(c for c in channels if c != "email") or None, buyer_id, self.tid))
+            self.audit("system", "buyer.consent_reset", f"{buyer_id}: email address changed")
+            self.consent_record(buyer_id, "payment_reminders", "email", "withdrawn", "email address changed", "system")
 
     @staticmethod
     def _digits(number: Optional[str]) -> str:
@@ -1387,8 +1397,20 @@ class TenantStore:
             self.db.execute("UPDATE tally_batch_rows SET buyer = ? WHERE invoice_id = ? AND tenant_id = ?", (f"Erased buyer {short}", r["id"], self.tid))
             self.db.execute("UPDATE approvals SET summary = ? WHERE tenant_id = ? AND kind = 'firm_step' AND subject_id LIKE ?",
                             (f"Erased buyer {short} / {r['invoice_number']}: firm reminder", self.tid, r["id"] + ":%"))
+        self.db.execute("UPDATE buyers SET opt_in_source = NULL WHERE id = ? AND tenant_id = ?", (buyer_id, self.tid))
+        n_notes += self.db.execute("UPDATE privacy_requests SET outcome = '' WHERE tenant_id = ? AND buyer_id = ? AND outcome IS NOT NULL AND outcome <> ''", (self.tid, buyer_id))
+        self.db.execute("UPDATE consent_ledger SET source = 'removed on erasure' WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id))
+        for credit_id in self.credits_of_buyer(buyer_id):                 # money records stay (amount, date, UTR); who the payer was does not
+            self.db.execute("UPDATE bank_credits SET narration = 'removed: buyer erased', payer_name = NULL, payer_vpa = NULL WHERE id = ? AND tenant_id = ?", (credit_id, self.tid))
+            n_notes += 1
         aliases = self.db.execute("DELETE FROM payer_aliases WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id))
         return {"name_mobile_email_consent_cleared": 1, "free_text_notes_removed": n_notes, "payer_aliases_removed": aliases}
+
+    def credits_of_buyer(self, buyer_id: str) -> List[str]:
+        """Bank credits confirmed against this buyer's bills."""
+        theirs = {r["id"] for r in self.db.query("SELECT id FROM invoices WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id))}
+        rows = self.db.query("SELECT credit_id, allocations FROM matches WHERE tenant_id = ? AND status = 'confirmed'", (self.tid,))
+        return sorted({r["credit_id"] for r in rows if any(a.get("invoice_id") in theirs for a in json.loads(r["allocations"]))})
 
     def _erasure_marker(self, name_key: str, gstin: Optional[str]) -> str:
         return "erased_buyer:" + hashlib.sha256(f"{self.tid}|{name_key}|{gstin or ''}".encode("utf-8")).hexdigest()
@@ -1715,7 +1737,7 @@ class TenantStore:
         n = self.db.execute("UPDATE buyers SET opt_in_at = ?, opt_in_source = ?, opted_out_at = NULL WHERE id = ? AND tenant_id = ?",
                             (at or now_iso(), source, buyer_id, self.tid))
         if n:
-            self.audit("seller", "buyer.opt_in", f"{buyer_id} via {source}")
+            self.audit("seller", "buyer.opt_in", buyer_id)          # the typed source stays off the audit chain: it can name the person and cannot be erased there
             self.consent_record(buyer_id, "payment_reminders", "whatsapp", "granted", source, "seller")
         return bool(n)
 

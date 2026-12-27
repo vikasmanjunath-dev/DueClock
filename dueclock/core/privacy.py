@@ -19,7 +19,7 @@ REQUEST_KINDS = ("access", "correction", "erasure", "withdraw")
 RESPONSE_DAYS = 30
 PURPOSES = {"payment_reminders": "Contact you about unpaid invoices"}
 RETENTION_DAYS = {"buyer_page_views": 365, "delivered_webhooks": 30, "dead_webhooks": 90, "dismissed_data_checks": 365}
-KEPT_ON_ERASURE = ("invoice numbers, dates and amounts, the buyer's GSTIN, payment and bank-match records, evidence files (including files the buyer sent), accepted payment-terms agreements "
+KEPT_ON_ERASURE = ("invoice numbers, dates and amounts, the buyer's GSTIN, payment and bank-match records (with the payer's name, UPI id and bank narration removed), evidence files (including files the buyer sent), accepted payment-terms agreements "
                    "(their exact text, the typed name and the phone ending that confirmed them) and the audit log: "
                    "accounting records and proof for the limitation period outrank an erasure request")
 
@@ -42,6 +42,9 @@ def export_buyer(store, buyer_id: str) -> Dict[str, Any]:
         "reminders": [{"invoice": r["invoice_number"], "step": e["step"], "channel": e.get("channel"), "status": e.get("status"), "sent_at": e.get("sent_at")} for r in invoices for e in store.events_for_steps(r["id"])],
         "activity_on_your_pages": [{"invoice": r["invoice_number"], "at": e["at"], "kind": e["kind"], "detail": e.get("payload")} for r in invoices for e in store.events_for_invoice(r["id"])],
         "evidence_files": [{"invoice": r["invoice_number"], "kind": x["kind"], "filename": x["filename"]} for r in invoices for x in store.list_evidence(r["id"])],
+        "privacy_requests": [{k: r.get(k) for k in ("created_at", "kind", "note", "status", "outcome", "handled_at")} for r in store.list_privacy_requests(None) if r.get("buyer_id") == buyer_id],
+        "payment_terms_agreements": [{k: o.get(k) for k in ("offered_at", "status", "text", "accepted_at", "accepted_name")} for o in store.list_terms(buyer_id)],
+        "bank_payments_matched_to_you": [{k: c.get(k) for k in ("txn_date", "amount_paise", "utr", "narration", "payer_name", "payer_vpa")} for c in (store.get_credit(i) for i in store.credits_of_buyer(buyer_id)) if c],
         "purposes": PURPOSES, "retention": RETENTION_DAYS,
     }
 
