@@ -159,3 +159,6 @@ Windows packaging, bank-rate history and stale warning, reviewer pack, shared Po
 - **Interest:** a payment typed by hand and later seen on the statement or in Tally is counted once.
 - **Tally:** advances and overpayments are no longer read as money the buyer owes; the connector sends changes strictly in the order it read them.
 - **Webhooks:** two delivery passes running together send each event once.
+- Fixed: a crafted link to a static file could run a script on the site (this branch only; never deployed from `main`).
+- Fixed: a buyer could get a second reminder in one day after a number was changed on a ledger, or when two reminder runs overlapped.
+- Every action in the audit log is now explained in the operations runbook.
