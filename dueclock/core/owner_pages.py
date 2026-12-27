@@ -195,7 +195,9 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
                 f'<br><span class="muted">{e(cr["narration"] or "")}</span>')
         ms = ""
         for m in cr["matches"]:
-            allocs = "; ".join(f'{e(a["invoice_number"] or "")} {e(inr(a["amount"]))}' for a in m["allocations"])
+            allocs = "; ".join(f'{e(a["invoice_number"] or "")} {e(inr(a["amount"]))}'
+                               + (f' ({e(inr(a["in_tally"]))} was already in Tally, so not taken off again. If that is wrong, undo and assign it as new money)'
+                                  if m["status"] == "confirmed" and a.get("in_tally") else "") for a in m["allocations"])
             reasons = ", ".join(e(r.replace("_", " ").lower()) for r in m["reasons"])
             if m["status"] == "suggested":
                 q, ask = m.get("tally_question"), ""

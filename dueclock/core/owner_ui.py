@@ -141,7 +141,8 @@ def _answer(f: Dict[str, str]) -> Optional[bool]:
 def credit_view(store: TenantStore, c: Dict[str, Any]) -> Dict[str, Any]:
     ms = [{"tally_question": reconcile.tally_question(store, c, m) if m["status"] == "suggested" else None,
            "id": m["id"], "status": m["status"], "score": m["score"], "reasons": m["reasons"],
-           "allocations": [{"invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"])} for a in m["allocations"]]}
+           "allocations": [{"invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"]), "in_tally": to_rupees(a.get("in_tally_paise", 0))}
+                           for a in m["allocations"]]}
           for m in store.matches_for_credit(c["id"]) if m["status"] not in ("rejected", "reversed")]
     return {"id": c["id"], "date": c["txn_date"], "amount": to_rupees(c["amount_paise"]), "matched": to_rupees(c["matched_paise"]), "status": c["status"],
             "narration": c["narration"], "matches": ms}

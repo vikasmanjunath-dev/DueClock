@@ -898,13 +898,15 @@ class TenantStore:
         out = [dict(r, unclaimed_paise=self.unclaimed_receipts(r["id"])) for r in rows]
         return [r for r in out if r["unclaimed_paise"]]
 
-    def book_match(self, invoice_id: str, match_id: str, credit: Dict[str, Any], paise: int, in_tally: Optional[bool] = None) -> None:
+    def book_match(self, invoice_id: str, match_id: str, credit: Dict[str, Any], paise: int, in_tally: Optional[bool] = None) -> int:
+        """Take this match off the balance; returns the part not taken off because Tally already shows it."""
         with self.db.transaction():
             book, _ = self._receipts(invoice_id, without=match_id)
             rest = paise - _claim(book, credit, paise, match_id, in_tally)
             if rest:
                 book["open"].append({"m": match_id, "c": credit["id"], "p": rest})
             self._save_receipts(invoice_id, book, rest)
+        return paise - rest
 
     def unbook_match(self, invoice_id: str, match_id: str, paise: int) -> None:
         """Undo: put back only what this match itself still holds off the balance. What Tally has recorded stays Tally's and can be matched again."""

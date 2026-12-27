@@ -289,7 +289,8 @@ def create_core_app(
         q = reconcile.tally_question(store, c, m) if m["status"] == "suggested" else None
         return {"tally_question": {"unclaimed": to_rupees(q["unclaimed_paise"]), "default_in_tally": q["default"]} if q else None,
                 "id": m["id"], "status": m["status"], "score": m["score"], "method": m["method"], "reasons": m["reasons"],
-                "confirmed_by": m["confirmed_by"], "allocations": [{"invoice_id": a["invoice_id"], "invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"])} for a in m["allocations"]]}
+                "confirmed_by": m["confirmed_by"], "allocations": [{"invoice_id": a["invoice_id"], "invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"]),
+                                 "already_in_tally": to_rupees(a.get("in_tally_paise", 0))} for a in m["allocations"]]}
 
     def _credit_view(store: TenantStore, c: Dict[str, Any]) -> Dict[str, Any]:
         return {"id": c["id"], "date": c["txn_date"], "amount": to_rupees(c["amount_paise"]), "matched": to_rupees(c["matched_paise"]), "status": c["status"],

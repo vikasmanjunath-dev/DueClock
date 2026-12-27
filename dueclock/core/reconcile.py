@@ -7,6 +7,7 @@ When Tally recorded it first, the confirmation recognises the receipt and deduct
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List, Optional
 
 from .bank_import import ImportResult
@@ -40,7 +41,8 @@ def suggest_for_credit(store: TenantStore, credit_id: str, *, auto_confirm_at: O
     for s in sugg:
         ids.append(store.add_match(credit_id, "suggested", s.score, "rules", s.reasons, s.allocations))
     _refresh_credit(store, credit_id)
-    if auto_confirm_at is not None and sugg and sugg[0].score >= auto_confirm_at and len(sugg) == 1:
+    # Where Tally shows a receipt this credit might be, only a person can say: never confirm it by itself
+    if auto_confirm_at is not None and sugg and sugg[0].score >= auto_confirm_at and len(sugg) == 1 and not tally_question(store, credit, store.get_match(ids[0])):
         confirm(store, ids[0], actor="auto")
     return [store.get_match(i) for i in ids]
 
@@ -84,8 +86,11 @@ def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: 
 
 
 def _book(store: TenantStore, match_id: str, credit: Dict[str, Any], allocations: List[Dict[str, Any]], in_tally: Optional[bool]) -> None:
+    done = []
     for a in allocations:
-        store.book_match(a["invoice_id"], match_id, credit, a["paise"], in_tally)
+        in_books = store.book_match(a["invoice_id"], match_id, credit, a["paise"], in_tally)
+        done.append(dict(a, in_tally_paise=in_books) if in_books else a)
+    store.update_match(match_id, allocations=json.dumps(done))             # so it is on view that this money was not taken off again
 
 
 def tally_question(store: TenantStore, credit: Dict[str, Any], match: Dict[str, Any]) -> Optional[Dict[str, Any]]:
