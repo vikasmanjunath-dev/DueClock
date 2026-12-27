@@ -5,6 +5,7 @@ so hourly runs are cheap and nothing is lost if one is missed.
 """
 from __future__ import annotations
 
+import getpass
 import os
 import subprocess
 import sys
@@ -16,13 +17,21 @@ from xml.sax.saxutils import escape
 TASK_NAME = "DueClock Connector"
 
 
-def task_xml(command: str, arguments: str, *, interval_minutes: int = 60, start: Optional[datetime] = None, description: str = "Sends Tally receivables to DueClock (read-only).") -> str:
+def _current_user() -> str:
+    """DOMAIN\\name of the signed-in user. A logon trigger without it means "any user", which only an administrator may register."""
+    name = os.environ.get("USERNAME") or getpass.getuser()
+    domain = os.environ.get("USERDOMAIN")
+    return f"{domain}\\{name}" if domain else name
+
+
+def task_xml(command: str, arguments: str, *, interval_minutes: int = 60, start: Optional[datetime] = None, description: str = "Sends Tally receivables to DueClock (read-only).", user: Optional[str] = None) -> str:
     start = start or datetime.now()
+    user = user or _current_user()
     return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>{escape(description)}</Description></RegistrationInfo>
   <Triggers>
-    <LogonTrigger><Enabled>true</Enabled><Delay>PT2M</Delay></LogonTrigger>
+    <LogonTrigger><Enabled>true</Enabled><UserId>{escape(user)}</UserId><Delay>PT2M</Delay></LogonTrigger>
     <TimeTrigger>
       <StartBoundary>{start.strftime('%Y-%m-%dT%H:%M:%S')}</StartBoundary>
       <Repetition><Interval>PT{int(interval_minutes)}M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>

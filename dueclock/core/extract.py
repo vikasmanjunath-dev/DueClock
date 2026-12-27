@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 from . import gstin as GS
 
 MAX_TEXT = 200_000
+MAX_PAGES = 30
 _MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 _DATE = (r"(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}(?:st|nd|rd|th)?[ -](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ -,]*\d{2,4})")
 
@@ -25,12 +26,16 @@ def to_text(data: bytes, filename: str) -> str:
         except ImportError:
             raise ValueError("reading PDFs needs the optional 'pypdf' package on the server")
         try:
-            text = "\n".join((p.extract_text() or "") for p in PdfReader(BytesIO(data)).pages[:30])
+            pages = PdfReader(BytesIO(data)).pages
+            count = len(pages)
+            text = "\n".join((p.extract_text() or "") for p in pages) if count <= MAX_PAGES else ""
         except Exception:                                                      # noqa: BLE001 - damaged or encrypted file
             raise ValueError("this PDF could not be read (damaged or password-protected)") from None
+        if count > MAX_PAGES or len(text) > MAX_TEXT:            # reading only the first part would silently lose the rest
+            raise ValueError(f"this PDF is too long to read in full ({count} pages; the limit is {MAX_PAGES} pages and {MAX_TEXT:,} characters): split it and upload the parts")
         if len(re.sub(r"\s", "", text)) < 20:
             raise ValueError("this looks like a scan with no text in it: reading images needs OCR, which is not built; type the details in instead")
-        return text[:MAX_TEXT]
+        return text
     if data[:4] in (b"\x89PNG", b"\xff\xd8\xff\xe0", b"\xff\xd8\xff\xe1") or data[:3] == b"\xff\xd8\xff":
         raise ValueError("this is an image: reading images needs OCR, which is not built; type the details in instead")
     try:

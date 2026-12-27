@@ -259,7 +259,7 @@ def import_fixture(src: str, dest_dir: str, name: str) -> Dict[str, Any]:
 
 def save_profile(config_path: str, profile: Dict[str, str]) -> None:
     """Write the working variants into the config JSON, leaving every other field (including the protected key) untouched."""
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, "r", encoding="utf-8-sig") as f:
         data = json.load(f)
     data["tally_profile"] = {**data.get("tally_profile", {}), **profile}
     with open(config_path, "w", encoding="utf-8") as f:

@@ -4,12 +4,18 @@ import sys
 
 
 def _ensure_streams() -> None:
-    """The windowed build has no console: sys.stdout/stderr are None. Send them to the log file so nothing crashes on print()."""
+    """The windowed build has no console: sys.stdout/stderr are None. Send them to a side file (not connector.log, which must be free to rotate) so nothing crashes on print()."""
     if sys.stdout is None or sys.stderr is None:
         from dueclock.connector.paths import default_paths
         p = default_paths()
         os.makedirs(p["dir"], exist_ok=True)
-        f = open(p["log"], "a", encoding="utf-8", buffering=1)
+        side = os.path.join(p["dir"], "connector-console.log")
+        try:
+            mode = "w" if os.path.getsize(side) > 1_000_000 else "a"
+        except OSError:
+            mode = "a"
+        f = open(side, mode, encoding="utf-8", buffering=1)
+        f.dueclock_console_file = True
         sys.stdout = sys.stdout or f
         sys.stderr = sys.stderr or f
 

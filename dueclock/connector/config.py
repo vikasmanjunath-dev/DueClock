@@ -27,7 +27,7 @@ class ConnectorConfig:
     batch_size: int = 500
     tally_timeout_s: float = 20.0
     cloud_timeout_s: float = 30.0
-    max_attempts: int = 12
+    max_attempts: int = 12                                       # failures after which the run says so; the batch stays queued
     mass_settlement_ratio: float = 0.5                          # hold if more than this share of open bills vanish at once
     mass_settlement_min: int = 5                                # ...and at least this many
     log_path: str = ""
@@ -76,7 +76,7 @@ class ConnectorConfig:
 
     @classmethod
     def load(cls, path: str) -> "ConnectorConfig":
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:        # Notepad writes a byte-order mark
             raw = json.load(f)
         key = os.environ.get("DUECLOCK_API_KEY") or raw.get("api_key", "")
         if not key and raw.get("api_key_protected"):

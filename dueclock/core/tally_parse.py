@@ -28,6 +28,7 @@ class ParseResult:
     records: List[Dict[str, Any]] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
     credits: int = 0                  # bills where the party is owed money (advance, overpayment): left out, and not an error
+    empty_report: bool = False        # Tally answered with a bare, empty envelope: no bill is open
 
 
 def is_credit_balance(text: Optional[str], report_uses_signs: bool) -> bool:
@@ -200,6 +201,10 @@ def parse_export_rows(rows: List[Dict[str, Any]]) -> ParseResult:
         amount = parse_amount(str(pick("amount"))) if pick("amount") is not None else None
         pending = parse_amount(str(pick("pending_amount"))) if pick("pending_amount") is not None else amount
         ref, party = pick("invoice_number"), pick("buyer_name")
+        said = pick("pending_amount") if pick("pending_amount") is not None else pick("amount")
+        if said is not None and is_credit_balance(str(said), False):          # "500 Cr": an advance, nothing is owed to the seller
+            out.credits += 1
+            continue
         if not ref or not party or d is None or not amount:
             out.errors.append(f"row {i + 1}: missing invoice number, party, date or amount")
             continue

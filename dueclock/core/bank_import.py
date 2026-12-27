@@ -129,10 +129,22 @@ def parse_rows(rows: List[Dict[str, Any]], source: str = "import") -> ImportResu
     return out
 
 
+def _is_header(line: str) -> bool:
+    """A header has the date and the narration in two different columns; a preamble such as "Account Details as on date ..." has not."""
+    try:
+        cells = next(csv.reader([line], delimiter=max(",;\t|", key=line.count)), [])
+    except csv.Error:
+        return False
+    names = [_norm(c) for c in cells]
+    dates = {i for i, c in enumerate(names) if any(h in c for h in _HEADER_DATE_HINTS) and not re.search(r"\d", c)}
+    narrs = {i for i, c in enumerate(names) if any(h in c for h in _HEADER_NARR_HINTS) and not re.search(r"\d", c)}
+    return any(i != j for i in dates for j in narrs)
+
+
 def parse_csv(text: str, source: str = "csv") -> ImportResult:
     """Finds the header row (banks add preamble lines) and reads the rows below it."""
     lines = [ln for ln in text.lstrip("\ufeff").splitlines()]          # Excel saves UTF-8 CSV with a byte-order mark
-    start = next((i for i, ln in enumerate(lines) if any(c in _norm(ln) for c in _HEADER_DATE_HINTS) and any(c in _norm(ln) for c in _HEADER_NARR_HINTS)), None)
+    start = next((i for i, ln in enumerate(lines) if _is_header(ln)), None)
     if start is None:
         r = ImportResult()
         r.errors.append("no header row with a date and a narration column was found")
@@ -156,14 +168,43 @@ def _pdf_money(tok: str) -> float:
     return float(tok.replace(",", ""))
 
 
+def _pdf_values(line: str, matches) -> List[float]:
+    """Each amount with its sign: a minus or a "Dr" makes it negative, which is how an overdrawn balance is written."""
+    out = []
+    for x in matches:
+        minus = line[:x.start()].endswith("-") or line[x.end():x.end() + 1] == "-" or (x.group(2) or "").upper() == "DR"
+        out.append(-_pdf_money(x.group(1)) if minus else _pdf_money(x.group(1)))
+    return out
+
+
+def _directions(txns: List[Dict[str, Any]], opening: Optional[float], newest_first: bool) -> List[Optional[str]]:
+    """"credit", "debit" or None for each row, from the change in the running balance since the transaction before it in time."""
+    out: List[Optional[str]] = [None] * len(txns)
+    prev = opening
+    for i in (reversed(range(len(txns))) if newest_first else range(len(txns))):
+        amts = txns[i]["amts"]
+        if len(amts) < 2:
+            continue
+        balance, rest = amts[-1], [abs(a) for a in amts[:-1] if a]
+        amount = rest[-1] if rest else 0.0
+        if prev is not None and amount:
+            if abs(balance - prev - amount) < 0.011:
+                out[i] = "credit"
+            elif abs(prev - balance - amount) < 0.011:
+                out[i] = "debit"
+        prev = balance
+    return out
+
+
 def parse_pdf_text(text: str, source: str = "pdf") -> ImportResult:
     """Reads statement text (one transaction per dated line, balance last). A line is a credit when the balance rose by its amount, a debit when it fell; with no usable
     balance the row is reported and skipped, never guessed. Continuation lines are joined to the narration. Layouts are unverified against real bank PDFs."""
     out = ImportResult()
     opening = None
-    m = re.search(r"opening balance[^0-9\-]{0,30}(\d[\d,]*\.\d{2})", text, re.I)
+    m = re.search(r"opening balance([^0-9\-\n]{0,30})(-?)\s*(\d[\d,]*\.\d{2})(-|\s*\(?dr\b)?", text, re.I)
     if m:
-        opening = _pdf_money(m.group(1))
+        overdrawn = m.group(2) or m.group(4) or re.search(r"\bdr\b", m.group(1), re.I)
+        opening = -_pdf_money(m.group(3)) if overdrawn else _pdf_money(m.group(3))
     txns: List[Dict[str, Any]] = []
     for ln in text.splitlines():
         dm = _PDF_DATE.match(ln)
@@ -174,37 +215,37 @@ def parse_pdf_text(text: str, source: str = "pdf") -> ImportResult:
                 txns.append({"date": dm.group(1), "narr": rest.strip(), "amts": [], "tags": [], "line": ln})
                 continue
             narr = rest[:amts[0].start()].strip()
-            txns.append({"date": dm.group(1), "narr": re.sub(r"^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\s+", "", narr), "amts": [_pdf_money(a.group(1)) for a in amts], "tags": [(a.group(2) or "").upper() for a in amts], "line": ln})
+            txns.append({"date": dm.group(1), "narr": re.sub(r"^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\s+", "", narr), "amts": _pdf_values(rest, amts), "tags": [(a.group(2) or "").upper() for a in amts], "line": ln})
         elif txns and ln.strip() and not _PDF_SKIP.search(ln) and len(ln) < 160:
             amts = list(_PDF_AMT.finditer(ln))
             if amts and not txns[-1]["amts"]:                      # the amounts sit on the wrapped second line of a transaction
                 txns[-1]["narr"] = (txns[-1]["narr"] + " " + ln[:amts[0].start()].strip())[:300].strip()
-                txns[-1]["amts"], txns[-1]["tags"] = [_pdf_money(x.group(1)) for x in amts], [(x.group(2) or "").upper() for x in amts]
+                txns[-1]["amts"], txns[-1]["tags"] = _pdf_values(ln, amts), [(x.group(2) or "").upper() for x in amts]
             elif amts and not re.search(r"[A-Za-z]", ln) and len(txns[-1]["amts"]) < 3:      # a wrapped line holding only the next amount(s), e.g. the balance
-                txns[-1]["amts"] += [_pdf_money(x.group(1)) for x in amts]
+                txns[-1]["amts"] += _pdf_values(ln, amts)
                 txns[-1]["tags"] += [(x.group(2) or "").upper() for x in amts]
             elif not amts:
                 txns[-1]["narr"] = (txns[-1]["narr"] + " " + ln.strip())[:300]
-    prev = opening
+    # Some banks list the newest line first: the dates say which way to read. When they cannot, the reading that explains more rows wins, and on a tie only rows both agree on are taken.
+    forward, backward = _directions(txns, opening, False), _directions(txns, opening, True)
+    first, last = (_date(txns[0]["date"]), _date(txns[-1]["date"])) if txns else (None, None)
+    if first and last and first != last:
+        found = backward if first > last else forward
+    else:
+        score = sum(d is not None for d in forward) - sum(d is not None for d in backward)
+        found = forward if score > 0 else backward if score < 0 else [f if f == b else None for f, b in zip(forward, backward)]
     for i, t in enumerate(txns, start=1):
         if not t["amts"]:
             out.errors.append(f"row {i}: no amount found")
             continue
         if len(t["amts"]) == 1:
-            amount, balance = t["amts"][0], None
+            amount = abs(t["amts"][0])
         else:
-            balance, rest = t["amts"][-1], [a for a in t["amts"][:-1] if a > 0]
+            rest = [abs(a) for a in t["amts"][:-1] if a]
             amount = rest[-1] if rest else 0.0
-        direction = None
-        if balance is not None and prev is not None and amount:
-            if abs(balance - prev - amount) < 0.011:
-                direction = "credit"
-            elif abs(prev - balance - amount) < 0.011:
-                direction = "debit"
+        direction = found[i - 1]
         if direction is None and len(t["amts"]) == 1 and t["tags"][0] in ("CR", "DR"):
             direction = "credit" if t["tags"][0] == "CR" else "debit"
-        if balance is not None:
-            prev = balance
         if direction is None:
             out.errors.append(f"row {i}: could not tell credit from debit (no usable balance): not imported")
             continue

@@ -1,7 +1,7 @@
 """Durable local state: the upload queue, the last-sent snapshot, and run history (SQLite).
 
-The queue survives restarts and power cuts. Batches retry with exponential backoff and jitter and move to
-'dead' after too many attempts. The snapshot lets the connector send only what changed and notice bills that
+The queue survives restarts and power cuts. Batches retry with exponential backoff and jitter; only a batch the
+server refuses as bad is marked 'dead'. The snapshot lets the connector send only what changed and notice bills that
 have vanished from Tally (settled, or something wrong).
 """
 from __future__ import annotations
@@ -76,22 +76,26 @@ class LocalStore:
             self.conn.execute("UPDATE batches SET status='sent', payload='{}', last_error=NULL WHERE id=?", (batch_id,))
             self.conn.commit()
 
-    def mark_failed(self, batch_id: str, error: str, max_attempts: int, now: Optional[datetime] = None,
+    def mark_failed(self, batch_id: str, error: str, max_attempts: Optional[int], now: Optional[datetime] = None,
                     retry_after_s: Optional[float] = None, rng: Optional[random.Random] = None) -> str:
         now = now or utcnow()
         rng = rng or random
         with self.lock:
             attempts = self.conn.execute("SELECT attempts FROM batches WHERE id=?", (batch_id,)).fetchone()["attempts"] + 1
-            if attempts >= max_attempts:
+            if max_attempts is not None and attempts >= max_attempts:
                 self.conn.execute("UPDATE batches SET status='dead', attempts=?, last_error=? WHERE id=?", (attempts, error[:300], batch_id))
                 self.conn.commit()
                 return "dead"
-            delay = retry_after_s if retry_after_s is not None else min(BACKOFF_BASE_S * (2 ** (attempts - 1)), BACKOFF_CAP_S)
+            delay = retry_after_s if retry_after_s is not None else min(BACKOFF_BASE_S * (2 ** min(attempts - 1, 20)), BACKOFF_CAP_S)
             delay *= 1 + rng.uniform(0, 0.1)
             self.conn.execute("UPDATE batches SET attempts=?, next_attempt_at=?, last_error=? WHERE id=?",
                               (attempts, iso(now + timedelta(seconds=delay)), error[:300], batch_id))
             self.conn.commit()
             return "pending"
+
+    def attempts(self, batch_id: str) -> int:
+        with self.lock:
+            return self.conn.execute("SELECT attempts FROM batches WHERE id=?", (batch_id,)).fetchone()["attempts"]
 
     def mark_dead(self, batch_id: str, error: str) -> None:
         with self.lock:
@@ -151,6 +155,10 @@ class LocalStore:
                 self.conn.execute("INSERT OR REPLACE INTO snapshot VALUES (?,?,?,?,?)",
                                   (company, key, json.dumps(e["record"]), e["hash"], e["pending"]))
             self.conn.commit()
+
+    def rename_snapshot(self, old: str, new: str) -> None:
+        with self.lock, self.conn:
+            self.conn.execute("UPDATE OR REPLACE snapshot SET company=? WHERE company=?", (new, old))
 
     # ---- runs and kv
     def record_run(self, started: datetime, finished: datetime, status: str, detail: Dict[str, Any]) -> None:

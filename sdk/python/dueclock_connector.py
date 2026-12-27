@@ -113,8 +113,11 @@ class Connector:
 # ---- CSV / spreadsheet export mapper
 def parse_amount(text: Any) -> Optional[float]:
     s = re.sub(r"(?i)rs\.?|inr|₹|,|\s", "", str(text if text is not None else ""))
-    neg = s.startswith("(") and s.endswith(")") or s.endswith("-") or s.endswith("Cr")
-    s = s.strip("()-").removesuffix("Cr").removesuffix("Dr")
+    credit = s.lower().endswith("cr")
+    if s.lower().endswith(("cr", "dr")):
+        s = s[:-2]
+    neg = credit or s.startswith("-") or s.endswith("-") or s.startswith("(") and s.endswith(")")
+    s = s.strip("()-")
     try:
         v = float(s)
     except ValueError:
@@ -152,7 +155,7 @@ class CsvMapper(Connector):
             amount = parse_amount(g("amount"))
             pending = parse_amount(g("pending_amount")) if self.mapping.get("pending_amount") and g("pending_amount") != "" else None
             if pending is None and self.paid_col and amount is not None:
-                paid = parse_amount(row.get(self.paid_col, "") or 0) or 0.0
+                paid = abs(parse_amount(row.get(self.paid_col, "") or 0) or 0.0)          # a receipt is often written "500 Cr"
                 pending = max(0.0, amount - paid)
             if pending is None:
                 pending = amount

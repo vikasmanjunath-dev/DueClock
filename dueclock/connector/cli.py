@@ -185,13 +185,18 @@ def main(argv=None) -> int:
             return 2
         parsed = parse_export_rows(rows)
         print(f"parsed {len(parsed.records)} rows, {len(parsed.errors)} errors")
+        if parsed.credits:
+            print(f"{parsed.credits} credit balance(s) (advances or overpayments) left out")
         for e in parsed.errors[:10]:
             print("  -", e)
         if parsed.records and not a.dry_run:
             for i in range(0, len(parsed.records), cfg.batch_size):
                 svc.store.enqueue(build_payload(parsed.records[i:i + cfg.batch_size], "export-import"))
             try:
-                print(f"flushed: {svc.uploader.flush().records_sent} records sent")
+                up = svc.uploader.flush()
+                print(f"flushed: {up.records_sent - up.record_errors} records sent")
+                for note in up.notes:
+                    print("  -", note)
             except AuthRejected:
                 print("error: the cloud rejected the access key; the records stay queued", file=sys.stderr)
                 return 1
