@@ -248,7 +248,7 @@ Status: ⬜ todo · 🟦 doing · ✅ done · 🟥 blocked · ⏸ parked. Featur
 <!-- progress:end -->
 
 ## Blockers
-PR #1 merge is the owner's call: merge only on a green head (last green a29d536; 2d34a4e failed on PostgreSQL, B-035).
+PR #1 merge is the owner's call: merge only on a green head (last green 2fa7114; 6d1ce42 failed on PostgreSQL, B-035).
 T-013..T-019: owner/reviewer/partner inputs (see plan.md critical path). Owner's own Python still has the old packages: run `python3 -m pip install -r requirements-dev.txt` (or use a venv) or the docs-drift test fails there (openapi.json differs per FastAPI version).
 
 ## Decisions pending (owner)
@@ -258,12 +258,12 @@ Q-001 SMS provider · Q-002 erasure of accepted agreements/files · Q-003 pilot 
 Live register: blueprint.md §Risk register (R-001..R-012). Top now: R-001 (20), R-002 (16), R-003 (16).
 
 ## Changelog
-- 2026-12-25: T-074 done (31cbc14); B-034 secret scanner read no files, fixed, history scan clean; B-035 NUL input failed on PostgreSQL only, fixed in a29d536. DoD: new CI gates must be seen failing.
+- 2026-12-25: T-074 done (fc0ae74); B-034 secret scanner read no files, fixed, history scan clean; B-035 NUL input failed on PostgreSQL only, fixed in 2fa7114. DoD: new CI gates must be seen failing.
 - 2026-12-24: T-065, T-070 done; T-063, T-068 partial (LOG.md); D-014 recorded.
-- 2026-12-24: T-072, T-073 done in 17e072c (U14..U19); added T-075. Full SQLite suite on the working tree: 938 passed, 25 skipped, so the earlier failing test is fixed.
-- 2026-12-23: D-014 accepted; M3 closed (CI green at bd63eca, T-059 done, dependency audit clean). Open M3 tasks are stretch.
-- 2026-12-23: T-064, T-067, T-069 done, T-065 script landed; CI green at 94eb4f3; session and connection limits recorded in blueprint.md. UI work in progress fails 1 test.
-- 2026-12-23: reconciled: T-058..T-062 done (commits 25c9ba5..d5313b1, CI green; T-062 covered by the two-theme contrast test); added T-072..T-074 (open UI items, missing export link). Why: tracker lagged the commits.
+- 2026-12-24: T-072, T-073 done in c3fe240 (U14..U19); added T-075. Full SQLite suite on the working tree: 938 passed, 25 skipped, so the earlier failing test is fixed.
+- 2026-12-23: D-014 accepted; M3 closed (CI green at 4119fc5, T-059 done, dependency audit clean). Open M3 tasks are stretch.
+- 2026-12-23: T-064, T-067, T-069 done, T-065 script landed; CI green at 1aab418; session and connection limits recorded in blueprint.md. UI work in progress fails 1 test.
+- 2026-12-23: reconciled: T-058..T-062 done (commits 63d357d..82b0f6b, CI green; T-062 covered by the two-theme contrast test); added T-072..T-074 (open UI items, missing export link). Why: tracker lagged the commits.
 - 2026-12-23: T-071 deploy waits for tests (D-013 accepted by owner).
 - 2026-12-23: planning pass: plan.md M3 exit and critical path re-baselined (T-013..T-015 run now, in parallel), DoD needs CI green, D-013 (gate deploy) and D-014 (M3 split) proposed; wrong task IDs in blueprint.md fixed. Why: CI was red while tasks read done; merge to main deploys untested.
 - 2026-11-29: adopted 4-file OS (goals, blueprint, plan, tracker); old TRACKER.md/PLAN.md retired into these; feature table moved to `docs/Feature_Status.md`.

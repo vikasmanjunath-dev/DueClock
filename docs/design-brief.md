@@ -41,7 +41,7 @@ Server-rendered HTML; CSP `default-src 'none'`; buyer pages ship no script and s
 ## Tell score
 | When | Raw score | Band | Unexcused |
 | --- | --- | --- | --- |
-| Before the redesign (`ff89a28~1`, scored 2026-12-24) | about 57 | vibe-coded | 2 Critical, 12 Major, 1 Minor |
+| Before the redesign (`ec7be2d~1`, scored 2026-12-24) | about 57 | vibe-coded | 2 Critical, 12 Major, 1 Minor |
 | 2026-12-23 | 32 | vibe-coded | 2 Critical, 2 Major |
 | 2026-12-24 | 29 | visibly generated (20 of the 29 are the two missing legal texts) | 2 Critical, 1 Major |
 
