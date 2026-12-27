@@ -19,7 +19,15 @@ The **Getting started** banner on Collections (and the page it links to, `/app/s
 - **Consent:** reminders go only to buyers you confirm have agreed. Tick the confirmation under *Reminders and terms*; optionally add SMS or email (only if the buyer agreed to those too), an email address and a preferred channel. Withdraw consent any time.
 - **Cadence:** five steps (a heads-up before the due date, on the due day, 3 days overdue, 10 days overdue, 30 days overdue), sent between 9:00 and 19:00 IST, at most one message per buyer per day, with a thank-you when the buyer promises a date and a receipt when paid. Pause per invoice or globally; it stops when the invoice is paid or disputed.
 - **Buyer link:** the buyer sees the invoice, a UPI pay button and QR code, can confirm the date the goods arrived, promise a date, raise a dispute (and add up to 3 photos or papers to it), or open a statement of all their invoices from you (and tell you if it does not match their records). You see what they did in History.
-- **Payments:** *Payments* imports a bank statement (CSV). Each credit gets suggested invoices with reasons; confirm, reject or assign by hand. Confirming stops reminders immediately, before Tally shows the payment. Undo is available.
+- **Payments:** *Payments* imports a bank statement (CSV, in the column layouts banks export; only money that came in is read). Each credit gets suggested invoices with reasons; confirm, reject or assign by hand. Confirming stops reminders immediately, before Tally shows the payment. Undo is available.
+
+## Buyers, and each buyer's page
+**Buyers** (top menu) lists who owes you, how much is late, and whose consent is still missing. Open a name for their page:
+- what they owe and on which bills, a **Call** link for their number, and a **statement to send them** (print it or save it as PDF, or download the CSV; DueClock does not send it);
+- **Write down a follow-up:** a call, visit or message, what happened, a note, the date they named (tick the bills it covers: reminders for them wait until then, and a consented buyer gets one confirmation) and a day to call again. Today brings the buyer back on that day. Deleting a note you wrote by mistake also lifts the hold it created;
+- their mobile and email. Changing the number removes their consent, because it was given for the old one.
+
+One phone number is one person: two ledgers with the same number get one reminder a day between them, and when that person says stop, it covers both, including a ledger you later rename in Tally. Only a fresh yes starts messages again.
 
 ## Today, data checks and the report
 - **Today** (top menu, and a short list on Collections): who to chase, in order, with a reason for each: broken promises and overdue balances first, then reminders about to go out; invoices waiting on a promise or a dispute come last.
@@ -74,7 +82,7 @@ Settings, **Industry preset**: pick auto components, textiles, food, pharma or o
 ## Limits to know
 - Interest and due dates follow the rules as implemented; open legal questions show as review flags until a reviewer decides. Do not send a legal demand on a flagged number without checking.
 - Hindi and Kannada buyer pages and messages are drafts until reviewed; in production buyers see them only after sign-off.
-- Adjustments (part payments, credit notes, TDS) with approximate dates show a flag; enter the real date through the API for now (an owner form is planned).
+- Adjustments (part payments, credit notes, TDS) with approximate dates show a flag; enter the real date under *Payments and adjustments* on the invoice.
 
 ## Interest vouchers for Tally (accountant, optional)
 Off unless the operator sets `DUECLOCK_TALLY_EXPORT=1`. DueClock never writes to Tally. `GET /v1/tally/interest-vouchers/preview` lists the interest vouchers it would propose (only interest not already handed over); `POST /v1/tally/interest-vouchers` with `confirm: true`, your company name and two ledger names records a batch; `GET /v1/tally/batches/{id}/vouchers.xml` downloads the file. Your accountant decides whether interest is booked at all and in which ledgers, imports the file into a TEST company first, and only then the live one. `POST /v1/tally/batches/{id}/reverse` returns a file that deletes exactly that batch's vouchers. The file format has not yet been tried on a real TallyPrime.
