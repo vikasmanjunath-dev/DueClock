@@ -145,3 +145,4 @@ B-083 | the same buyer in composed vs decomposed accents, full-width letters or 
 - B-151 | A statement import that read nothing said it worked | errors were dropped | the result is reported | tests/core/test_audit10_screens.py
 - B-152 | A long pasted statement was cut | body truncated | refused if too long | tests/core/test_audit10_screens.py
 - B-153 | The report truncated rupees and showed codes | display only | rounded and named | tests/core/test_audit10_screens.py
+- B-154 | A rejected owner form lost what had been typed | the redirect carried only an error code | values are held encrypted for the session for two minutes and written back; erasure clears them | tests/core/test_forms_keep_input.py

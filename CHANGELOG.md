@@ -2,6 +2,7 @@
 
 ## Unreleased: audit fixes
 
+- Owner forms keep what was typed when an entry is rejected.
 - Payments typed in by hand now stop reminders at once; a receipt is no longer deducted twice.
 - Sign-in, replay-cache, request-size and sign-out gaps closed; consent and erasure tightened.
 - Connector and bank import no longer mark bills paid or drop uploads by mistake.

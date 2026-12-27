@@ -371,7 +371,14 @@ Close
 - [ ] J10 Report what was fixed and what still needs a person
 
 Not done in this batch
-- Most owner forms still clear after a rejected entry (the exposure scan now keeps its text)
-- `main` also deducts a receipt twice (Tally, then bank match); it has no payment records to fix it with, so it needs the build branch
-- Connector changes are untried on a real TallyPrime and on Windows
+- Connector changes are untried on a real TallyPrime, and for a Windows user without admin rights
 
+
+## Eleventh batch (27 Dec): what the tenth left open
+
+- [x] K01 Every owner form keeps what was typed after a rejected entry
+- [x] K02 `main`: a receipt already in Tally is not deducted again by a bank match
+- [x] K03 `main`: a stop survives a renamed ledger or a moved number (B-122)
+- [x] K04 Windows parts of the connector run in CI on a real Windows machine
+- [ ] K05 Full suite on SQLite and PostgreSQL, CI green on both pull requests
+- [ ] K06 Report what only a person or real equipment can check (TallyPrime, bank PDFs, reviewers, live providers)
