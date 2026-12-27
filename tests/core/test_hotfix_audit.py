@@ -23,3 +23,10 @@ def test_the_login_limit_is_read_after_the_body(tmp_path):
     src = inspect.getsource(owner_ui.mount_owner_ui)
     login = src[src.index("async def login("):]
     assert login.index("await form(request)") < login.index("attempts.get(ip") < login.index("authenticate(")
+
+
+def test_a_form_too_long_is_refused_not_cut(tmp_path):
+    app, cp, tid, key, c = make(tmp_path)
+    c.post("/app/login", data={"key": key})
+    csrf = c.get("/app/payments").text.split('name="csrf" value="')[1].split('"')[0]
+    assert c.post("/app/credits/import", data={"csrf": csrf, "text": "x" * 2_100_000}).status_code == 413

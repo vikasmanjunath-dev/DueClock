@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import reconcile
@@ -170,7 +170,10 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         return (u.control.store_for(ctx), ctx, u.sessions.csrf(tok[1]))
 
     async def form(request: Request) -> Dict[str, str]:
-        raw = (await request.body())[:300_000].decode("utf-8", "ignore")
+        body = await request.body()
+        if len(body) > 2_000_000:                                 # refused whole: cutting it would import part of a statement and say it worked
+            raise HTTPException(status_code=413, detail="that is too much text for one form; split it")
+        raw = body.decode("utf-8", "ignore")
         return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
 
     async def guarded(request: Request):
