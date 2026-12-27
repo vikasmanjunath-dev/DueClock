@@ -3,6 +3,7 @@
 A confirmed allocation adds to the invoice's ``unposted_paise``: money we know arrived that Tally does not show yet.
 Effective outstanding = Tally outstanding - unposted, so reminders, the buyer page and the clock stop immediately.
 When Tally later records the payment, the next sync reduces ``unposted`` by the same amount (see TenantStore.upsert_invoice).
+When Tally recorded it first, the confirmation recognises the receipt and deducts nothing (see TenantStore.book_match).
 """
 from __future__ import annotations
 
@@ -72,13 +73,14 @@ def _check_allocations(store: TenantStore, credit: Dict[str, Any], allocations: 
         inv = store.get_invoice(a["invoice_id"])
         if inv is None:
             raise ReconError("invoice not found", 404)
-        if a["paise"] > inv["outstanding_paise"] - int(inv.get("unposted_paise") or 0):
+        new_money = a["paise"] - store.already_in_tally(a["invoice_id"], credit, a["paise"])
+        if new_money > inv["outstanding_paise"] - int(inv.get("unposted_paise") or 0):
             raise ReconError(f"allocation exceeds what is outstanding on {inv['invoice_number']}")
 
 
-def _apply(store: TenantStore, allocations: List[Dict[str, Any]], sign: int) -> None:
+def _book(store: TenantStore, match_id: str, credit: Dict[str, Any], allocations: List[Dict[str, Any]]) -> None:
     for a in allocations:
-        store.apply_unposted(a["invoice_id"], sign * a["paise"])
+        store.book_match(a["invoice_id"], match_id, credit, a["paise"])
 
 
 def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = None) -> Dict[str, Any]:
@@ -90,7 +92,7 @@ def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = N
     credit = store.get_credit(m["credit_id"])
     with store.db.transaction():
         _check_allocations(store, credit, m["allocations"], credit["matched_paise"])
-        _apply(store, m["allocations"], +1)
+        _book(store, match_id, credit, m["allocations"])
         store.update_match(match_id, status="confirmed", confirmed_by=actor, confirmed_at=at or now_iso())
         for other in store.matches_for_credit(credit["id"]):
             if other["id"] != match_id and other["status"] == "suggested":
@@ -127,7 +129,8 @@ def unconfirm(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
     if m["status"] != "confirmed":
         raise ReconError("only a confirmed match can be undone")
     with store.db.transaction():
-        _apply(store, m["allocations"], -1)
+        for a in m["allocations"]:
+            store.unbook_match(a["invoice_id"], match_id, a["paise"])
         store.update_match(match_id, status="reversed")
         _refresh_credit(store, m["credit_id"])
         store.audit(actor, "match.unconfirm", match_id)
@@ -142,8 +145,8 @@ def assign_manually(store: TenantStore, credit_id: str, allocations: List[Dict[s
         raise ReconError("credit is ignored")
     with store.db.transaction():
         _check_allocations(store, credit, allocations, credit["matched_paise"])
-        _apply(store, allocations, +1)
         mid = store.add_match(credit_id, "confirmed", 1.0, "manual", ["MANUAL"], allocations, confirmed_by=actor, at=at)
+        _book(store, mid, credit, allocations)
         _refresh_credit(store, credit_id)
         _learn_alias(store, credit, allocations)
         store.audit(actor, "match.manual", mid)
