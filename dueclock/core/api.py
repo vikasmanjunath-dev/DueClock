@@ -287,7 +287,8 @@ def create_core_app(
     # ---------------- bank credits and matching
     def _match_view(store: TenantStore, c: Dict[str, Any], m: Dict[str, Any]) -> Dict[str, Any]:
         q = reconcile.tally_question(store, c, m) if m["status"] == "suggested" else None
-        return {"tally_question": {"unclaimed": to_rupees(q["unclaimed_paise"]), "default_in_tally": q["default"]} if q else None,
+        return {"also_in_tally_on": reconcile.tally_elsewhere(store, c, m) if m["status"] == "suggested" else [],
+                "tally_question": {"unclaimed": to_rupees(q["unclaimed_paise"]), "default_in_tally": q["default"]} if q else None,
                 "id": m["id"], "status": m["status"], "score": m["score"], "method": m["method"], "reasons": m["reasons"],
                 "confirmed_by": m["confirmed_by"], "allocations": [{"invoice_id": a["invoice_id"], "invoice_number": a.get("invoice_number"), "amount": to_rupees(a["paise"]),
                                  "already_in_tally": to_rupees(a.get("in_tally_paise", 0))} for a in m["allocations"]]}

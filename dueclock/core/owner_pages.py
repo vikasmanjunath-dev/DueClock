@@ -206,6 +206,8 @@ def payments_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
                     ask = (f'<span class="muted">Tally already shows {e(inr(q["unclaimed_paise"] / 100))} received here that no bank credit is tied to. Is this that money?</span><br>'
                            f'<label><input type="radio" name="in_tally" value="yes"{on(True)}> Yes, already in Tally (do not take it off again)</label> '
                            f'<label><input type="radio" name="in_tally" value="no"{on(False)}> No, new money (take it off the balance)</label><br>')
+                if m.get("also_in_tally_on"):
+                    ask = f'<span class="muted">Tally also shows this amount already received on {e(", ".join(m["also_in_tally_on"]))}. Check that first.</span><br>' + ask
                 act = (f'<form method="post" action="/app/matches/{e(m["id"])}/confirm" class="row" style="display:inline">{_csrf(csrf)}{ask}<button type="submit">Confirm</button></form> '
                        f'<form method="post" action="/app/matches/{e(m["id"])}/reject" style="display:inline">{_csrf(csrf)}<button class="alt" type="submit">Reject</button></form>')
             elif m["status"] == "confirmed":

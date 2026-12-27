@@ -890,9 +890,20 @@ class TenantStore:
         """Money Tally shows received on this bill that no bank credit has been tied to."""
         return sum(x["p"] for x in self._receipts(invoice_id)[0]["seen"] if x["m"] is None)
 
+    def receipts_this_credit_could_be(self, credit: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Bills, paid ones included, shaped for the matcher: what each shows received around this credit's date and tied to no other credit."""
+        day = date.fromisoformat(credit["txn_date"])
+        out = []
+        for r in self.invoices_with_unclaimed_receipts():
+            paise = sum(x["p"] for x in self._receipts(r["id"])[0]["seen"]
+                        if x["m"] is None and (x["c"] == credit["id"] or 0 <= (date.fromisoformat(x["d"]) - day).days <= SEEN_WINDOW_DAYS))
+            if paise:
+                out.append(dict(r, effective_paise=paise))
+        return out
+
     def invoices_with_unclaimed_receipts(self) -> List[Dict[str, Any]]:
         rows = self.db.query(
-            "SELECT i.id, i.invoice_number, b.name AS buyer_name, i.outstanding_paise - COALESCE(i.unposted_paise,0) AS effective_paise "
+            "SELECT i.id, i.invoice_number, i.invoice_date, i.buyer_id, b.name AS buyer_name, i.outstanding_paise - COALESCE(i.unposted_paise,0) AS effective_paise "
             "FROM invoices i JOIN buyers b ON b.id = i.buyer_id WHERE i.tenant_id = ? AND i.amount_paise > i.outstanding_paise "
             "ORDER BY i.invoice_date, i.invoice_number", (self.tid,))
         out = [dict(r, unclaimed_paise=self.unclaimed_receipts(r["id"])) for r in rows]

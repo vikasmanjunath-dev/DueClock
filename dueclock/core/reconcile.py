@@ -15,6 +15,9 @@ from .matching import DEFAULT_TOLERANCE_PCT, alias_key, suggest
 from .store import TenantStore, now_iso
 
 
+IN_TALLY = "ALREADY_IN_TALLY"          # this suggestion is for money Tally already shows on that bill
+
+
 class ReconError(Exception):
     def __init__(self, message: str, status: int = 409):
         super().__init__(message)
@@ -37,12 +40,20 @@ def suggest_for_credit(store: TenantStore, credit_id: str, *, auto_confirm_at: O
         return []
     store.delete_suggested_matches(credit_id)
     sugg = suggest(credit, store.matching_invoices(), store.aliases(), tolerance_pct=tolerance_pct)
+    # Tally may already show this money on a bill, possibly one it now has as fully paid. Offer that too, or the credit lands on another bill
+    named = {tuple(sorted(a["invoice_id"] for a in s.allocations)) for s in sugg}
+    in_books = [s for s in suggest(credit, store.receipts_this_credit_could_be(credit), store.aliases(), tolerance_pct=tolerance_pct)
+                if tuple(sorted(a["invoice_id"] for a in s.allocations)) not in named]
+    for s in in_books:
+        s.reasons.append(IN_TALLY)
+    sugg = sorted(in_books + sugg, key=lambda s: -s.score)                    # stable: on equal scores the Tally receipt comes first
     ids = []
     for s in sugg:
         ids.append(store.add_match(credit_id, "suggested", s.score, "rules", s.reasons, s.allocations))
     _refresh_credit(store, credit_id)
     # Where Tally shows a receipt this credit might be, only a person can say: never confirm it by itself
-    if auto_confirm_at is not None and sugg and sugg[0].score >= auto_confirm_at and len(sugg) == 1 and not tally_question(store, credit, store.get_match(ids[0])):
+    if auto_confirm_at is not None and sugg and sugg[0].score >= auto_confirm_at and len(sugg) == 1 and not tally_question(store, credit, store.get_match(ids[0])) \
+            and not tally_elsewhere(store, credit, store.get_match(ids[0])):
         confirm(store, ids[0], actor="auto")
     return [store.get_match(i) for i in ids]
 
@@ -104,7 +115,7 @@ def tally_question(store: TenantStore, credit: Dict[str, Any], match: Dict[str, 
         inv = store.get_invoice(a["invoice_id"])
         room = inv["outstanding_paise"] - int(inv.get("unposted_paise") or 0)
         # a payment larger than what is left cannot be new money
-        default = default or store.already_in_tally(a["invoice_id"], credit, a["paise"]) > 0 or a["paise"] > room
+        default = default or IN_TALLY in match["reasons"] or store.already_in_tally(a["invoice_id"], credit, a["paise"]) > 0 or a["paise"] > room
     return {"unclaimed_paise": unclaimed, "default": default} if unclaimed else None
 
 
@@ -115,6 +126,8 @@ def confirm(store: TenantStore, match_id: str, actor: str, at: Optional[str] = N
     if m["status"] != "suggested":
         raise ReconError(f"match is already {m['status']}")
     credit = store.get_credit(m["credit_id"])
+    if in_tally is None and IN_TALLY in m["reasons"]:
+        in_tally = True                                   # confirming that suggestion says the money is the receipt Tally shows
     with store.db.transaction():
         _check_allocations(store, credit, m["allocations"], credit["matched_paise"], in_tally)
         _book(store, match_id, credit, m["allocations"], in_tally)
@@ -133,6 +146,13 @@ def _learn_alias(store: TenantStore, credit: Dict[str, Any], allocations: List[D
     buyers = {store.get_invoice(a["invoice_id"])["buyer_id"] for a in allocations}
     if key and len(buyers) == 1:
         store.put_alias(key, next(iter(buyers)))
+
+
+def tally_elsewhere(store: TenantStore, credit: Dict[str, Any], match: Dict[str, Any]) -> List[str]:
+    """Other bills on which Tally shows exactly this amount and no credit is tied to it, perhaps synced after the suggestion was made."""
+    mine = {a["invoice_id"] for a in match["allocations"]}
+    return [r["invoice_number"] for r in store.receipts_this_credit_could_be(credit)
+            if r["id"] not in mine and r["effective_paise"] == credit["amount_paise"]]
 
 
 def reject(store: TenantStore, match_id: str, actor: str) -> Dict[str, Any]:
