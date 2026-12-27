@@ -258,6 +258,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                 request.state.expiry_counted = True                                # _session runs more than once per request
                 REGISTRY.inc("dueclock_sessions_expired_total")
             return None
+        if u.control.session_ended(tok[1]):                  # signed out: a copy of the cookie is no use either
+            return None
         principal, _, stamp = tok[0].partition("~")
         tid, _, uid = principal.partition(":")
         if not same(stamp, u.control.credential_stamp(tid, uid)):       # key rotated or password changed: sign in again
@@ -385,14 +387,14 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     @app.post("/app/login")
     async def login(request: Request):
         ip, now = (request.client.host if request.client else "?"), u.now_fn().timestamp()
+        f = await form(request)                                   # before the limit is read: a slow body must not let a burst all pass the same count
         recent = [t for t in attempts.get(ip, []) if t > now - LOGIN_WINDOW_S]
         if len(recent) >= LOGIN_LIMIT:
             return html(login_page(limited=True), 429)
-        f = await form(request)
+        attempts[ip] = recent + [now]                             # counted before the password is checked; taken back on success
         ctx_user = adviser = None
         sso_cfg = _sso_cfg()
         if f.get("email") and sso_cfg is not None and sso_cfg.enforce:
-            attempts[ip] = recent + [now]
             return html(login_page(sso=sso_cfg.name, sso_error=f"Your organisation requires signing in with {sso_cfg.name}."), 403)
         if f.get("email"):
             hit = u.control.authenticate_user(f.get("email", ""), f.get("password", ""))
@@ -400,16 +402,17 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
             if ctx is None:
                 adviser = u.control.authenticate_adviser(f.get("email", ""), f.get("password", ""))
                 if adviser:
+                    attempts[ip] = recent
                     r = RedirectResponse("/app/clients", status_code=303)
                     r.set_cookie(COOKIE, _session_value("-", "adv_" + adviser["id"], int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
                     return r
         else:
             ctx = u.control.authenticate(f.get("key", "").strip())
         if ctx is None:
-            attempts[ip] = recent + [now]
             from .metrics import REGISTRY
             REGISTRY.inc("dueclock_failed_signins_total")
             return html(login_page(error=True), 401)
+        attempts[ip] = recent
         r = RedirectResponse("/app", status_code=303)
         r.set_cookie(COOKIE, _session_value(ctx.tenant_id, ctx_user["id"] if ctx_user else "", int(now)), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=secure, path="/app")
         return r
@@ -419,6 +422,9 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         g = await guarded(request)
         if isinstance(g, (HTMLResponse, RedirectResponse)):
             return g
+        tok = u.sessions.verify(request.cookies.get(COOKIE), int(u.now_fn().timestamp()))
+        if tok is not None:
+            u.control.end_session(tok[1])
         r = RedirectResponse("/app/login", status_code=303)
         r.delete_cookie(COOKIE, path="/app")
         return r

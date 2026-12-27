@@ -620,6 +620,8 @@ class ControlPlane:
         from .passwords import hash_password, policy_error
         from .rbac import ROLES
         email = (email or "").strip().lower()
+        if self.db.one("SELECT 1 AS x FROM advisers WHERE email = ?", (email,)):
+            raise ValueError("that email belongs to an adviser account; give the adviser access from the Advisers page instead")
         if role not in ROLES or not valid_email(email) or not name.strip():
             raise ValueError("a valid email, a name and a role (owner, manager, accountant, viewer) are required")
         bad = policy_error(password)
@@ -804,7 +806,8 @@ class ControlPlane:
     def idem_begin(self, scope: str, ikey: str, req_hash: str, now: Optional[float] = None) -> Tuple[str, Optional[Dict[str, Any]]]:
         """('new', None) when this call owns the key; ('replay', stored) when it finished before; ('busy', None) while another call is running it; ('mismatch', None) when the key was used for a different request."""
         t = int(now if now is not None else time.time())
-        self.db.execute("DELETE FROM idempotency WHERE created_at < ?", (t - 86400,))
+        self.db.execute("DELETE FROM idempotency WHERE created_at < ? AND scope NOT IN ('inbound', 'signed-out')", (t - 86400,))
+        self.db.execute("DELETE FROM idempotency WHERE created_at < ?", (t - 7 * 86400,))
         if self.db.insert_unique("INSERT INTO idempotency (scope, ikey, req_hash, status, created_at) VALUES (?,?,?,0,?)", (scope, ikey, req_hash, t)):
             return "new", None
         row = self.db.one("SELECT * FROM idempotency WHERE scope = ? AND ikey = ?", (scope, ikey))
@@ -813,6 +816,19 @@ class ControlPlane:
         if row["req_hash"] != req_hash:
             return "mismatch", None
         return ("replay", row) if row["status"] else ("busy", None)
+
+    def claim_inbound(self, message_id: str) -> bool:
+        """True the first time a provider message is seen: providers deliver again when they miss our answer, and a second copy must change nothing."""
+        return self.idem_begin("inbound", message_id, "-")[0] == "new"
+
+    def release_inbound(self, message_id: str) -> None:
+        self.idem_forget("inbound", message_id)
+
+    def end_session(self, nonce: str) -> None:
+        self.idem_begin("signed-out", nonce, "-")
+
+    def session_ended(self, nonce: str) -> bool:
+        return self.db.one("SELECT 1 AS x FROM idempotency WHERE scope = 'signed-out' AND ikey = ?", (nonce,)) is not None
 
     def idem_finish(self, scope: str, ikey: str, status: int, body: str, content_type: str) -> None:
         self.db.execute("UPDATE idempotency SET status = ?, body = ?, content_type = ? WHERE scope = ? AND ikey = ?", (status, body, content_type, scope, ikey))

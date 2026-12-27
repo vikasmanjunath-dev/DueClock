@@ -64,6 +64,17 @@ def invoice_view(row: Dict[str, Any], supplier: Optional[Dict[str, Any]], as_of:
     }
 
 
+def _without_secrets(body: str) -> str:
+    """What is kept for a replay: a one-time secret or key is shown once and never written down."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return body
+    if not isinstance(data, dict) or not any(k in data for k in ("secret", "api_key", "key", "new_key")):
+        return body
+    return json.dumps({k: None if k in ("secret", "api_key", "key", "new_key") else v for k, v in data.items()})
+
+
 def ist_today(now: Optional[datetime] = None) -> date:
     """Today's date in India (IST). The server's own date is UTC on most hosts, which is a day behind in India from 18:30 to midnight UTC: interest days, due dates, digests and promise limits must follow the Indian calendar."""
     from .reminders import IST
@@ -263,7 +274,7 @@ def create_core_app(
     def robots():
         return Response("User-agent: *\nDisallow: /app\nDisallow: /p/\nDisallow: /v1/\n", media_type="text/plain")
 
-    BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/app/", 12 * 1024 * 1024), ("/v1/", 25 * 1024 * 1024))     # 25 MB: a 5,000-record sync is about 3 MB, an evidence upload 7 MB as base64
+    BODY_LIMITS = (("/p/", 3 * 1024 * 1024), ("/exposure-scan", 3 * 1024 * 1024), ("/v1/webhooks/", 1024 * 1024), ("/app/", 12 * 1024 * 1024), ("/v1/", 25 * 1024 * 1024))     # 25 MB: a 5,000-record sync is about 3 MB, an evidence upload 7 MB as base64
 
     @app.middleware("http")
     async def body_size_limit(request: Request, call_next):
@@ -277,6 +288,16 @@ def create_core_app(
                     if cl is not None and (not cl.isdigit() or int(cl) > limit):
                         METRICS.inc("dueclock_refused_requests_total", {"reason": "body_size"})
                         return JSONResponse({"detail": "request body too large"}, status_code=413)
+                    if cl is None and request.url.path.startswith("/v1/webhooks/"):          # streamed: count as it arrives
+                        chunks, size = [], 0
+                        async for chunk in request.stream():
+                            size += len(chunk)
+                            if size > limit:
+                                METRICS.inc("dueclock_refused_requests_total", {"reason": "body_size"})
+                                return JSONResponse({"detail": "request body too large"}, status_code=413)
+                            chunks.append(chunk)
+                        request._body = b"".join(chunks)
+                    break
         return await call_next(request)
 
     @app.middleware("http")
@@ -329,6 +350,8 @@ def create_core_app(
         api_key = request.headers.get("x-api-key")
         if not key or not api_key or request.method not in ("POST", "PUT", "PATCH", "DELETE") or not request.url.path.startswith("/v1/"):
             return await call_next(request)
+        if control.authenticate_scoped(api_key, now_fn().isoformat(timespec="seconds")) is None:
+            return await call_next(request)                      # the route refuses it; a revoked key must not be answered from memory, nor fill the table
         if len(key) > 200:
             return JSONResponse({"detail": "Idempotency-Key is longer than 200 characters"}, status_code=400)
         body = await request.body()
@@ -351,7 +374,7 @@ def create_core_app(
             control.idem_forget(scope, key)                       # a failure or an unstorable answer must stay retryable
             return resp
         raw = b"".join([c async for c in resp.body_iterator])
-        control.idem_finish(scope, key, resp.status_code, raw.decode("utf-8", "replace"), ctype)
+        control.idem_finish(scope, key, resp.status_code, _without_secrets(raw.decode("utf-8", "replace")), ctype)
         headers = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-length",)}
         return Response(raw, status_code=resp.status_code, headers=headers)
 
