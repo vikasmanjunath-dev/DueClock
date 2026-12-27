@@ -21,7 +21,7 @@ from .store import ist_date, ist_stamp
 from .theme import BASE_CSS, ROOT_CSS
 from .envcfg import number
 from .site_info import operator_footer
-from .polish import confirm_destructive, label_cells, name_tables, only_allowed, readable_dates, section_links, stack_tables
+from .polish import KEPT, refill, confirm_destructive, label_cells, name_tables, only_allowed, readable_dates, section_links, stack_tables
 
 CSS = ROOT_CSS + BASE_CSS + (
     "@media print{header,form,.noprint,button{display:none!important}body{background:#fff;color:#000}.c{border:0;border-bottom:1px solid var(--line)}a{color:#000;text-decoration:none}}"
@@ -150,10 +150,14 @@ def layout(title: str, body: str, *, active: str = "", csrf: str = "", seller: s
         msgs += f'<p class="muted">{ROLE_NOTE[ROLE.get()]}</p>'
     if flash in FLASH:
         msgs += f'<div class="flash" role="status">{e(FLASH[flash])}</div>'
+    kept, filled = KEPT.get(), False
+    why = (kept and kept.get("why")) or FLASH_ERR.get(err, "")
     if err in FLASH_ERR:
-        msgs += f'<div class="flash err" role="alert" id="err">{e(FLASH_ERR[err])}</div>'
-        if err in ERR_FIELD:                             # land on the field, and have it read out with the reason
-            body = _mark_field(body, ERR_FIELD[err], FLASH_ERR[err])
+        msgs += f'<div class="flash err" role="alert" id="err">{e(why)}</div>'
+    if kept:                                             # a refused form: what was typed goes back in, with the reason beside it
+        body, filled = refill(body, kept, why, err)
+    if not filled and err in ERR_FIELD:                  # land on the field, and have it read out with the reason
+        body = _mark_field(body, ERR_FIELD[err], why)
     idle = f'<meta name="dc-idle" content="{number("DUECLOCK_SESSION_IDLE_MINUTES")}">' if csrf else ""
     page = (f'<!doctype html><html lang="en"{' class="big"' if TEXT_LARGE.get() else ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b3a6f" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b2647" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/app/icon-192.png"><script src="/app/pwa.js" defer></script>'
             f'<meta name="robots" content="noindex">{idle}<title>{e(title)} · DueClock</title><style>{CSS}</style></head><body><a class="skip" href="#main">Skip to the content</a>{nav}<main id="main">{name_tables(stack_tables(_plain_tables(msgs + body)))}</main></body></html>')
@@ -762,9 +766,8 @@ def contacts_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
     """Bulk mobile numbers and emails for buyers from a pasted CSV; preview first, nothing changes until Apply. Never opts a buyer in."""
     p = d.get("plan")
     res = ""
-    if p and p["error"]:
-        res = f'<div class="c" role="alert"><p>{e(p["error"])}</p></div>'
-    elif p:
+    wrong = f'<div class="fe" role="alert" id="ct_err">{e(p["error"])}</div>' if p and p["error"] else ""
+    if p and not p["error"]:
         c = p["counts"]
         head = ", ".join(f"{n} {k}" for k, n in sorted(c.items())) or "nothing to do"
         done = f'<p class="flash" role="status"><b>Applied: {d["updated"]} buyer(s) updated.</b></p>' if d.get("updated") is not None else ""
@@ -773,7 +776,7 @@ def contacts_page(d: Dict[str, Any], csrf: str, seller: str, flash: str = "", er
                f'<table><tr><th>Row</th><th>Buyer</th><th>Result</th><th>Note</th></tr>{rows}</table></div>')
     body = (f'<h1>Buyer contacts</h1><p class="muted">Paste a CSV with a buyer column and a mobile or email column (first row = headings). Names must match the buyers DueClock already has. '
             f'Numbers and emails already on file stay unless you tick overwrite. This does not give anyone consent to be messaged: record that separately on each buyer.</p>'
-            f'<div class="c"><form method="post" action="/app/contacts">{_csrf(csrf)}<label for="ct">CSV</label><textarea id="ct" name="text" rows="8" required>{e(d.get("text", ""))}</textarea>'
+            f'<div class="c"><form method="post" action="/app/contacts">{_csrf(csrf)}<label for="ct">CSV</label><textarea id="ct" name="text" rows="8" required{' aria-invalid="true" aria-describedby="ct_err"' if wrong else ""}>{e(d.get("text", ""))}</textarea>{wrong}'
             f'<label><input type="checkbox" name="overwrite" value="yes"{" checked" if d.get("overwrite") else ""}> Replace numbers and emails already on file</label>'
             f'<div class="row"><button type="submit" name="action" value="preview" class="alt">Preview</button><button type="submit" name="action" value="apply">Apply the changes shown</button></div></form></div>{res}')
     return layout("Buyer contacts", body, active="set", csrf=csrf, seller=seller, flash=flash, err=err)

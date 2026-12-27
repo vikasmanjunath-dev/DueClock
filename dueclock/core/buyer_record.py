@@ -220,10 +220,15 @@ def mount_buyer_record(app: FastAPI, *, auth: Callable, guarded: Callable, html:
         today, raw, raw_next = today_fn(), f.get("promised", "").strip(), f.get("next", "").strip()
         promised, again = _date(raw), _date(raw_next)
         if (raw and (promised is None or not today <= promised <= today + timedelta(days=PROMISE_MAX_DAYS))) or (raw_next and (again is None or again <= today)):
+            if raw_next and (again is None or again <= today):
+                request.state.bad_field = ("next", "Not saved: choose a day after today to call again, or leave it empty.")
+            else:
+                request.state.bad_field = ("promised", f"Not saved: the date they gave must be from today to {PROMISE_MAX_DAYS} days ahead.")
             return to(buyer_id, err="invalid_date")
         ticked = [r for r in (store.get_invoice(k[5:]) for k, v in f.items() if k.startswith("bill_") and v == "on")
                   if r is not None and r["buyer_id"] == buyer_id and r["outstanding_paise"] > 0 and r["status"] not in ("DISPUTED", "PAID")]
         if ticked and promised is None:
+            request.state.bad_field = ("promised", "Not saved: you ticked bills, so enter the date they gave.")
             return to(buyer_id, err="invalid_date")
         actor, now = request.state.actor, now_fn().isoformat(timespec="seconds")
         entry = {"kind": kind, "outcome": outcome, "note": f.get("note", "").strip()[:NOTE_MAX], "promised_date": promised.isoformat() if promised else None,

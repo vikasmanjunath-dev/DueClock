@@ -1,8 +1,13 @@
 """Last pass over a finished page, so every screen gets the same dates, confirmations and table labels."""
 from __future__ import annotations
 
+import contextvars
+import hashlib
+import json
+import logging
 import re
-from typing import Optional
+from html import escape, unescape
+from typing import Any, Dict, List, Optional, Tuple
 from datetime import date, datetime, timedelta
 
 _ISO = re.compile(r"(?<![\w/.=-])(20\d\d-\d\d-\d\d)(?:T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?(?:Z|\+00:00)?(?: UTC)?)?(?![\w/-])")
@@ -53,7 +58,7 @@ def readable_dates(html: str) -> str:
 
 def confirm_destructive(html: str) -> str:
     """A destructive button takes two presses, with no script needed, and says what will happen."""
-    return _DANGER.sub(lambda m: f'<details class="confirm"><summary>{m.group(1)}…</summary><p>{CONSEQUENCES.get(m.group(1), "This cannot be undone from here.")} To keep it, close this line.</p>{m.group(0)}</details>', html)
+    return _DANGER.sub(lambda m: f'<details class="confirm"{" open" if "aria-invalid" in m.group(0) else ""}><summary>{m.group(1)}…</summary><p>{CONSEQUENCES.get(m.group(1), "This cannot be undone from here.")} To keep it, close this line.</p>{m.group(0)}</details>', html)
 
 
 def only_allowed(html: str, role: Optional[str]) -> str:
@@ -127,3 +132,130 @@ def label_cells(table: str) -> str:
         return re.sub(r"<td\b(?![^>]*colspan)", lambda _: f'<td data-label="{next(col, "")}"', m.group(0))
 
     return re.sub(r"<tr\b[^>]*>(?:(?!</tr>).)*?<td\b.*?</tr>", row, table, flags=re.S)
+
+
+# ---- A rejected form keeps what was typed. The refusal is still a redirect carrying only an error code; the values wait on the server, for this session
+# only, and are written back into the same form when the next page is drawn. Passwords and keys are never held.
+KEPT: "contextvars.ContextVar" = contextvars.ContextVar("kept_form", default=None)      # {"action", "values": {name: [..]}, "why", "field"}
+KEEP_SECONDS = 120
+_SECRET = ("csrf", "password", "key")
+# error code -> the name of the field it is about, looked for inside the form that was sent
+_ABOUT = {"consent": "confirm", "invalid_days": "days", "invalid_date": "date", "invalid_amount": "amount", "over_assigned": "amount", "invalid_email": "email", "invalid_mobile": "mobile",
+          "grievance_bad": "email", "bot_invalid": "mobile", "pack_unknown": "pack", "adviser_unknown": "email", "user_password": "password", "user_invalid": "email", "privacy_reason": "outcome"}
+_FORM = re.compile(r"<form\b[^>]*>.*?</form>", re.S)
+_CONTROL = re.compile(r"<input\b[^>]*>|<select\b[^>]*>.*?</select>|<textarea\b[^>]*>.*?</textarea>", re.S)
+
+
+def keepable(values: Dict[str, List[str]]) -> Dict[str, List[str]]:
+    return {k: v for k, v in values.items() if k not in _SECRET}
+
+
+def _slot(nonce: str) -> str:
+    return "kept_form:" + hashlib.sha256(nonce.encode()).hexdigest()[:24]
+
+
+def keep(store: Any, nonce: str, now: int, target: str, err: str, kept: Dict[str, Any]) -> None:
+    try:
+        store.db.execute("DELETE FROM tenant_settings WHERE tenant_id = ? AND k LIKE 'kept_form:%' AND v < ?", (store.tid, f"[{now},"))          # never followed: forget it
+        # typed values can hold a buyer's number or email, so they are encrypted like the contact columns; the expiry stays readable for the sweep
+        store.set_setting(_slot(nonce), f"[{now + KEEP_SECONDS},]" + store._enc("kept_form", json.dumps([target, err, kept])))
+    except Exception:                       # noqa: BLE001 - the same form sent several times at once: keeping it is a convenience and must never fail the request
+        logging.getLogger("dueclock").warning("a refused form's values were not kept")
+
+
+def take(store: Any, nonce: str, now: int, target: str, err: str) -> Optional[Dict[str, Any]]:
+    """What was typed, once, and only for the page and refusal it belongs to."""
+    raw = store.get_setting(_slot(nonce))
+    if not raw:
+        return None
+    head, _, sealed = raw.partition(",]")
+    expires = int(head[1:])
+    path, code, kept = json.loads(store._dec("kept_form", sealed))
+    if (path, code) != (target, err):
+        return None
+    store.db.execute("DELETE FROM tenant_settings WHERE tenant_id = ? AND k = ?", (store.tid, _slot(nonce)))
+    return kept if expires >= now else None
+
+
+def _attr(tag: str, name: str) -> Optional[str]:
+    m = re.search(r'\s%s=(?:"([^"]*)"|([^\s">]+))' % name, tag)
+    return None if m is None else unescape(m.group(1) if m.group(1) is not None else m.group(2))
+
+
+def _head(control: str) -> str:
+    return control[:control.index(">") + 1]
+
+
+def _fill(control: str, values: Dict[str, List[str]]) -> str:
+    """One input, select or textarea, holding what was submitted for its name."""
+    head = _head(control)
+    name, kind = _attr(head, "name"), (_attr(head, "type") or "text").lower()
+    if name is None or name in _SECRET or kind in ("hidden", "password", "file", "submit", "button"):
+        return control
+    sent = values.get(name, [])
+    if kind in ("checkbox", "radio"):
+        bare = re.sub(r"\schecked(?=[\s/>])", "", head)
+        return bare[:-1] + " checked>" if (_attr(head, "value") or "on") in sent else bare
+    if not sent:
+        return control
+    if control.startswith("<textarea"):
+        return head + ("\n" if sent[0].startswith(("\n", "\r")) else "") + escape(sent[0]) + "</textarea>"          # a browser drops one leading newline
+    if control.startswith("<select"):
+        def option(m: "re.Match[str]") -> str:
+            tag = re.sub(r"\sselected(?=[\s>])", "", m.group(1))
+            value = _attr(tag, "value")
+            return (tag[:-1] + " selected>" if (m.group(2) if value is None else value) == sent[0] else tag) + m.group(2)
+        return re.sub(r"(<option\b[^>]*>)([^<]*)", option, control)
+    bare = re.sub(r'\svalue="[^"]*"', "", head)
+    return bare[:-1].rstrip("/") + f' value="{escape(sent[0], quote=True)}">'
+
+
+def _fit(form: str, kept: Dict[str, Any]) -> int:
+    """How well a form matches what was sent, for pages where two forms post to the same address."""
+    score = 0
+    for tag in (_head(c) for c in _CONTROL.findall(form)):
+        name = _attr(tag, "name")
+        sent = kept["values"].get(name or "")
+        if _attr(tag, "type") == "hidden" and name != "csrf" and name:
+            score += 10 if sent and _attr(tag, "value") in sent else -10
+        elif sent is not None:
+            score += 1
+    return score
+
+
+def refill(body: str, kept: Dict[str, Any], why: str = "", err: str = "") -> Tuple[str, bool]:
+    """Writes the typed values back into the form that was sent, and puts the reason beside the field it is about (or above the form). False if the form is not on this page."""
+    forms = [m for m in _FORM.finditer(body) if (_attr(_head(m.group(0)), "action") or "").split("?")[0] == kept["action"]]
+    if not forms:
+        return body, False
+    found = max(forms, key=lambda m: _fit(m.group(0), kept))
+    form, values = found.group(0), kept["values"]
+    fid = _attr(_head(form), "id")
+    form = _CONTROL.sub(lambda m: _fill(m.group(0), values), form)
+    about, above = kept.get("field") or _ABOUT.get(err), ""
+    if why:
+        shown = [m for m in _CONTROL.finditer(form) if (_attr(_head(m.group(0)), "type") or "") not in ("hidden", "file")]
+        named = next((m for m in shown if _attr(_head(m.group(0)), "name") == about), None)
+        at = named or (shown[0] if shown else None)
+        note = f'<div class="fe" id="err_field" role="alert">{escape(why)}</div>'
+        if at is None:
+            above = note
+        else:
+            flags = ('aria-invalid="true" ' if named else "") + 'aria-describedby="err_field" autofocus'
+            control, ident = at.group(0), _attr(_head(at.group(0)), "id")
+            marked = control.replace(f'id="{ident}"', f'id="{ident}" {flags}', 1) if ident else re.sub(r"^<(\w+)", lambda m: f"<{m.group(1)} {flags}", control)
+            end = at.end()
+            if named and (_attr(_head(control), "type") or "") in ("checkbox", "radio"):
+                close = form.find("</label>", end)                      # the reason goes after the words, not between the box and them
+                end = close + len("</label>") if close >= 0 else end
+            form = form[:at.start()] + marked + form[at.end():end] + (note if named else "") + form[end:]
+            above = "" if named else note
+    form = re.sub(r"<details\b(?![^>]*\sopen)", "<details open", form)          # nothing that was typed stays folded away
+    before, after = body[:found.start()], body[found.end():]
+    if fid:                                                                   # controls that belong to the form but sit outside it
+        outside = lambda text: _CONTROL.sub(lambda m: _fill(m.group(0), values) if _attr(_head(m.group(0)), "form") == fid else m.group(0), text)
+        before, after = outside(before), outside(after)
+    start = before.rfind("<details")
+    if start > before.rfind("</details>") and not re.match(r"<details\b[^>]*\sopen", before[start:]):
+        before = before[:start] + "<details open" + before[start + len("<details"):]
+    return before + above + form + after, True

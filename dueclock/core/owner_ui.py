@@ -12,7 +12,7 @@ import os
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -30,6 +30,7 @@ from .store import SIGNED_IN_ACTOR
 from .buyer_record import mount_buyer_record
 from .buyers_screen import mount_buyers_screen
 from .owner_pages import layout
+from .polish import KEPT, keep, keepable, take
 from .owner_pages import (TEXT_LARGE, ADVISER_ACTING, ROLE, STEP_NAMES, dashboard_page, invoice_page, login_page, not_found_page, owner_headers, payments_page, settings_page, settlement_page, insights_page, worklist_page, report_page, start_page, users_page, approvals_page, contacts_page, privacy_page, clients_page, ask_page, notice_page, treds_page)
 from .buyer_page import fmt_date
 from .metrics import REGISTRY
@@ -294,6 +295,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
     @app.middleware("http")
     async def role_gate(request: Request, call_next):
         path = request.url.path
+        store = None
         if path.startswith("/app") and path != "/app/login":
             sess = _session(request)
             role = (sess[1]["role"] if sess[1] else "owner") if sess else None
@@ -305,7 +307,18 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                 return RedirectResponse("/app/clients", status_code=303)
             if role is not None and not rbac.allowed(role, request.method, path):
                 return html(not_found_page().replace("Not found", "Not allowed for your role").replace("<p><a", f"<p>Your role is {role}. Ask an owner if you need this.</p><p><a", 1), 403)
+            ctx = u.control.context_by_id(sess[0]) if sess and sess[0] != "-" else None
+            store = u.control.store_for(ctx) if ctx else None
+            err = request.query_params.get("err", "")
+            KEPT.set(take(store, sess[2], int(u.now_fn().timestamp()), path, err) if store and err and request.method == "GET" else None)
         response = await call_next(request)
+        typed = getattr(request.state, "typed", None)
+        if store and typed is not None and response.status_code == 303:              # refused: hold what was typed for the page it goes to
+            target = urlsplit(response.headers.get("location", ""))
+            err = parse_qs(target.query).get("err", [""])[0]
+            if err:
+                field, why = getattr(request.state, "bad_field", (None, None))
+                keep(store, sess[2], int(u.now_fn().timestamp()), target.path, err, {"action": path, "values": keepable(typed), "field": field, "why": why})
         replaced = any(h.startswith(COOKIE + "=") for h in response.headers.getlist("set-cookie"))       # account switch or new password
         if path.startswith("/app") and path not in ("/app/login", "/app/logout") and request.cookies.get(COOKIE) and not replaced:
             fresh = u.sessions.touch(request.cookies.get(COOKIE), int(u.now_fn().timestamp()))
@@ -318,7 +331,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if len(body) > FORM_LIMIT:                              # refused whole: cutting it would import part of a statement and report success
             raise HTTPException(status_code=413, detail="that is too much text for one form; split it, or upload the file instead")
         raw = body.decode("utf-8", "ignore")
-        return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
+        request.state.typed = typed = parse_qs(raw, keep_blank_values=True)
+        return {k: v[0] for k, v in typed.items()}
 
     async def guarded(request: Request):
         a = auth(request)
@@ -534,6 +548,8 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
                 st.audit(a[0]["email"], "adviser.bulk", f"reminders {'paused' if action == 'pause' else 'resumed'} (one of {len(picked)} clients, bulk action)")
                 done.append(tid)
             note = f"Reminders {'paused' if action == 'pause' else 'resumed'} for {len(done)} client(s)." + (f" {len(skipped)} skipped: a bulk action needs the manager role on that client." if skipped else "")
+        else:
+            KEPT.set({"action": "/app/clients/bulk", "values": keepable(f), "why": note})
         return html(clients_page(_client_rows(a), a[0], a[1], note))
 
     @app.get("/app/clients.csv")
@@ -1055,6 +1071,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         fm = await request.form()
         if not same(str(fm.get("csrf", "")), csrf):
             return html(not_found_page().replace("Not found", "Request not allowed"), 403)
+        request.state.typed = {k: [v] for k, v in fm.items() if isinstance(v, str)}          # not the file: a browser cannot be given one back
         if store.get_invoice(invoice_id) is None or u.store_evidence is None:
             return html(not_found_page(), 404)
         f = fm.get("file")
@@ -1344,6 +1361,7 @@ def mount_owner_ui(app: FastAPI, u: UiContext) -> None:
         if a is None:
             return RedirectResponse("/app/login", status_code=303)
         store, _ctx, csrf = a
+        request.state.typed = {}                                                   # only a file to send, but the reason still belongs beside its form
         try:
             async with request.form() as fm:
                 if not same(str(fm.get("csrf", "")), csrf):

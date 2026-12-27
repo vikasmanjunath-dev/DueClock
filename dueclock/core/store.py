@@ -1398,6 +1398,7 @@ class TenantStore:
             self.db.execute("UPDATE approvals SET summary = ? WHERE tenant_id = ? AND kind = 'firm_step' AND subject_id LIKE ?",
                             (f"Erased buyer {short} / {r['invoice_number']}: firm reminder", self.tid, r["id"] + ":%"))
         self.db.execute("UPDATE buyers SET opt_in_source = NULL WHERE id = ? AND tenant_id = ?", (buyer_id, self.tid))
+        self.db.execute("DELETE FROM tenant_settings WHERE tenant_id = ? AND k LIKE 'kept_form:%'", (self.tid,))       # half-filled forms may name this buyer
         n_notes += self.db.execute("UPDATE privacy_requests SET outcome = '' WHERE tenant_id = ? AND buyer_id = ? AND outcome IS NOT NULL AND outcome <> ''", (self.tid, buyer_id))
         self.db.execute("UPDATE consent_ledger SET source = 'removed on erasure' WHERE tenant_id = ? AND buyer_id = ?", (self.tid, buyer_id))
         for credit_id in self.credits_of_buyer(buyer_id):                 # money records stay (amount, date, UTR); who the payer was does not
