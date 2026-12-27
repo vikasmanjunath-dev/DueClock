@@ -29,7 +29,7 @@ from .names import buyer_key, legacy_key
 from .envcfg import number
 from . import auditchain
 from .vault import Vault
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 TENANT_SCHEMA = [
     """CREATE TABLE IF NOT EXISTS suppliers (
@@ -147,6 +147,7 @@ MIGRATIONS = [
     ("reminder_events", "next_attempt_at", "TEXT"), ("reminder_events", "created_at", "TEXT"),
     ("reminder_events", "delivered_at", "TEXT"), ("reminder_events", "read_at", "TEXT"),
     ("buyers", "email", "TEXT"), ("buyers", "preferred_channel", "TEXT"), ("buyers", "consent_channels", "TEXT"),
+    ("reminder_events", "recipient", "TEXT"),
     ("audit_log", "seq", "INTEGER"), ("audit_log", "prev_hash", "TEXT"), ("audit_log", "entry_hash", "TEXT"),
 ]
 CONTROL_SCHEMA = [
@@ -1333,6 +1334,7 @@ class TenantStore:
                 p.pop("reply", None)
                 self.db.execute("UPDATE buyer_events SET payload = ? WHERE id = ? AND tenant_id = ?", (_j.dumps(p), ev["id"], self.tid))
                 n_notes += 1
+        self.db.execute("UPDATE reminder_events SET recipient = NULL WHERE tenant_id = ? AND invoice_id IN (SELECT id FROM invoices WHERE tenant_id = ? AND buyer_id = ?)", (self.tid, self.tid, buyer_id))
         n_notes += self.db.execute("UPDATE followups SET note = '' WHERE tenant_id = ? AND buyer_id = ? AND note IS NOT NULL AND note <> ''", (self.tid, buyer_id))
         for ev in self.db.query("SELECT e.id FROM evidence e JOIN invoices i ON i.id = e.invoice_id WHERE e.tenant_id = ? AND i.buyer_id = ? AND e.kind = 'BUYER' AND e.note IS NOT NULL AND e.note <> ''", (self.tid, buyer_id)):
             self.db.execute("UPDATE evidence SET note = '' WHERE id = ? AND tenant_id = ?", (ev["id"], self.tid))          # the buyer's own words about a file they sent; the file itself is kept as proof
@@ -1392,7 +1394,8 @@ class TenantStore:
 
     # ---- encryption maintenance (see vault.py)
     _ENC_FIELDS = (("buyers", "mobile", "buyers.mobile"), ("buyers", "email", "buyers.email"), ("suppliers", "phone", "suppliers.phone"), ("suppliers", "email", "suppliers.email"),
-                   ("webhook_endpoints", "secret", "webhook_endpoints.secret"), ("evidence", "data", "evidence.data"))
+                   ("webhook_endpoints", "secret", "webhook_endpoints.secret"), ("evidence", "data", "evidence.data"),
+                   ("reminder_events", "recipient", "reminder_events.recipient"))
 
     def vault_status(self) -> Dict[str, Any]:
         out: Dict[str, Any] = {"enabled": self.vault.enabled, "current_key": self.vault.current, "fields": {}}
@@ -1831,6 +1834,15 @@ class TenantStore:
             if n:
                 by.setdefault(n, []).append(r["id"])
         return {i: ids for ids in by.values() if len(ids) > 1 for i in ids}
+
+    def set_recipient(self, event_id: str, number: str) -> None:
+        """The number a message is about to go to (encrypted like other numbers): the daily limit follows the phone even if the records are edited afterwards."""
+        self.db.execute("UPDATE reminder_events SET recipient = ? WHERE id = ? AND tenant_id = ?", (self._enc("reminder_events.recipient", number), event_id, self.tid))
+
+    def numbers_messaged_since(self, since_iso: str) -> Set[str]:
+        rows = self.db.query("SELECT recipient FROM reminder_events WHERE tenant_id = ? AND recipient IS NOT NULL AND status IN ('sending','sent','delivered','read','unknown') "
+                             "AND COALESCE(sent_at, created_at) >= ?", (self.tid, since_iso))
+        return {n for n in (self._dec("reminder_events.recipient", r["recipient"]) for r in rows) if n}
 
     def count_buyer_events_since(self, buyer_id: str, since_iso: str, also: Sequence[str] = ()) -> int:
         ids = tuple(dict.fromkeys((buyer_id, *also)))
