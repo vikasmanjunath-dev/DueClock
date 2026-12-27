@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
       - run: python -m pip install -r requirements-dev.txt
       - run: python scripts/scan_secrets.py
       - name: JavaScript SDK
@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
       - run: python -m pip install -r requirements-dev.txt
       - run: psql -h 127.0.0.1 -U postgres -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;"
       - name: pass 1, one database per tenant
