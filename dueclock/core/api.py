@@ -196,14 +196,14 @@ def create_core_app(
         return ingest_sync(store, body.model_dump())
 
     @app.get("/v1/invoices")
-    def list_invoices(as_of: Optional[date] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def list_invoices(as_of: Optional[BoundedDate] = Query(default=None), include_paid: bool = False, store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         day = as_of or today_fn()
         sup = store.get_supplier()
         items = [invoice_view(r, sup, day, rates) for r in store.list_invoices(include_paid)]
         return {"as_of": day.isoformat(), "count": len(items), "invoices": items}
 
     @app.get("/v1/invoices/{invoice_id}")
-    def get_invoice(invoice_id: str, as_of: Optional[date] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
+    def get_invoice(invoice_id: str, as_of: Optional[BoundedDate] = Query(default=None), store: TenantStore = Depends(tenant)) -> Dict[str, Any]:
         row = store.get_invoice(invoice_id)
         if row is None:
             raise HTTPException(status_code=404, detail="invoice not found")

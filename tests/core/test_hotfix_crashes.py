@@ -28,3 +28,10 @@ def test_b038_a_huge_bank_deposit_is_a_row_error(tmp_path):
     c = env(tmp_path)
     r = c.post("/v1/credits/import", json={"format": "csv", "text": "Date,Narration,Deposit\n01-09-2026,NEFT X,99999999999999999999\n"})
     assert r.status_code == 200 and "too large" in r.text, r.text
+
+
+def test_b043_a_date_at_the_end_of_the_calendar_does_not_break_the_list(tmp_path):
+    c = env(tmp_path)
+    assert sync(c, invoice_date="9999-12-31").status_code < 500
+    assert c.get("/v1/invoices").status_code == 200
+    assert c.get("/v1/invoices", params={"as_of": "9999-12-31"}).status_code == 422
