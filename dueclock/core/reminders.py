@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 from .cadence_plan import plan
 from .evaluation import evaluate_row
@@ -94,9 +94,17 @@ class ReminderEngine:
         """Midnight today in India, as the UTC timestamp that events are stored in."""
         return datetime.combine(c.local.date(), datetime.min.time()).replace(tzinfo=IST).astimezone(timezone.utc).isoformat(timespec="seconds")
 
+    def _number_had_one(self, c: "_Ctx", row: Dict[str, Any]) -> bool:
+        number = normalize_mobile(row.get("buyer_mobile"))
+        if not number:
+            return False
+        if c.messaged is None:
+            c.messaged = c.store.numbers_messaged_since(self._day_start(c))
+        return number in c.messaged
+
     def _capped(self, c: "_Ctx", row: Dict[str, Any]) -> bool:
         """One message per buyer per day, for the phases the planner does not decide."""
-        if not c.store.buyer_had_message_since(row["buyer_id"], self._day_start(c), c.same_number(row["buyer_id"])):
+        if not c.store.buyer_had_message_since(row["buyer_id"], self._day_start(c), c.same_number(row["buyer_id"])) and not self._number_had_one(c, row):
             return False
         c.out.waiting.append({"invoice": row["invoice_number"], "reason": "DAILY_CAP"})
         return True
@@ -109,7 +117,7 @@ class ReminderEngine:
                 result, [e["step"] for e in events],
                 opted_in=bool(row.get("opt_in_at")) and not row.get("opted_out_at"), now=c.local, paused=bool(row["paused"]),
                 disputed=row["status"] == "DISPUTED", promised_date=date.fromisoformat(row["promised_date"]) if row.get("promised_date") else None,
-                sent_today_to_buyer=c.store.count_buyer_events_since(row["buyer_id"], self._day_start(c), c.same_number(row["buyer_id"])),
+                sent_today_to_buyer=c.store.count_buyer_events_since(row["buyer_id"], self._day_start(c), c.same_number(row["buyer_id"])) or int(self._number_had_one(c, row)),
             )
             label = {"invoice": row["invoice_number"], "reason": decision.reason}
             if decision.action == "none":
@@ -337,6 +345,9 @@ class ReminderEngine:
     def _attempt(self, c: "_Ctx", ev: Dict[str, Any], row: Dict[str, Any], mobile: str, template: str, lang: str, body: List[str], button: Optional[str]) -> bool:
         attempts = int(ev.get("attempts") or 0) + 1
         channel = ev.get("channel") or "whatsapp"
+        number = normalize_mobile(mobile) if channel != "email" else None
+        if number:
+            c.store.set_recipient(ev["id"], number)                    # before sending: an unknown outcome still counts against this phone
         try:
             res: SendResult = self._send(channel, row, mobile, ev["step"], template, lang, body, button)
         except Exception as e:                                   # unknown outcome: never auto-resend
@@ -351,6 +362,8 @@ class ReminderEngine:
             c.counters["fail"] = 0
             c.counters["sent"] += 1
             c.out.sent += 1
+            if number and c.messaged is not None:
+                c.messaged.add(number)
             return True
         if res.fatal:
             c.store.update_event(ev["id"], status="retry", attempts=attempts, error=res.error, next_attempt_at=(c.now + timedelta(hours=1)).isoformat(timespec="seconds"))
@@ -389,6 +402,7 @@ class _Ctx:
     dry_run: bool
     counters: Dict[str, int]
     peers: Optional[Dict[str, List[str]]] = None
+    messaged: Optional[Set[str]] = None                                  # phones already messaged today
 
     def same_number(self, buyer_id: str) -> List[str]:
         """Other records holding this buyer's number, worked out once a run."""

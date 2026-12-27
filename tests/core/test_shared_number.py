@@ -75,3 +75,26 @@ def test_moving_a_stopped_number_onto_another_record_stops_it_too(tmp_path):
     e.c.delete(f"/v1/buyers/{ids['Apex Auto']}/opt-in", headers=e.h)
     e.store.replace_mobile(ids["Zenith Tooling"], "9000000001", "owner")
     assert e.store.get_buyer(ids["Zenith Tooling"])["opted_out_at"] and not e.store.get_buyer(ids["Zenith Tooling Unit 2"])["opted_out_at"]
+
+
+def test_editing_the_records_does_not_buy_a_second_message_the_same_day(tmp_path):
+    e = two_ledgers(tmp_path)
+    e.run()
+    ids = {r["buyer_name"]: r["buyer_id"] for r in e.store.list_invoices(True)}
+    sent_to = next(m for m in e.sender.sent if m["to"].endswith("9845012345"))
+    first = "Zenith Tooling" if "INV/1" in sent_to["vars"] else "Zenith Tooling Unit 2"
+    e.store.replace_mobile(ids[first], None, "owner")
+    before = len(e.sender.sent)
+    e.run()
+    assert len(e.sender.sent) == before
+
+
+def test_the_recipient_is_erased_with_the_buyer(tmp_path):
+    from dueclock.core import privacy
+    e = two_ledgers(tmp_path)
+    e.run()
+    ids = {r["buyer_name"]: r["buyer_id"] for r in e.store.list_invoices(True)}
+    privacy.erase_buyer(e.store, ids["Apex Auto"], "owner")
+    rows = e.store.db.query("SELECT i.buyer_id, r.recipient FROM reminder_events r JOIN invoices i ON i.id = r.invoice_id WHERE r.tenant_id = ?", (e.store.tid,))
+    assert rows and all(r["recipient"] is None for r in rows if r["buyer_id"] == ids["Apex Auto"])
+    assert any(r["recipient"] for r in rows if r["buyer_id"] != ids["Apex Auto"])
