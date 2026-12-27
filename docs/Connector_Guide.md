@@ -34,3 +34,10 @@ Fixtures: `tests/fixtures/tally/real_prime-7.2.xml`, `real_prime-7.2-credit.xml`
 | Batches `dead` in `status` | the server refused the data or kept failing; fix the cause, then `requeue` |
 
 **Detecting columns:** `python sdk/python/dueclock_connector.py check export.csv` (no mapping file) matches the headers of an export from another accounting tool to the contract (invoice number, date, party, amount, balance or amount received) and prints what it used and what it left. It never guesses beyond the wording rules; a missing required column is named with the headers it saw. The header wording is typical and unverified against each tool.
+
+## Check how advances and receipts are read (do this once, before sending reminders)
+
+1. Run `dueclock-connector tally-check`. The `SIGNS_READ` line says how many balances were read as owed to you and how many were left out. Compare the total with Outstandings > Receivables in Tally.
+2. Receipts entered **On Account** are not set against a bill, so the bill may still show as due. Allocate them to bills (Agst Ref) in Tally.
+3. To test on your own setup, make a test company with: an unpaid sale; an advance with no invoice; a sale paid more than in full; a sale paid On Account; a sale with a credit note. Only the unpaid sale, and the net of the credit note, should show in DueClock.
+

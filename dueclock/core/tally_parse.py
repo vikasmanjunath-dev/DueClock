@@ -152,7 +152,8 @@ def parse_bills_xml(xml_content: str) -> ParseResult:
         d = parse_tally_date(_first(node, DATE_TAGS))
         opening = parse_amount(_first(node, OPEN_TAGS))
         closing = parse_amount(_first(node, CLOSE_TAGS)) if _has(node, CLOSE_TAGS) else None
-        if closing and is_credit_balance(_first(node, CLOSE_TAGS), False):
+        flipped = (_first(node, OPEN_TAGS) or "").startswith("-") and is_credit_balance(_first(node, CLOSE_TAGS), True)      # opened as owed (negative), closed positive
+        if closing and (flipped or is_credit_balance(_first(node, CLOSE_TAGS), False)):
             closing = 0.0                                           # overpaid: nothing is owed to the seller
         if not ref or not party or d is None or not opening:
             out.errors.append(f"bill {i + 1}: missing reference, party, date or amount")
