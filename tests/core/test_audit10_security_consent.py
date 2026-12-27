@@ -83,6 +83,6 @@ def test_erasure_takes_the_name_out_of_free_text_and_bank_records(tmp_path):
     reconcile.assign_manually(e.store, credit["id"], [{"invoice_id": e.invoices()["INV/1"]["id"], "invoice_number": "INV/1", "paise": 10_000_000}], "owner")
     assert privacy.export_buyer(e.store, bid)["bank_payments_matched_to_you"]
     erase_buyer(e.store, bid, "owner")
-    everything = str([e.store.db.query(f"SELECT * FROM {t}") for t in ("buyers", "bank_credits", "consent_ledger", "privacy_requests", "audit_log", "payer_aliases")])
+    everything = str([e.store.db.query(f"SELECT * FROM {t} WHERE tenant_id = ?", (e.tid,)) for t in ("buyers", "bank_credits", "consent_ledger", "privacy_requests", "audit_log", "payer_aliases")])
     assert "Ramesh" not in everything and "RAMESH" not in everything and "9845012345" not in everything
     assert e.store.get_credit(credit["id"])["amount_paise"] == 10_000_000

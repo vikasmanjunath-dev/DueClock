@@ -38,5 +38,5 @@ def test_a_long_pasted_statement_is_imported_whole_or_refused(tmp_path):
     text = "Date,Narration,Debit,Credit\n" + rows
     assert len(text) > 300_000
     assert e.c.post("/app/credits/import", data={"csrf": csrf, "text": text}).status_code == 303
-    assert e.store.db.one("SELECT COUNT(*) AS n FROM bank_credits")["n"] == 6000
+    assert e.store.db.one("SELECT COUNT(*) AS n FROM bank_credits WHERE tenant_id = ?", (e.tid,))["n"] == 6000
     assert e.c.post("/app/credits/import", data={"csrf": csrf, "text": text * 8}).status_code == 413
