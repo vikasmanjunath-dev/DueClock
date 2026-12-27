@@ -102,4 +102,10 @@ def parse_csv(text: str, source: str = "csv") -> ImportResult:
         r.errors.append("no header row with a date and a narration column was found")
         return r
     reader = csv.DictReader(io.StringIO("\n".join(lines[start:])))
-    return parse_rows([dict(r) for r in reader], source)
+    try:
+        rows = [dict(r) for r in reader]
+    except csv.Error as e:                                      # an unclosed quote swallows the rest of the file into one oversized field
+        r = ImportResult()
+        r.errors.append(f"the file could not be read as CSV: {e}")
+        return r
+    return parse_rows(rows, source)

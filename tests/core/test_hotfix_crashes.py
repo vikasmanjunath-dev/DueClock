@@ -41,3 +41,9 @@ def test_b044_a_nan_body_is_refused_without_echoing_it(tmp_path):
     c = env(tmp_path)
     r = c.post("/v1/credits/x/manual", content=b'{"allocations": [{"invoice_id": "i", "amount": NaN}], "secret": "keep-me"}', headers={"Content-Type": "application/json"})
     assert r.status_code == 422 and "keep-me" not in r.text, r.text
+
+
+def test_b071_an_unclosed_quote_in_a_csv_is_a_file_problem(tmp_path):
+    c = env(tmp_path)
+    r = c.post("/v1/credits/import", json={"format": "csv", "text": 'Date,Narration,Deposit\n01-09-2026,"' + "x" * 140_000})
+    assert r.status_code < 500, r.status_code
